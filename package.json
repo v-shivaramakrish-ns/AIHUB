@@ -1,0 +1,21 @@
+{
+  "name": "stratos",
+  "version": "0.8.0",
+  "private": true,
+  "description": "Stratos, a Salesforce command center you sign in to with Cursor: deployment gate, Jira test cases and feature validation, multi-cloud org readiness, org/metadata comparison, PMD code scans, story sizing, org health, Salesforce release insights and a Cursor-powered AI assistant. Runs on your computer or hosted for a team.",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server/index.js --open",
+    "serve": "node server/index.js",
+    "build": "npm --prefix client install && npm --prefix client run build",
+    "dev": "npm --prefix client run dev",
+    "check": "node scripts/selftest.js",
+    "doctor": "node scripts/doctor.js"
+  },
+  "dependencies": {
+    "@cursor/sdk": "^1.5.4"
+  }
+}

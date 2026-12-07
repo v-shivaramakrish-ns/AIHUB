@@ -1,0 +1,180 @@
+# Progress log
+
+Running log of what is built, what was verified and what comes next. Read this first when resuming work.
+
+## Status: v0.8.0 (2026-12-07)
+
+### Added in v0.8.0: look and feel
+- **Black circle fixed**: the login page root class `.lg` also matched `avatar lg` in the profile menu, so the menu showed a full-screen dark layer. The login root is now `lg-root`.
+- **Midnight Indigo palette** (replaces the brown). Chosen from current SaaS dashboard practice: a deep navy sidebar, a cool light canvas, white cards, one indigo accent (`#4f46e5`, `#8b93ff` in dark) and fixed green, amber and red for status only. Indigo is the default accent, and an earlier saved "blue" choice maps to it.`n- **Home redesign**: a navy and indigo hero with three actions (gate, Jira test cases, Ask AI) and four live stat tiles, the org focus bar, a featured Deployment gate band with an animated four-step path and the last gate result, and a feature explorer with category tabs and a search box. Org readiness shows when the selected cloud has it.
+- **Roadmap**: the shipped chips and "You are here" row are gone.
+- **Connections**: titles wrap instead of being cut off, the Internet access and Salesforce orgs cards are removed (orgs live only on Connected orgs), the Integrations header no longer overlaps, and the PMD card says what was found.
+- **Refinement pass**: softer card shadows, larger radii, uppercase table headers, gradient primary buttons, calmer hover effects.
+
+## Earlier: v0.7.0 (2026-12-05)
+
+### Added in v0.7.0: login fix, deployment gate, Jira test cases, feature validation
+- **Cursor login fix**: the cause of *Login failed or timed out* was the PwC TLS inspection. The browser trusts the company root certificate, Node did not, so the SDK's poll to `api2.cursor.sh/auth/poll` failed with `SELF_SIGNED_CERT_IN_CHAIN` three times and gave up while the browser showed success. `server/lib/netca.js` now adds the system certificates to Node at start-up (`tls.setDefaultCACertificates`, Node 22.19+) and writes them to `data/system/trusted-ca.pem` for child processes. Verification stays on. A reachability preflight runs before each login and errors are explained in plain words. The login page polls until the server answers instead of giving up.
+- **Admin sign-in removed from the login screen** in v0.8.0. The API route remains only when `STRATOS_ADMIN_PASSWORD` is set.
+- **Login page redesign**: split layout. The left side has an aurora background, a rotating serif headline, an animated gate preview and six feature cards. The right side is an ivory panel with the Cursor button, sign-in progress steps, and assurances. Salesforce and Cursor marks. Reduced-motion respected.
+- **Home**: generic by default (hero chips, running jobs, *Start something*). A *Focus on an org* dropdown reveals the org panel (gate, validation or readiness, drift, activity, attention, recent runs). Readiness shows only for clouds with a readiness document. The org chip and Compare button left the hero. A *Cursor connected* chip was added.
+- **Resumable jobs** (`server/lib/jobs.js`): per-user job files in `data/users/<id>/jobs/`, saved after every step and progress update, with attachments next to them. They continue after a page refresh. After a server restart, gates continue on their own, and Cursor jobs wait for their owner to sign in. Cancel never gets overwritten by progress. Routes `/api/jobs…`. The client hook is `useJob`, the path UI is `components/JobPath.jsx`.
+- **Deployment gate** (`server/tools/gate`, `pages/Gate.jsx`): collect (zip in Metadata API or source format, or retrieve from a source org by package.xml), check-only validate, PMD (fails on P1 or P2), check-only test run, and coverage of the package's classes and triggers against a bar (90% by default, 75 to 100). It ends in *Approved for deployment* or *Not approved* with reasons. Salesforce async ids are kept so a restart resumes polling. Word, PDF, image and CSV report.
+- **Jira + test cases** (`server/tools/qa`, `pages/TestCases.jsx`): Jira Cloud (email + API token) or Server/DC (PAT). The token is encrypted with `server/lib/secret.js`. Hosted SSRF guard. The story is read with its acceptance criteria (ADF converted to text). Cursor writes 3 to 40 cases as JSON. Excel export via the new `server/lib/xlsx.js` (no dependencies). The Jira tile in Connections is now live.
+- **Validate feature** (`pages/ValidateFeature.jsx`): upload Excel or CSV (header detection) or reuse a Stratos run. A fixed list of read-only check types runs as the chosen user, in batches of 8 cases, up to 80 cases. Verdicts are passed, failed or needs a manual run, with missing, fix, confidence and evidence, plus AI recommendations. Dashboard and Excel, Word, PDF, image and CSV export.
+- **Activity tracking**: every successful change request, Cursor request (model, tokens, start of the question), sign-in and job event goes to the person's `logs/activity.log`. A new *Activity* page shows it by day.
+- **Roadmap page**: an animated road with stops and no dates. GitHub feature-branch comparison, UI end-to-end tests as a user, quick deploy after approval together with Copado automation (create the user story, promote, update, validate), then Jira write-back.
+- **Ideas form**: *More ideas welcome* at the end of the Roadmap opens a popup with the sender pre-filled, a category dropdown (High Value, Good to Have, Nice to Have, Exploratory Idea, with descriptions) and a text box. `POST /api/feedback` appends to `data/system/ideas.jsonl` and logs `idea-submitted` in the sender's activity. Checked: short text and unknown categories get 400, a valid idea is saved with the name.
+- **Look**: the sidebar is a dark navy panel with light text in every theme (it was brown in the first v0.8 build). The AI provider logos use `.prov-logo` (they used `.lg`, which clashed with the login page layout and made the ChatGPT and Claude tiles jump to the page corner). *Learning & events* on Pulse scrolls inside its card.
+- **Tests added**: admin rules, certificate error text, token encryption, Excel round-trip and test-case reading (xlsx and CSV), source-format conversion and its refusal for objects, JSON extraction from AI replies, jobs (steps, stop on fail, privacy, attachments). The job test found a real bug, skipped steps were not saved after a stop, and it is fixed.
+- **Verified**: `npm run check` passes and the client builds. After a restart the banner shows certificate trust, `npm run doctor` reports the Cursor sign-in server **reachable** (it failed before), and `/api/jobs` and `/api/activity` answer. **Not yet exercised**: a full Cursor sign-in in the browser after the fix, a gate against a real org, a real Jira, and a validation with Cursor.
+
+### Added in v0.6.0: sign in with Cursor, sharing and hosting
+- **Login page** (`client/src/pages/Login.jsx`): one button, *Continue with Cursor*, with Salesforce, Stratos and Cursor marks and an animated background. Nothing else loads until `/api/auth/session` says signed in (`client/src/main.jsx`). A 401 with `code: 'auth'` from any call returns the user to this page.
+- **Identity from Cursor**: `Cursor.me()` gives first name, last name and email (email prefix is the fallback). The OS user name is no longer used anywhere. The name edit box was removed. **Sign out** is in the profile menu and on *Appearance*. It also clears `hub.*` browser storage.
+- **Server auth** (`server/lib/auth.js`, `context.js`): login through the SDK with `openBrowser:false` and the URL opened by the user's browser. Sessions are random tokens in memory with an `HttpOnly`, `SameSite=Lax` cookie. Every route needs a session unless registered `{ public: true }`. Writes are rejected when the `Origin` does not match the host, and local mode only answers to localhost.
+- **Two modes**: local (default, 127.0.0.1, the SDK keeps the sign-in in the user's profile so one click signs in again) and hosted (`STRATOS_HOSTED=1` or a non-local `HOST`). Hosted uses `store: null` so the key is never written to disk, keeps it in the session, and refuses everyone unless `STRATOS_ALLOWED_DOMAINS` or `STRATOS_ALLOWED_EMAILS` is set.
+- **Private workspaces**: `store.js` writes to `data/users/<id>/` using an `AsyncLocalStorage` user context, so no function takes a user argument. This covers runs, settings, notifications, logs, caches, readiness documents and AI usage. The first sign-in adopts old `data/` content once. `STRATOS_DATA_DIR` moves the folder.
+- **AI per person**: each chat uses the person's own key (`Agent.create({ apiKey })`), chats are keyed by user and the usage log is per user. The old `/api/ai/login` and `/api/ai/logout` were removed.
+- **Hosting safety**: hosted users can only use orgs they connected, optionally limited by `STRATOS_ORGS` (guard in `sf.getConn`). Browser org login, CLI logout and local Cursor plan detection are off. Added `/healthz`, security headers, and handlers so a stray rejection cannot stop the server.
+- **Packaging**: `@cursor/sdk` moved from optional to a normal dependency because sign-in needs it. `npm run doctor` now reports mode and the allow list.
+- **Tests added**: names from email, hosted access rules (fail closed, domain lookalikes), sessions and cookies, private workspaces, legacy data adoption.
+- **Verified**: `npm run check` passes, the client builds, and a restarted local server returns 401 for every protected route, 403 for cross-site posts and wrong hosts, and starts a real Cursor sign-in that returns a cursor.com URL. A second instance in hosted mode refused sign-in with no allow list and accepted the flow with one. **Not yet exercised**: completing a real sign-in in the browser (so `Cursor.me()` name lookup, the first-login data adoption and sign out are untested end to end), and a real hosted deployment.
+
+### Added in v0.5.0
+- **Layout**: the sidebar closes with an arrow, and the top bar has an arrow to reopen it. The left menu holds Plan & usage, Connected orgs and Error log. The top-right menu holds Appearance and Notifications, and its theme switch has icons, so Auto now displays properly. The first run shows **Select a cloud**, and Readiness appears only for clouds with `"readiness": true` (LSC).
+- **Dashboard**: a "daily org check" hero with its own org select and no default. Metrics follow the selected org. Also: count-up KPIs, an effort-saved donut with a ring per activity (estimates in `reports.js` `MANUAL`), and connect prompts. The Working-on card was removed.
+- **Readiness**: document bar with a version select and upload (CSV, Excel or Word matched to built-in checks, plus a template); see `server/engine/catalog.js` and `catalogBuilder.js`. Also an errors panel, a deploy panel with **Partial deploy** (`server/engine/deploy.js`, blocked with 409), and deploy runs with their own report and re-validation.
+- **Reports**: every run exports Word (with a summary donut card), PDF (printable HTML), PNG image and CSV. **Show result** buttons on Readiness, Compare, PMD and Health. History has kind filters and Export next to Delete.
+- **Compare**: mode cards. Org vs org takes an optional package.xml scope and a content diff (XML settings and code lines), with counts for only-in-source, only-in-target, different, identical and in-neither, plus an expandable diff per component.
+- **PMD**: package.xml scoping for From-org mode. The name filter was removed. Added a priority donut.
+- **Pulse**: an org dropdown showing risk, version state, Trust status, incidents, next maintenance and trial. Added an icon timeline with the live release highlighted. Org queries run in parallel with timeouts, and stale cache is served while refreshing.
+- **Connections**: faster (CLI version read from the install folder, in-process org list, cache plus background refresh, warm-up at start). Integrations are limited to Jira, SharePoint and GitHub, whose Connect buttons open the login in a new tab and store nothing in the project.
+- **Error log**: `data/logs/errors.json` (server errors, failed writes and browser errors), with a page, details view, CSV export and clear.
+- **AI**: round launcher and a provider picker (Cursor active; ChatGPT and Claude coming soon).
+- **Look**: richer dark palette, animated gradient borders on tiles, entrance animations, a royal gold Enterprise plan card, and a slow or offline network banner.
+
+### Added after v0.5.0 (2026-12-05)
+- **Zip compare**: `compareZips` in `server/engine/compare.js`. Two zips are matched by normalised path and diffed per file (XML settings, code lines, binary size). Results page is `ZipResults`. Upload limit raised to 120 MB.
+- **Metadata zip**: `GET /api/runs/:id/retrieve.zip?side=source|target|both` (`retrieveZip`). Retrieves live with the Metadata API and a generated package.xml, from the run rows. Button in `ReportActions`. Tested live on `lsctrail` (72 files).
+- **Toasts** have a close cross. **Sidebar arrow** is a plain icon. **Connections** shows connected, needs attention and not connected tiles with a status badge and colour per card, and the node map was removed.
+- **Effort saved** uses measured run time plus review time per activity (`MANUAL` in `reports.js`).
+- **Writing rule**: UI text uses full stops and never semicolons. Catalog step lists keep `;` as a data separator only.
+
+### Verified (v0.5.0)
+- `npm run check`: all tests pass, including the registry, donut PNG, Word with card, HTML/PDF, catalog upload and line diff tests.
+- The client builds. After restart, `/api/connections` answers in 73 ms (16 ms cached), `/api/insights` in 32 ms (cached), and the report.docx, report.html, card, catalogs, errors and usage endpoints return 200. deploy-plan returns 400 for non-readiness runs.
+- Not yet exercised against a live org in this session: Deploy, Partial deploy and the content compare retrieve. Try them on a sandbox first.
+
+### Added in v0.4.0
+- **Brand**: renamed to **Stratos · Salesforce command center**, with a new gradient "S" logo and favicon (`Logo` in `ui.jsx`, `client/public/favicon.svg`).
+- **Multi-cloud**:
+  - Sales Cloud (24 items) and Service Cloud (20 items) catalogs are now active alongside LSC.
+  - A cloud picker gallery opens from the Home card or the top-bar pill.
+  - The Home *Cloud spotlight* changes with the chosen cloud.
+  - `metadataSetting` now supports dotted `expect` keys.
+- **Plug-in tools** (`server/tools/<id>/index.js`, auto-loaded) have three parts: `register({route}, ctx)`, `report(run, docx)` and an optional `csv(run)`.
+- **Word reports**: a dependency-free `.docx` writer (`lib/docx.js` plus `writeZip` in `lib/zip.js`). `/api/runs/:id/report.docx` works for every run kind (readiness, the compare types, pmd, sizing, health), and `/api/runs/:id/export.csv` provides CSV.
+- **PMD code scan** (`tools/pmd`):
+  - Uses the PMD 7.11 bundled with Salesforce Code Analyzer and local Java 11.
+  - Takes uploaded files or a zip, or pulls Apex, triggers, Visualforce and LWC JS from an org.
+  - Accepts built-in categories and/or an uploaded ruleset.
+  - The *Stratos recommended* ruleset raises SOQL/DML-in-loop, hard-coded IDs, CRUD/sharing (P2) and injection/XSS (P1).
+  - Quality gate, results UI, Word report.
+- **Story sizing kit** (`tools/sizing`):
+  - Story extraction from docx, xlsx, csv, text or pasted input.
+  - A transparent weighted driver model mapped to Fibonacci points, with confidence, type, includes/excludes and justification.
+  - Editable points, velocity and sprint forecast.
+  - *AI second opinion* through the Cursor SDK sends a compact JSON summary of up to 25 stories.
+  - Word and CSV export.
+- **Org health scan** (`tools/health`): 19 read-only checks in 6 areas (coverage, class coverage, API versions, hard-coded IDs, `without sharing`, Apex size limit, triggers per object, Workflow Rules, Process Builders, record-triggered flows, Security Health Check, Modify All Data, idle users, admins, storage, API usage, failed async jobs, scheduled jobs owned by inactive users). Severity-weighted score, Word report.
+- **Best practices hub** (`/practices`): role filter (Developer, Architect, Manager, Director), coming-soon tiles and recent runs.
+- **Salesforce Pulse** (`/insights`, `lib/insights.js`):
+  - Release timeline from org API versions, with release-notes links (`release = api*2+128`).
+  - Trust instance status and maintenance.
+  - RSS feeds from `insights/sources.json`, plus curated events and learning (`insights/events.json`).
+  - 3-hour cache in `data/cache`.
+- **AI assistant** (`lib/ai.js`, `AiAssistant.jsx`):
+  - Uses `@cursor/sdk` (optional dependency) with `tools: []` in an empty workspace and browser sign-in (`Cursor.auth.login`).
+  - Streams NDJSON responses.
+  - Skills come from `ai/skills/*.md`, and page context is opt-in.
+  - Token usage is logged in `data/ai-usage.json` and shown per reply and in *Plan & usage*.
+  - The model can be chosen (default `composer-2.5`).
+- **Connections** page (it replaces Integrations; `lib/connections.js`): Salesforce CLI version, connected vs CLI orgs, Cursor plan, AI sign-in, Java, PMD and Trust/feeds reachability, coming-soon integrations. `npm run doctor` gives the same report in the terminal.
+- **UI polish**:
+  - Light theme has stronger borders (#d9dde5 / #c3c9d4), darker muted text and bolder headings.
+  - Left-to-right sidebar gradients in Light, Dark and Dim.
+  - New nav groups: Workspace, Best practices, Insights, Settings.
+  - *Test* is renamed **Validate connection**.
+  - Friendly *Can't reach the Stratos server* message with one automatic retry for reads, which fixes the raw "Failed to fetch".
+- **README**: rewritten with an extensibility guide (cloud, tool plug-in, AI skill, Pulse source, check type, fix type).
+
+### Verified (v0.4.0)
+- `npm run check`: all self-tests pass, including the new release naming, docx round-trip, story sizing and report builder tests.
+- The UI builds cleanly (Vite 8).
+- Live against the running server:
+  - **PMD**: a sample class gives 8 findings in about 3 s; the gate fails on 6 P2 findings; the Word report downloads.
+  - **Sizing**: 3 stories size as 2 / 8 / 3 points with sensible notes; edit, Word and CSV work.
+  - **Org health** on `lsctrail`: 19 checks, 16 API calls, 2.2 s, score 76%. Real findings: 0% coverage (tests never run), 2 classes with hard-coded IDs, Health Check 70%, 6 of 7 users idle.
+  - **Connections**: 6 of 7 connected (the AI needs a one-time browser sign-in).
+  - **Pulse**: lsctrail is on API 68, Winter '27; Trust IND138 is on *Winter '27 Patch 12.11*; all 5 feeds load (10 items each); 7 learning posts.
+- **Not verified**: an AI chat round-trip, which needs the user to complete *Sign in with Cursor* in the browser.
+
+### Known issues / notes
+- The connected org `shiva.rama.krishnan.ns@lscdemo.com` is no longer in the CLI ("org cannot be found"). Re-login or disconnect it.
+- The Trust *preview* endpoint returned no upcoming maintenances for IND138; the instance link opens the full Trust calendar.
+- Future release dates are typical windows (Feb / Jun / Oct) and are labelled as such.
+
+### Done (up to v0.3.0)
+- **Server** (zero dependencies): HTTP + static hosting, JSON API, file-based run history and activity log.
+- **Salesforce connector**: auth through the installed CLI's `@salesforce/core` (AuthInfo/Connection, auto refresh, single-flight refresh). REST, Tooling and Metadata SOAP (`readMetadata`, `listMetadata`, `updateMetadata`).
+  - Note: on CLI 2.159 the `accessToken` returned by `sf org display --json` is not a usable bearer token. Do not go back to that approach.
+- **LSC catalog** (`clouds/lsc/catalog.json`): 36 items across 8 sections from *Pre_Requisites_Life_Sciences_cloud_org.pdf*. 14 automated, 11 partial, 11 manual. Dependency graph drives the Blocked status.
+- **Check engine**: 14 data-driven check types, input templating, heuristic vs automated distinction, readiness scoring.
+- **Fixes**: assign permission sets to the connected user, and enable Settings via Metadata API (Surveys, Chatter, Translation Workbench).
+- **Compare**: org vs org (listMetadata inventory incl. folder types, managed filter), package.xml vs org, file vs file (identity-keyed XML flattening).
+- **Parsers**: .docx, .xlsx, package.xml, any metadata XML, text/markdown. Includes a built-in zip reader.
+- **Documentation check**: keyword-phrase mapping of a document to catalog items, plus a list of unmatched headings.
+- **UI** (React 19 + Vite 8, 20 npm packages): Home wizard (cloud > job), readiness two-pane selector with detail drawer, results dashboard (score ring, stats, ready/blocking/manual panels, section bars, expandable checks, fix modal), compare (3 tabs), documents, connected orgs (login, test), runs & reports, integrations (coming soon). HTML/CSV/PDF export.
+- **Docs**: README (setup, architecture, extension guide, API, security, troubleshooting).
+
+### Verified
+- `npm run check`: offline self-tests pass (catalog integrity, templating, XML, document matching).
+- Live read-only validation of all 36 items against org `lsctrail` (Enterprise Edition, API 68.0): finished in about 7 s with sensible results (score 16%: no lsc4ce package, OWD not private, territories off, etc.).
+
+### Known limitations / assumptions to confirm on a real LSC org
+- Heuristic object names to confirm: `InventoryCount`, `AccountPlan`, `CarePlan`, `ProviderAffiliationProduct`, `LifeSciMetadataCategory`, `LifeSciMetadataRecord`. They are matched by API name **or** label, so label differences are tolerated.
+- `Health Cloud Starter` permission set API name assumed `HealthCloudStarter` (label match also works).
+- Admin Console (mobile) settings are stored in package records; checks are manual until object names are confirmed in an org with `lsc4ce` installed.
+- Org vs org compares component names and audit dates, not file contents (content diff needs `retrieve`).
+- PDF upload not supported (convert to .docx).
+- `useStored` selection keys are per cloud but only re-read on page load.
+
+## Next steps (proposed order)
+1. Sign in to Cursor from *Ask AI* and verify a chat round-trip and the sizing *AI second opinion*.
+2. Coming-soon best-practice tools: naming conventions, access & permission audit, release readiness checklist.
+3. Run against a real LSC org with `lsc4ce` installed and replace heuristics with exact checks.
+4. More fixes: OWD changes, Territory2 enablement, profile cloning, Lightning app via metadata deploy.
+5. Content-level org diff (retrieve + XML diff) and a Deploy module (check-only first).
+6. Jira / Azure DevOps: push failed checks and story sizes to backlog items.
+7. More clouds: Health Cloud, Financial Services, Experience Cloud catalogs.
+
+## Change log
+- 2026-12-05: v0.7.0. Cursor login fixed on company networks (system certificates), new login page, generic Home with an org focus dropdown, resumable server-side jobs, Deployment gate, Jira test cases with Excel, Validate feature, Activity page and Roadmap. Details are under *Added in v0.7.0*.
+- 2026-12-05: v0.6.0. Sign in with Cursor as the first page, names from Cursor, sign out, private per-person workspaces, local and hosted modes, org guard and allow list for hosting. Details are under *Added in v0.6.0*.
+- 2026-12-04: v0.5.0. Readiness document versions, deploy with partial deploy, multi-format exports and Show result, org content compare, error log, daily org dashboard, Pulse org risk, faster Connections and Pulse, and new look and animations. Details are under *Added in v0.5.0*.
+- 2026-12-04: v0.4.0 "Stratos". Multi-cloud picker; PMD, story sizing and org health tools with Word reports; Salesforce Pulse; Cursor AI assistant; Connections; brand and theme refresh. Details are under *Added in v0.4.0*.
+- 2026-12-04: v0.3.0 personalisation, notifications, usage charts.
+  - Editable display name (profile menu pencil or *Appearance*), saved in `data/settings.json`; avatar initials re-centred.
+  - Themes Light / Dark / Dim / Auto with refreshed palettes, 6 accent colours, density, text size, reduce motion (`preferences` in settings).
+  - Colour-coded Home dashboard: time-of-day greeting, status chips, KPI tiles with sparklines, *Needs attention* panel.
+  - Notification bell plus *Settings > Notifications* (in-app, desktop via browser, sound). `server/lib/store.js` creates a notification for every saved run, fix and document parse (`data/notifications.json`).
+  - Plan & usage: Cursor plan auto-detected (`server/lib/cursor.js`, `node:sqlite` read-only, plan keys only), range selector, daily bar chart, breakdown by activity, 6-month heat map. The org limits card was removed; today's API requests now show in the org **Test** result instead (the `/limits` route was dropped).
+  - Collapsible sidebar (close button or logo; logo in the top bar restores it).
+- 2026-12-04: v0.2.0 UI revamp.
+  - New design system: Inter (bundled via `@fontsource-variable/inter`), neutral palette, single accent, elevation shadows, Light / Dark / System themes.
+  - Profile menu (top right) replaces the org and cloud chips: theme, last activity, shortcuts.
+  - Simplified navigation and Home (4 primary actions, cloud dropdown, recent activity, getting-started checklist). Sidebar footer removed; connected-org count shown in green next to *Connected orgs*.
+  - Hub-level connected orgs (`data/settings.json`): Connect / Disconnect (optional CLI logout). Seeded with `lsc` and `lsctrail` only; the other 33 CLI logins are untouched.
+  - Plan & usage page: per-activity Salesforce API calls (tracked per connection), 0 AI tokens, org `/limits`, Cursor plan selector and dashboard link.
+- 2026-12-04: v0.1.0 initial build.

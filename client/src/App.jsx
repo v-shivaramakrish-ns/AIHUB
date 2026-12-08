@@ -7,6 +7,7 @@ import NotificationBell from './components/NotificationBell.jsx';
 import CloudPicker, { CloudPill } from './components/CloudPicker.jsx';
 import AiAssistant from './components/AiAssistant.jsx';
 import Tour from './components/Tour.jsx';
+import CommandPalette from './components/CommandPalette.jsx';
 import { PageTransition } from './components/Motion.jsx';
 import { motion } from 'motion/react';
 import Dashboard from './pages/Dashboard.jsx';
@@ -141,10 +142,10 @@ export default function App() {
 
   return (
     <div className={`app ${sidebarOpen ? '' : 'collapsed'}`}>
-      <aside className="sidebar" aria-hidden={!sidebarOpen} data-tour="sidebar">
+      <aside className="sidebar" data-tour="sidebar">
         <div className="sidebar-inner">
           <div className="brand">
-            <button className="brand-mark" onClick={toggle} title="Hide menu"><Logo size={34} /></button>
+            <button className="brand-mark" onClick={toggle} title={sidebarOpen ? 'Collapse menu' : 'Expand menu'} aria-label={sidebarOpen ? 'Collapse menu' : 'Expand menu'}><Logo size={34} /></button>
             <a href="#/" className="brand-text grow"><div className="brand-name">Stratos</div><div className="brand-sub">Salesforce command center</div></a>
             <button className="side-close" onClick={toggle} title="Collapse menu" aria-label="Collapse menu"><Icon name="chevsLeft" size={16} stroke={2.2} /></button>
           </div>
@@ -173,14 +174,16 @@ export default function App() {
       </aside>
       <main className="main">
         <header className="topbar">
-          {!sidebarOpen && <button className="side-close" style={{ marginLeft: 0 }} onClick={toggle} title="Open menu" aria-label="Open menu"><Icon name="chevsRight" size={16} stroke={2.2} /></button>}
-          {!sidebarOpen && <button className="brand-mark" onClick={toggle} title="Show menu"><Logo size={30} /></button>}
+          <button className="side-close menu-toggle" onClick={toggle} title="Menu" aria-label="Toggle menu"><Icon name="panelLeft" size={17} /></button>
           <div className="crumbs">
             <span>Stratos</span><Icon name="chevRight" size={14} />
             {parent && <><a href={`#${parent[1]}`}>{parent[0]}</a><Icon name="chevRight" size={14} /></>}
             <b>{title}</b>
           </div>
           <div className="spacer" />
+          <button type="button" className="cmdk-btn" onClick={() => window.dispatchEvent(new Event('stratos:palette'))} aria-label="Search" data-tour="search">
+            <Icon name="search" size={15} /><span>Search or jump to…</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
+          </button>
           <CloudPill />
           <NotificationBell />
           <ProfileMenu />
@@ -190,6 +193,7 @@ export default function App() {
       <NetBanner />
       <CloudPicker />
       <AiAssistant />
+      <CommandPalette nav={NAV} />
       <Tour />
       <div className="toasts">
         {toasts.map((t) => (

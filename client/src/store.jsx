@@ -46,14 +46,17 @@ export function AppProvider({ auth, children }) {
 
   useEffect(() => {
     const root = document.documentElement;
+    const resolved = () => (prefs.theme === 'system' ? (systemDark() ? 'dark' : 'light') : prefs.theme);
     const apply = () => {
-      root.dataset.theme = prefs.theme === 'system' ? (systemDark() ? 'dark' : 'light') : prefs.theme;
+      root.dataset.theme = resolved();
       root.dataset.accent = prefs.accent === 'blue' ? 'indigo' : prefs.accent;
       root.dataset.density = prefs.density;
       root.dataset.font = prefs.fontSize;
       root.dataset.motion = prefs.reduceMotion ? 'reduce' : 'full';
     };
-    apply();
+    // Changing the theme cross-fades the whole screen instead of snapping, where the browser supports it.
+    if (root.dataset.theme && root.dataset.theme !== resolved() && document.startViewTransition && !prefs.reduceMotion) document.startViewTransition(apply);
+    else apply();
     if (prefs.theme !== 'system' || !window.matchMedia) return undefined;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     mq.addEventListener('change', apply);

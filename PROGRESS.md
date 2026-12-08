@@ -4,6 +4,12 @@ Running log of what is built, what was verified and what comes next. Read this f
 
 ## Status: v0.8.0 (2026-12-07)
 
+### AI-themed home page and floating workspace (2026-12-08)
+- **Home page** (`pages/Landing.jsx`, `landing.css`, `components/AiVisuals.jsx`): scroll-driven. A pinned product tour swaps the on-screen mock-up (gate, readiness, test cases, compare, PMD, health) as you scroll; large words slide sideways; section headings rise word by word; cards jump in; the *How it works* line fills with scroll; a progress bar runs across the top; the hero fades and drifts. A dark *Stratos AI* section shows an assistant answering and the AI tools orbiting the AI core. Narrow screens replace the pinned tour with a card grid. The three number cards stay, now right-aligned with a count-up; the hero wording chips were removed and the Cloudy mascot was replaced by the AI core.
+- **AI logos**: `client/public/brands/<id>.png|svg` (agentforce, einstein, claude, chatgpt, cursor, gemini); a letter tile shows until the file exists.
+- **Floating workspace** (`components/workspace.css`, `CommandPalette.jsx`, `ActionDock.jsx`): floating rounded menu that folds into an icon rail, floating glass top bar, search palette on Ctrl/Cmd K or `/` (pages, actions, orgs, clouds, reports, or ask the AI), quick-action dock whose actions follow the page, springy popups, lifted cards on hover, and a cross-fade when the theme changes (View Transitions API, skipped for *Reduce motion*).
+- Tour has a new *Search* step; its last steps now cover the dock.
+
 ### Prerequisite validation, guided tour, task-based menu, dashboard revamp (2026-12-08)
 - **Sign-in popup runs a full prerequisite check** (`components/SignInModal.jsx`, `signin.css`, `server/lib/precheck.js`). *Validate* runs every step in turn: Node.js 18+, storage folder, Cursor SDK, Cursor connection, Salesforce CLI (required), Java 11+ and PMD (recommended, warn only). Hosted mode adds *Stratos on this computer* and *website access*. A failed step opens a *What to do* panel (numbered steps, copyable commands, link) and its own *Run again*; checks that passed are not repeated. *Sign in with Cursor* unlocks only when all required steps pass.
 - **`GET /api/auth/checks/:id`** now answers `{ id, ok, level: 'ok'|'warn'|'fail', detail, fix?: { steps[], commands[], url, urlLabel }, tookMs }` for `node, storage, sdk, cursor, sfcli, java, pmd`. Never throws; unknown ids are `fail`.

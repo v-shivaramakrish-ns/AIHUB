@@ -30,7 +30,8 @@ export const TOUR = [
   { id: 'connections', route: '/connections', target: HEAD, place: 'bottom', title: 'Connections', body: 'Jira, SharePoint, GitHub and the tools on this computer. If something is missing, this page says exactly what to install.' },
   { id: 'usage', route: '/usage', target: HEAD, place: 'bottom', title: 'Plan & usage', body: 'Your Cursor plan, what each run cost in Salesforce API calls and how much time Stratos saved you.' },
 
+  { id: 'search', route: '/', target: '[data-tour="search"]', place: 'bottom', title: 'Search and jump anywhere', body: 'Press Ctrl K (or Cmd K), or click here, to open a floating search over every page, org, cloud and report. It also runs actions like switching theme, and anything it cannot find can be asked of the assistant.' },
   { id: 'profile', route: '/', target: '[data-tour="profile"]', place: 'bottom-end', title: 'Your profile', body: 'Switch between light and dark, change how the app looks, manage notifications and sign out. You can replay this tour from here whenever you like, under In-App Guidance.' },
-  { id: 'ai', route: '/', target: '[data-tour="ai"]', place: 'left', title: 'Ask AI', body: 'Ask about what is on your screen: why a rule matters, how to fix a finding, what a result means. Checks and scans never use AI; only this assistant does.' },
+  { id: 'ai', route: '/', target: '[data-tour="ai"]', place: 'left', title: 'Ask AI and quick actions', body: 'Ask about what is on your screen: why a rule matters, how to fix a finding, what a result means. Hover over the buttons to reveal quick actions that fit the page you are on. Checks and scans never use AI; only this assistant does.' },
   { id: 'done', route: '/', mascot: 'einstein', title: 'You are all set', body: 'Start with the Launchpad, or connect an org first. Your work is saved in your own workspace and picks up where you left off.' },
 ];

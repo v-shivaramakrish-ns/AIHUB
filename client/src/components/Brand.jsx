@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Logo } from '../ui.jsx';
+import { AiCore } from './AiVisuals.jsx';
 
 /** A Salesforce-blue cloud tile used next to "Built for Salesforce teams". */
 export function SalesforceMark({ size = 28 }) {
@@ -70,12 +71,12 @@ export function Cloudy({ size = 220, className = '' }) {
 
 /**
  * A character picture from client/public/characters/<name>.png (Astro, Codey, Einstein and so on, supplied by the team
- * from Salesforce's brand pages). When the file is not there, Cloudy, drawn for Stratos, stands in, so the app never
+ * from Salesforce's brand pages). When the file is not there, the Stratos AI core stands in, so the app never
  * shows a broken picture.
  */
 export function Mascot({ name, size = 150, className = '' }) {
   const [missing, setMissing] = useState(false);
-  if (!name || missing) return <Cloudy size={size} className={className} />;
+  if (!name || missing) return <AiCore size={size} className={className} />;
   return <img className={`mascot ${className}`} src={`${import.meta.env.BASE_URL}characters/${name}.png`} alt="" width={size} height={size} style={{ objectFit: 'contain' }} onError={() => setMissing(true)} />;
 }
 

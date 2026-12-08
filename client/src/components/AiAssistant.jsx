@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, stream } from '../lib.js';
 import { Button, Icon } from '../ui.jsx';
+import ActionDock from './ActionDock.jsx';
 
 const PROVIDERS = [
   { id: 'cursor', name: 'Cursor', mark: 'C', color: '#4f46e5', bg: 'linear-gradient(140deg, #111827, #4f46e5)' },
@@ -93,7 +94,7 @@ export default function AiAssistant() {
   const used = msgs.reduce((n, m) => n + (m.tokens || 0), 0);
 
   if (!aiOpen) {
-    return <button className="ai-orb" data-tour="ai" onClick={() => setAiOpen(true)} title="Ask AI" aria-label="Ask AI"><Icon name="sparkles" size={24} stroke={2} /></button>;
+    return <ActionDock />;
   }
   const providers = (
     <div>

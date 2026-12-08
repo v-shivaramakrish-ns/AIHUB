@@ -8,7 +8,7 @@ import Pal from '../components/Pal.jsx';
 
 const MODES = [
   { id: 'orgs', label: 'Org vs org', icon: 'compare', hue: 'violet', text: 'What is in DEV but not QA (and the reverse), and whether shared components have the same content.' },
-  { id: 'package', label: 'Post-deployment check', icon: 'checkCircle', hue: 'teal', text: 'Upload the manual post-deployment steps (Excel or Word) and confirm them in the org. Or confirm a package.xml landed.' },
+  { id: 'package', label: 'Post-deployment check', icon: 'checkCircle', hue: 'teal', text: 'Upload the manual post-deployment steps (Excel, Word or PDF) and confirm them in the org. Or confirm a package.xml landed.' },
   { id: 'files', label: 'Zip or file diff', icon: 'layers', hue: 'amber', text: 'Upload two zip files, such as two retrieves, and see every file that was added, removed or changed.' },
 ];
 
@@ -132,8 +132,8 @@ function StepsCheck({ onResult }) {
   return (
     <>
       <div className="grid g2">
-        <Card title="1. Post-deployment steps" subtitle="The Excel or Word file that lists the manual steps and configuration to do after a deployment.">
-          <Dropzone accept=".xlsx,.xlsm,.docx" file={file} onFile={async (f) => setFile(await readFile(f))} title="Drop the steps document here" hint="Excel (.xlsx) or Word (.docx). One row per step, or a numbered list." />
+        <Card title="1. Post-deployment steps" subtitle="The Excel, Word or PDF file that lists the manual steps and configuration to do after a deployment.">
+          <Dropzone accept=".xlsx,.xlsm,.docx,.pdf" file={file} onFile={async (f) => setFile(await readFile(f))} title="Drop the steps document here" hint="Excel, Word or PDF (text based). One row per step, or a numbered list." />
         </Card>
         <Card title="2. Org to check" subtitle="Stratos looks each step up in this org and tells you what it confirmed, what is missing and what a person still has to verify.">
           <div className="col">
@@ -180,7 +180,7 @@ function PostDeploy({ onResult }) {
     <>
       <div className="row" style={{ marginBottom: 14 }}>
         <div className="seg" style={{ width: 'auto' }}>
-          {[['steps', 'Manual steps (Excel or Word)'], ['package', 'Deployed components (package.xml)']].map(([id, label]) => (
+          {[['steps', 'Manual steps (Excel, Word or PDF)'], ['package', 'Deployed components (package.xml)']].map(([id, label]) => (
             <button key={id} className={how === id ? 'on' : ''} onClick={() => setHow(id)} style={{ flex: 'none', padding: '0 14px' }}>{label}</button>
           ))}
         </div>

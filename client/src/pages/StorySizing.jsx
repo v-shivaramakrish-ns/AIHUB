@@ -207,7 +207,7 @@ export default function StorySizing() {
 
       <div className="grid g2" style={{ alignItems: 'start' }}>
         <Card title="Upload requirements" subtitle="Word, Excel, CSV or text. One story per row, or stories starting with an ID (US-101) or “As a …”">
-          <Dropzone multiple accept=".docx,.xlsx,.csv,.txt,.md" files={files} onFiles={(l) => setFiles((f) => [...f, ...l])} title="Drop requirement documents" hint="Spreadsheets: include a Title/Summary column. Description and Acceptance criteria columns are used when present" />
+          <Dropzone multiple accept=".docx,.xlsx,.pdf,.csv,.txt,.md" files={files} onFiles={(l) => setFiles((f) => [...f, ...l])} title="Drop requirement documents" hint="Spreadsheets: include a Title/Summary column. Description and Acceptance criteria columns are used when present" />
           {files.length > 0 && <div className="row wrap mt">{files.map((f) => <span key={f.name} className="pill">{f.name}<button className="btn ghost sm" style={{ height: 20, padding: 0 }} onClick={() => setFiles((x) => x.filter((y) => y !== f))}><Icon name="x" size={12} /></button></span>)}</div>}
         </Card>
         <Card title="…or paste stories" actions={<Button size="sm" variant="ghost" onClick={() => setText(SAMPLE)}>Use sample</Button>}>

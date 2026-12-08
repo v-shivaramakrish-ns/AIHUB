@@ -56,6 +56,54 @@ test('document matching', () => {
   assert(m.unmatchedHeadings.includes('Unrelated heading'));
 });
 
+// A tiny PDF writer for the reader tests: positioned text, optionally Type0 (Identity-H + ToUnicode) and deflated.
+function makePdf(lines, { type0 = false, deflate = false, encrypt = false } = {}) {
+  const zlib = require('zlib');
+  const chars = [...new Set(lines.map((l) => l[3]).join(''))];
+  const op = (t) => (type0 ? `<${[...t].map((c) => (chars.indexOf(c) + 1).toString(16).padStart(4, '0')).join('')}>` : `(${t})`);
+  const content = lines.map(([x, y, size, text]) => `BT /F1 ${size} Tf ${x} ${y} Td ${op(text)} Tj ET`).join('\n');
+  const cmap = `/CIDInit begincmap\n1 begincodespacerange <0000> <FFFF> endcodespacerange\n${chars.length} beginbfchar\n${chars.map((c, i) => `<${(i + 1).toString(16).padStart(4, '0')}> <${c.charCodeAt(0).toString(16).padStart(4, '0')}>`).join('\n')}\nendbfchar\nendcmap`;
+  const stream = (dict, text) => {
+    const raw = Buffer.from(text, 'latin1');
+    const data = deflate ? zlib.deflateSync(raw) : raw;
+    return Buffer.concat([Buffer.from(`<<${dict}${deflate ? '/Filter/FlateDecode' : ''}/Length ${data.length}>>\nstream\n`, 'latin1'), data, Buffer.from('\nendstream', 'latin1')]);
+  };
+  const bodies = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>',
+    stream('', content),
+    type0 ? '<</Type/Font/Subtype/Type0/BaseFont/Test/Encoding/Identity-H/DescendantFonts[6 0 R]/ToUnicode 7 0 R>>' : '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+    '<</Type/Font/Subtype/CIDFontType2/BaseFont/Test/DW 600>>',
+    stream('', cmap),
+  ];
+  const parts = [Buffer.from('%PDF-1.5\n')];
+  bodies.forEach((b, i) => { parts.push(Buffer.from(`${i + 1} 0 obj\n`), Buffer.isBuffer(b) ? b : Buffer.from(b), Buffer.from('\nendobj\n')); });
+  parts.push(Buffer.from(`trailer\n<</Root 1 0 R${encrypt ? '/Encrypt 9 0 R' : ''}>>\n%%EOF`));
+  return Buffer.concat(parts);
+}
+const PDF_LINES = [
+  [72, 720, 24, 'Release prerequisites'], [72, 690, 12, '1. Activate the flow Case_Auto_Assign'], [72, 675, 12, '2. Assign permission set Service_Agent'],
+  [72, 640, 12, 'No.'], [150, 640, 12, 'Type'], [290, 640, 12, 'Name'], [72, 610, 12, '1'], [150, 610, 12, 'Flow'], [290, 610, 12, 'Case_Auto_Assign'],
+  [72, 580, 12, '2'], [150, 580, 12, 'Permission Set'], [290, 580, 12, 'Service_Agent'],
+];
+for (const [label, opts] of [['plain', {}], ['deflated Type0 font', { type0: true, deflate: true }]]) {
+  test(`pdf: headings, steps and tables (${label})`, () => {
+    const doc = parseFile('prereq.pdf', makePdf(PDF_LINES, opts));
+    assert.strictEqual(doc.format, 'pdf');
+    assert.deepStrictEqual(doc.blocks[0], { type: 'heading', level: 1, text: 'Release prerequisites' });
+    const table = doc.blocks.find((b) => b.type === 'table');
+    assert.deepStrictEqual(table.rows, [['No.', 'Type', 'Name'], ['1', 'Flow', 'Case_Auto_Assign'], ['2', 'Permission Set', 'Service_Agent']]);
+    const steps = require('../server/engine/pdsteps').readSteps(doc).map((s) => s.text);
+    assert(steps.includes('Activate the flow Case_Auto_Assign') && steps.includes('Assign permission set Service_Agent'), steps.join(' / '));
+  });
+}
+test('pdf: scanned and protected files give a clear message', () => {
+  assert.throws(() => parseFile('scan.pdf', makePdf([])), /scanned image/);
+  assert.throws(() => parseFile('locked.pdf', makePdf(PDF_LINES, { encrypt: true })), /password protected/);
+  assert.throws(() => parseFile('x.pdf', Buffer.from('not a pdf')), /not a valid PDF/);
+});
+
 test('release naming', () => {
   const { release, apiForDate } = require('../server/lib/insights');
   assert.strictEqual(release(62).name, "Winter '25");

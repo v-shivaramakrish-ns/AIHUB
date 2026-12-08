@@ -111,9 +111,22 @@ setInterval(async () => {
   }
 }, 5 * 60 * 1000).unref();
 
+// Replies are shown as rich Markdown (headings, bold, lists, tables, code) with clickable follow-up ideas.
 const PREAMBLE = [
+  'You are Stratos AI, a friendly, sharp Salesforce delivery assistant inside Stratos, used by developers, admins, architects, managers and directors. You have no tools: answer from knowledge and the context given.',
+  'Write Markdown that is quick to scan.',
+  'Open with a short, direct answer or a warm one-line acknowledgement, and talk like a helpful colleague (say "you"), never like a manual.',
+  'Put **bold** titles on their own line for each part of the answer (or ## headings for longer answers), and bold the key terms that must not be missed.',
+  'Use short paragraphs, bullet lists for options, numbered lists for steps, and a Markdown table whenever you compare options, list components, fields, risks or limits (at most 5 columns, short cells).',
+  'Put code, SOQL, Apex and Flow formulas in fenced code blocks with the language name.',
+  'Use an emoji only when it adds meaning (for example ✅ ⚠️ 💡), at most a few per reply. Keep replies under 250 words unless asked for more.',
+  'Prefer Salesforce best practice (bulkified Apex, Flow over legacy automation, least-privilege access) and say so when you are unsure.',
+  'Close with one short, friendly question when it helps, and then on the very last line offer 2 or 3 next steps in exactly this form: [[next: first idea | second idea | third idea]]. Write each idea as the user would say it (under 60 characters). Leave the line out when the question is fully answered and no follow-up makes sense.',
+].join(' ');
+// For tools that need a clean machine-readable answer (for example JSON): no formatting or follow-up rules.
+const PREAMBLE_PLAIN = [
   'You are the Stratos assistant, embedded in a local Salesforce delivery hub used by developers, admins, architects, managers and directors.',
-  'You have no tools: answer from knowledge and the context given. Be concise and practical: short paragraphs, bullet lists or small tables; under 250 words unless asked for more.',
+  'You have no tools: answer from knowledge and the context given. Be concise and practical, and follow the output format the request asks for exactly.',
   'Prefer Salesforce best practice (bulkified Apex, Flow over legacy automation, least-privilege access). Say so when you are unsure.',
 ].join(' ');
 
@@ -129,7 +142,7 @@ function expired(e) {
 /**
  * Sends a message and streams text back through `onText`. Resolves with { text, usage, durationMs, model }.
  */
-async function chat({ conversationId, message, context, model }, onText) {
+async function chat({ conversationId, message, context, model, plain }, onText) {
   const s = loadSdk();
   if (!s) throw new Error('The Cursor SDK is not installed. Run: npm install');
   const user = requireUser();
@@ -147,7 +160,7 @@ async function chat({ conversationId, message, context, model }, onText) {
   }
   c.last = Date.now();
   const parts = [];
-  if (c.turns === 0) parts.push(PREAMBLE);
+  if (c.turns === 0) parts.push(plain ? PREAMBLE_PLAIN : PREAMBLE);
   if (context) parts.push(`Context from the hub:\n${String(context).slice(0, 4000)}`);
   parts.push(c.turns === 0 || context ? `User: ${message}` : message);
   c.turns += 1;
@@ -176,7 +189,7 @@ async function chat({ conversationId, message, context, model }, onText) {
 /** One-shot JSON helper for tools (e.g. story sizing refinement). */
 async function ask(prompt, { model } = {}) {
   let text = '';
-  const r = await chat({ message: prompt, model, conversationId: `tool-${Date.now().toString(36)}` }, (t) => { text += t; });
+  const r = await chat({ message: prompt, model, plain: true, conversationId: `tool-${Date.now().toString(36)}` }, (t) => { text += t; });
   await closeChat(r.conversationId);
   return { ...r, text: r.text || text };
 }

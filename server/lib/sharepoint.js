@@ -18,8 +18,8 @@ const store = require('./store');
 const auth = require('./auth');
 
 const PURPOSES = {
-  readiness: { label: 'Readiness documents', hint: 'Excel, CSV or Word files', ext: ['.csv', '.xlsx', '.xls', '.docx'] },
-  sizing: { label: 'Story sizing', hint: 'Excel, CSV or Word files', ext: ['.csv', '.xlsx', '.xls', '.docx'] },
+  readiness: { label: 'Readiness documents', hint: 'Excel, CSV, Word or PDF files', ext: ['.csv', '.xlsx', '.xls', '.docx', '.pdf'] },
+  sizing: { label: 'Story sizing', hint: 'Excel, CSV, Word or PDF files', ext: ['.csv', '.xlsx', '.xls', '.docx', '.pdf'] },
   pmd: { label: 'PMD rulesets', hint: 'PMD ruleset XML files', ext: ['.xml'] },
   reports: { label: 'Reports (Stratos saves here)', hint: 'Each finished report is copied here as Word', ext: null },
   other: { label: 'Other files', hint: 'Any files you want Stratos to see', ext: null },
@@ -271,8 +271,8 @@ function readFile(folderId, rel) {
   const pick = rel ? ready.find((x) => x.rel === rel) : ready[0];
   if (!pick) {
     if (scan.syncing) throw fail(`The files in "${f.name}" are still syncing. Wait for OneDrive to finish, then try again.`);
-    if (!scan.total) throw fail(`The folder "${f.name}" is empty. Add the document (Excel, CSV or Word) in SharePoint, let it sync, then try again.`);
-    throw fail(`"${f.name}" has no Excel, CSV or Word file Stratos can read.`);
+    if (!scan.total) throw fail(`The folder "${f.name}" is empty. Add the document (Excel, CSV, Word or PDF) in SharePoint, let it sync, then try again.`);
+    throw fail(`"${f.name}" has no Excel, CSV, Word or PDF file Stratos can read.`);
   }
   if (pick.size > MAX_READ) throw fail(`${pick.name} is larger than 40 MB, which is too big to read here.`);
   let buffer;

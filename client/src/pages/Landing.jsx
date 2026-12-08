@@ -11,7 +11,7 @@ const WORDS = ['org readiness', 'deployment gates', 'test cases', 'code quality'
 /* ---------- what Stratos does: each item says what you give it, what it does and what you get ---------- */
 
 const STORY = [
-  { id: 'gate', mascot: 'astro', icon: 'rocket', title: 'Deployment gate', text: 'Validate, scan and test a release before it goes anywhere, then wait for approval.',
+  { id: 'gate', mascot: 'codey', icon: 'rocket', title: 'Deployment gate', text: 'Validate, scan and test a release before it goes anywhere, then wait for approval.',
     give: ['Your release package', 'The target org'], does: ['Validate the deployment', 'Scan the code with PMD', 'Run Apex tests against your coverage bar', 'Hold for approval'], get: ['An approved or blocked decision', 'The reason for every stage'] },
   { id: 'readiness', mascot: 'appy', icon: 'shield', title: 'Org readiness', text: 'Check an org against your prerequisites document and fix what can be fixed for you.',
     give: ['A prerequisites document', 'The org to check'], does: ['Read every requirement', 'Check each one in the org', 'Apply the automatic fixes you choose'], get: ['A readiness report', 'What still needs a person'] },
@@ -21,24 +21,13 @@ const STORY = [
     give: ['Excel or Word with the manual steps', 'The target org'], does: ['Read every step', 'Look each component up in the org', 'Keep confirmed, missing and manual apart'], get: ['What was verified', 'What a person still has to do'] },
   { id: 'compare', mascot: 'astro', icon: 'compare', title: 'Org and metadata compare', text: 'Spot drift between orgs, packages and zips, down to the line.',
     give: ['Two orgs, a package.xml or two zips'], does: ['List what exists on each side', 'Compare the content of shared components', 'Retrieve a metadata zip on request'], get: ['What is missing or different', 'A shareable report'] },
-  { id: 'pmd', mascot: 'codey', icon: 'code', title: 'Code scan with PMD', text: 'Security and performance rules for Apex, Visualforce and LWC, with every rule shown in full.',
-    give: ['Your source or a project folder'], does: ['Scan with a recommended ruleset', 'Group findings by priority', 'Explain a rule when you ask'], get: ['Findings with the full rule name', 'A quality gate you can set'] },
-  { id: 'health', mascot: 'einstein', icon: 'activity', title: 'Org health and story sizing', text: 'Keep an eye on limits, security and technical debt, and size your backlog.',
-    give: ['An org', 'A set of user stories'], does: ['Check limits and settings', 'Review security posture', 'Estimate story points'], get: ['One health score', 'Points for every story'] },
 ];
 
-const NAV_GROUPS = [
-  ['Deliver', [['rocket', 'Deployment gate'], ['shield', 'Org readiness'], ['compare', 'Compare']]],
-  ['Quality', [['flask', 'Test cases'], ['checkCircle', 'Feature validation']]],
-  ['Code & health', [['code', 'PMD code scan'], ['ruler', 'Story sizing'], ['activity', 'Org health']]],
-];
 const TILES = [
   ['rocket', 'Deployment gate', 'Validate, scan, test, approve'],
   ['shield', 'Org readiness', 'Check an org against your document'],
   ['flask', 'Test cases', 'From a Jira story to an Excel sheet'],
-  ['checkCircle', 'Post-deployment check', 'Confirm the manual steps in the org'],
-  ['compare', 'Compare', 'Orgs, packages and zips'],
-  ['activity', 'Org health', 'Limits, security, technical debt'],
+  ['grid', 'And more inside', 'Compare, code scan, health and reports'],
 ];
 
 const AI_POINTS = [
@@ -55,14 +44,10 @@ const HOW = [
   { icon: 'file', title: 'Run a workflow, share the result', text: 'Reports download as Word, Excel or CSV, or print to PDF, and can be saved to a SharePoint folder.' },
 ];
 const INCLUDED = [
-  { icon: 'grid', title: 'Workspace', items: ['Dashboard with trends and what needs attention', 'Reports and a single Logs view', 'Notifications and effort-saved tracking', 'Connected orgs, with session status'] },
-  { icon: 'flask', title: 'Quality', items: ['Test cases generated from Jira stories', 'Feature validation against a real org', 'Post-deployment steps checked in the org', 'Excel and Word exports of every result'] },
-  { icon: 'code', title: 'Code & health', items: ['PMD code scan with a recommended ruleset', 'Story sizing for a set of user stories', 'Org health score'] },
-  { icon: 'rocket', title: 'Deliver', items: ['Deployment gate: validate, PMD, tests, approval', 'Org readiness for Life Sciences Cloud', 'Compare orgs, packages, zips and files'] },
-  { icon: 'plug', title: 'Connections', items: ['Salesforce CLI and your org logins', 'Cursor for the AI assistant', 'Jira for stories', 'SharePoint folders for documents and reports'] },
+  { icon: 'grid', title: 'Workspace', items: ['A dashboard with trends and what needs attention', 'Reports you can download as Word, Excel or PDF', 'Connected orgs, Jira and SharePoint folders'] },
+  { icon: 'flask', title: 'Quality', items: ['Test cases generated from Jira stories', 'Feature validation against a real org', 'Post-deployment steps checked in the org'] },
   { icon: 'lock', title: 'Private by design', items: ['A separate workspace for each person', 'No passwords stored by Stratos', 'Work resumes after a restart'] },
 ];
-
 /* ---------- small pieces ---------- */
 
 /** The highlighted word in the headline rolls up like a reel. */
@@ -123,7 +108,6 @@ function Canvas({ rootRef }) {
   const lift = useTransform(scrollYProgress, [0, 1], [60, 0]);
   const [on, setOn] = useState(0);
   useEffect(() => { const t = setInterval(() => setOn((n) => (n + 1) % TILES.length), 2200); return () => clearInterval(t); }, []);
-  const activeName = TILES[on][1];
   return (
     <div className="lp-canvas-wrap" ref={ref}>
       <motion.div className="lp-pals" style={{ scale, y: lift }} aria-hidden="true">
@@ -133,14 +117,6 @@ function Canvas({ rootRef }) {
       <motion.div className="lp-canvas" style={{ rotateX: rotate, scale, y: lift }}>
         <div className="lp-win-top"><span className="r" /><span className="y" /><span className="g" /><b>Stratos</b></div>
         <div className="lp-app">
-          <aside>
-            {NAV_GROUPS.map(([g, items]) => (
-              <div key={g}>
-                <small>{g}</small>
-                {items.map(([ic, n]) => <span key={n} className={activeName.startsWith(n.split(' ')[0]) ? 'on' : ''}><Icon name={ic} size={14} />{n}</span>)}
-              </div>
-            ))}
-          </aside>
           <div className="lp-tiles">
             {TILES.map(([ic, t, d], i) => (
               <div key={t} className={`lp-tile ${i === on ? 'on' : ''}`}>

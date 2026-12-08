@@ -195,8 +195,8 @@ function Stage({ phase, rows, url, popupBlocked, onCancel }) {
   const done = LOAD.filter((r) => rows[r.key] === 'ok').length;
   const pct = Math.round((done / LOAD.length) * 100);
   const copy = {
-    opening: ['Opening Cursor', 'A new tab is opening so you can sign in with your Cursor account.'],
-    waiting: ['Approve the sign-in', 'Finish in the Cursor tab. This page waits for you and carries on by itself.'],
+    opening: ['Opening Cursor', 'A small window is opening so you can sign in with your Cursor account.'],
+    waiting: ['Approve the sign-in', 'Finish in the Cursor window. It closes by itself and brings you back here.'],
     loading: ['Getting your workspace ready', 'Stratos is loading your orgs, tools and assistant so everything is quick when you arrive.'],
     done: ['You are in', 'Taking you to your workspace.'],
   }[phase] || ['One moment', ''];
@@ -222,7 +222,7 @@ function Stage({ phase, rows, url, popupBlocked, onCancel }) {
       </ul>
       {phase === 'waiting' && (
         <div className="su-wait">
-          {popupBlocked && <p className="su-wait-warn"><Icon name="alert" size={14} />Your browser may have blocked the new tab. Press the button to open it, and choose Allow if your browser asks about pop-ups.</p>}
+          {popupBlocked && <p className="su-wait-warn"><Icon name="alert" size={14} />Your browser may have blocked the sign-in window. Press the button to open it, and choose Allow if your browser asks about pop-ups.</p>}
           <div>
             {url && <a className="su-open" href={url} target="_blank" rel="noreferrer"><Icon name="external" size={14} />{popupBlocked ? 'Open the Cursor sign-in' : 'Open the sign-in page again'}</a>}
             <button type="button" onClick={onCancel}>Cancel</button>
@@ -241,7 +241,7 @@ function Stage({ phase, rows, url, popupBlocked, onCancel }) {
 export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
   const steps = useMemo(buildSteps, []);
   const [res, setRes] = useState(() => Object.fromEntries(steps.map((s) => [s.id, { status: 'idle', detail: '' }])));
-  const [opened, setOpened] = useState({});
+  const [detail, setDetail] = useState(null);
   const [started, setStarted] = useState(false);
   const [phase, setPhase] = useState('idle');
   const [error, setError] = useState('');
@@ -332,7 +332,8 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
   };
 
   // ---- the Cursor sign-in itself ----
-  const closeTab = () => { try { tab.current && tab.current.close(); } catch { /* already closed */ } tab.current = null; };
+  // The Cursor window closes itself when sign-in is done, which hands focus straight back to this page.
+  const closeTab = () => { try { tab.current && tab.current.close(); } catch { /* already closed */ } tab.current = null; try { window.focus(); } catch { /* the browser decides */ } };
   const stop = () => { clearTimeout(timer.current); timer.current = null; loginId.current = null; };
   const fail = useCallback((message) => { stop(); closeTab(); setPhase('error'); setError(friendly(message)); }, []);
 
@@ -374,7 +375,12 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
     setRows({ open: 'run' });
     setPhase('opening');
     setPopupBlocked(false);
-    try { tab.current = window.open('about:blank', '_blank'); if (tab.current) tab.current.opener = null; } catch { tab.current = null; }
+    try {
+      const w = 520; const h = 720;
+      const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - w) / 2));
+      const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - h) / 2));
+      tab.current = window.open('about:blank', 'stratos-cursor-signin', `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
+    } catch { tab.current = null; }
     if (!tab.current) setPopupBlocked(true);
     try {
       const r = await api.post('/api/auth/login');
@@ -414,10 +420,10 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
   let sub = `${steps.length} quick checks, one after the other. Press Validate to begin.`;
   let tone = 'idle';
   if (running) { headline = 'Checking this computer'; sub = `Step ${Math.min(steps.length, steps.findIndex((s) => res[s.id].status === 'run') + 1)} of ${steps.length}`; tone = 'run'; }
-  else if (started && failed.length) { headline = failed.length === 1 ? '1 thing needs your attention' : `${failed.length} things need your attention`; sub = 'Follow the steps under the check marked in red. Checks that already passed are not repeated.'; tone = 'bad'; }
+  else if (started && failed.length) { headline = failed.length === 1 ? '1 thing needs your attention' : `${failed.length} things need your attention`; sub = 'Open How to fix on the check marked in red. Checks that passed are not repeated.'; tone = 'bad'; }
   else if (ready) { headline = 'Your computer is ready'; sub = optionalMissing.length ? `${optionalMissing.length} optional tool${optionalMissing.length === 1 ? ' is' : 's are'} missing. They only switch off the PMD code scan.` : 'Everything Stratos needs is in place.'; tone = 'ok'; }
 
-  const isShown = (s) => { const r = res[s.id]; return !!(r.fix && (r.status === 'bad' || r.status === 'warn') && (opened[s.id] ?? r.status === 'bad')); };
+  const dv = detail ? steps.find((s) => s.id === detail && res[s.id].fix && res[s.id].status !== 'ok') || null : null;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -486,49 +492,49 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
                   )}
 
                   <div className="su-side-end">
-                    <Pal name="astro" size={118} className="su-pal" />
                     <p className="su-foot"><Icon name="lock" size={13} />Stratos never sees your Cursor password. Only your account can open your reports.</p>
                   </div>
                 </aside>
 
                 <div className="su-main">
-                  <div className="su-main-head"><b>Checks on this computer</b><span>They run in order, left to right</span></div>
-                  <ol className="su-path" aria-label="Prerequisites">
-                    {steps.map((s, i) => {
-                      const r = res[s.id];
-                      const hasFix = r.fix && (r.status === 'bad' || r.status === 'warn');
-                      const show = isShown(s);
-                      return (
-                        <motion.li key={s.id} className={`su-step ${r.status} ${i % 2 ? 'right' : 'left'} ${i === steps.length - 1 ? 'last' : ''}`}
-                          initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.05, duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}>
-                          <div className="su-top">
-                            <Node status={r.status} index={i} icon={s.icon} />
-                            <span className="su-line"><motion.i initial={false} animate={{ scaleX: r.status === 'ok' ? 1 : 0 }} transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1], delay: r.status === 'ok' ? 0.35 : 0 }} /></span>
-                          </div>
-                          <div className="su-card">
-                            <b>{s.title}{s.optional && <em>optional</em>}</b>
-                            <span className="su-detail">{r.detail || s.why}</span>
-                            {(hasFix || ((r.status === 'bad' || r.status === 'warn') && !running && !acting)) && (
-                              <div className="su-acts">
-                                {hasFix && <button type="button" className="su-ghost" onClick={() => setOpened((o) => ({ ...o, [s.id]: !show }))} aria-expanded={show}>{show ? 'Hide' : r.status === 'warn' ? 'How to add it' : 'How to fix'}<Icon name="chevDown" size={13} style={{ transform: show ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} /></button>}
-                                {(r.status === 'bad' || r.status === 'warn') && !running && !acting && (
-                                  <button type="button" className="su-rerun" onClick={() => run(i)} aria-label={`Run ${s.title} again`}><Icon name="refresh" size={13} />Run again</button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </motion.li>
-                      );
-                    })}
-                  </ol>
-
-                  <AnimatePresence initial={false}>
-                    {steps.map((s, i) => isShown(s) && (
-                      <motion.div key={`fix-${s.id}`} className="su-fixwrap" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}>
-                        <div className="su-fixhead"><span className={`su-dot ${res[s.id].status}`} />{s.title}</div>
-                        <Fix fix={res[s.id].fix} acting={acting === s.id} message={actMsg[s.id]} onAction={(a) => doAction(i, a)} />
+                  <AnimatePresence mode="wait" initial={false}>
+                    {dv ? (
+                      <motion.div key="detail" className="su-dv" initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 18 }} transition={{ duration: 0.2 }}>
+                        <button type="button" className="su-back" onClick={() => setDetail(null)}><Icon name="arrowLeft" size={14} stroke={2.4} />All checks</button>
+                        <div className="su-dv-head">
+                          <Node status={res[dv.id].status} index={steps.indexOf(dv)} icon={dv.icon} />
+                          <div><b>{dv.title}</b><span>{res[dv.id].detail}</span></div>
+                        </div>
+                        <div className="su-dv-body">
+                          <Fix fix={res[dv.id].fix} acting={acting === dv.id} message={actMsg[dv.id]} onAction={(a) => doAction(steps.indexOf(dv), a)} />
+                        </div>
+                        <button type="button" className="su-rerun solid" onClick={() => run(steps.indexOf(dv))} disabled={running || !!acting}><Icon name="refresh" size={13} />Check this again</button>
                       </motion.div>
-                    ))}
+                    ) : (
+                      <motion.div key="grid" className="su-gridview" initial={{ opacity: 0, x: -18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -18 }} transition={{ duration: 0.2 }}>
+                        <div className="su-main-head"><b>Checks on this computer</b><span>{passed} of {steps.length} passed</span></div>
+                        <ol className="su-path" aria-label="Prerequisites">
+                          {steps.map((s, i) => {
+                            const r = res[s.id];
+                            const hasFix = r.fix && (r.status === 'bad' || r.status === 'warn');
+                            return (
+                              <motion.li key={s.id} className={`su-step ${r.status} ${i % 2 ? 'right' : 'left'} ${i === steps.length - 1 ? 'last' : ''}`}
+                                initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 + i * 0.04, duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}>
+                                <div className="su-card">
+                                  <Node status={r.status} index={i} icon={s.icon} />
+                                  <div className="su-txt">
+                                    <b>{s.title}{s.optional && <em>optional</em>}</b>
+                                    <span className="su-detail" title={r.detail || s.why}>{r.detail || s.why}</span>
+                                  </div>
+                                  {hasFix && <button type="button" className="su-ghost" onClick={() => setDetail(s.id)} title={r.status === 'warn' ? 'How to add it' : 'How to fix it'} aria-label={`${r.status === 'warn' ? 'How to add' : 'How to fix'} ${s.title}`}>{r.status === 'warn' ? 'Add' : 'Fix'}<Icon name="chevRight" size={13} /></button>}
+                                </div>
+                                <span className="su-line" aria-hidden="true"><motion.i initial={false} animate={{ scaleX: r.status === 'ok' ? 1 : 0 }} transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1], delay: r.status === 'ok' ? 0.35 : 0 }} /></span>
+                              </motion.li>
+                            );
+                          })}
+                        </ol>
+                      </motion.div>
+                    )}
                   </AnimatePresence>
                 </div>
               </motion.div>

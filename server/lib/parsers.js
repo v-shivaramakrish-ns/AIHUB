@@ -1,8 +1,9 @@
 'use strict';
-// Document parsers: Word (.docx), Excel (.xlsx), package.xml, any metadata XML, plain text.
+// Document parsers: Word (.docx), Excel (.xlsx), PDF (text based), package.xml, any metadata XML, plain text.
 const path = require('path');
 const xml = require('./xml');
 const { readZip } = require('./zip');
+const { extractPdf } = require('./pdf');
 
 function parseDocx(buf) {
   const zip = readZip(buf);
@@ -132,7 +133,7 @@ function parseFile(name, data) {
   else if (ext === '.xml' || name.endsWith('-meta.xml')) parsed = parseXml(data.toString('utf8'));
   else if (['.txt', '.md', '.csv'].includes(ext)) parsed = parseText(data.toString('utf8'));
   else if (ext === '.doc' || ext === '.xls') throw new Error('Legacy Office formats are not supported. Save the file as .docx / .xlsx.');
-  else if (ext === '.pdf') throw new Error('PDF parsing is not supported yet. Save the document as .docx and upload again.');
+  else if (ext === '.pdf') parsed = { kind: 'document', format: 'pdf', ...extractPdf(data) };
   else throw new Error(`Unsupported file type "${ext || name}"`);
   return { name, ...parsed };
 }

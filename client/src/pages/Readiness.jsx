@@ -150,7 +150,7 @@ function DocumentBar({ cloud, catalog, onChanged }) {
       {upload && (
         <Modal title="Upload a readiness document" onClose={() => setUpload(false)} footer={<><Button onClick={() => setUpload(false)}>Cancel</Button><Button variant="primary" icon="upload" disabled={!file} loading={busy} onClick={send}>Upload and use</Button></>}>
           <p className="muted small" style={{ marginBottom: 12 }}>Word, Excel, CSV or JSON. Use a table with a <b>Prerequisite</b> column (optionally Section, Description, Setup path, Steps) or headings with steps under them. Items that match a known prerequisite keep their automated checks and fixes; new ones become manual checks. Earlier documents stay available in the list.</p>
-          <Dropzone file={file} onFile={setFile} accept=".docx,.xlsx,.csv,.json,.txt,.md" hint="docx, xlsx, csv, json or txt" />
+          <Dropzone file={file} onFile={setFile} accept=".docx,.xlsx,.pdf,.csv,.json,.txt,.md" hint="Word, Excel, PDF (text based), csv, json or txt" />
           <div className="field mt"><label>Name (optional)</label><input className="input" placeholder={file ? file.name.replace(/\.[^.]+$/, '') : 'e.g. LSC readiness v2 (Jan 2027)'} value={name} onChange={(e) => setName(e.target.value)} /></div>
         </Modal>
       )}

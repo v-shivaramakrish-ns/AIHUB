@@ -298,7 +298,7 @@ const STATUS_TEXT = { verified: 'Verified', failed: 'Not found', partial: 'Partl
 async function checkSteps({ org, fileName, content }) {
   const buf = Buffer.from(content, 'base64');
   const doc = parseFile(fileName, buf);
-  if (doc.kind !== 'document') throw Object.assign(new Error(`${fileName} is not a Word or Excel document. Upload the file that lists the manual post-deployment steps (.xlsx or .docx).`), { status: 400 });
+  if (doc.kind !== 'document') throw Object.assign(new Error(`${fileName} is not a Word, Excel or PDF document. Upload the file that lists the manual post-deployment steps (.xlsx, .docx or .pdf).`), { status: 400 });
   const steps = readSteps(doc);
   if (!steps.length) throw Object.assign(new Error(`No steps were found in ${fileName}. Use one row per step in Excel, or a numbered or bulleted list in Word.`), { status: 400 });
   const c = await sf.getConn(org);

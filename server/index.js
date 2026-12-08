@@ -451,7 +451,7 @@ route('POST', '/api/compare/orgs', async ({ body }) => {
 route('POST', '/api/compare/package', async ({ body }) => comparePackage({ org: body.org, fileName: body.fileName, packageXml: Buffer.from(body.content, 'base64').toString('utf8') }));
 route('POST', '/api/compare/steps', async ({ body }) => {
   if (!body.org) throw Object.assign(new Error('Choose the org to check against'), { status: 400 });
-  if (!body.content || !body.fileName) throw Object.assign(new Error('Upload the Excel or Word document with the post-deployment steps'), { status: 400 });
+  if (!body.content || !body.fileName) throw Object.assign(new Error('Upload the Excel, Word or PDF document with the post-deployment steps'), { status: 400 });
   return checkSteps({ org: body.org, fileName: body.fileName, content: body.content });
 });
 route('POST', '/api/compare/files', async ({ body }) => compareFiles(body));

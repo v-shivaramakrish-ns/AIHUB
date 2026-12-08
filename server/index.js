@@ -15,6 +15,7 @@ const ai = require('./lib/ai');
 const docx = require('./lib/docx');
 const htmldoc = require('./lib/htmldoc');
 const sharepoint = require('./lib/sharepoint');
+const precheck = require('./lib/precheck');
 const parsers = require('./lib/parsers');
 const reports = require('./lib/reports');
 const { connections, warm } = require('./lib/connections');
@@ -114,6 +115,8 @@ route('GET', '/api/auth/session', async ({ req }) => {
   const s = auth.fromRequest(req);
   return { ...publicInfo(), signedIn: !!s, user: s ? auth.publicUser(s) : null };
 }, { public: true });
+// One prerequisite at a time (cursor, sfcli), so the sign-in popup can run a failed step again on its own.
+route('GET', '/api/auth/checks/:id', async ({ params }) => precheck.run(params.id), { public: true });
 route('POST', '/api/auth/login', async ({ req, res }) => {
   const r = await auth.startLogin();
   if (r.done) return openSession(req, res, r.session);

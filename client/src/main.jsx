@@ -3,8 +3,8 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter';
 import { AppProvider } from './store.jsx';
 import App from './App.jsx';
-import Login, { Splash } from './pages/Login.jsx';
-import Helper from './pages/Helper.jsx';
+import Landing from './pages/Landing.jsx';
+import { Splash } from './components/Brand.jsx';
 import { API_BASE, api, probeHelper } from './lib.js';
 import './styles.css';
 
@@ -14,7 +14,7 @@ function Root() {
 
   const load = useCallback(() => {
     api.get('/api/auth/session').then(setAuth).catch(async () => {
-      // A website hosted elsewhere shows the "start Stratos on this computer" page when Stratos cannot be reached.
+      // A website hosted elsewhere still shows the home page when Stratos cannot be reached; its popup says what is missing.
       if (API_BASE && !(await probeHelper()).allowed) setAuth({ helper: true });
       else setAuth({ signedIn: false });
     });
@@ -30,8 +30,9 @@ function Root() {
   const signedIn = useCallback((a) => setAuth(a), []);
 
   if (auth === undefined) return <Splash />;
-  if (auth.helper) return <Helper onReady={load} />;
-  if (!auth.signedIn) return <Login info={auth} onSignedIn={signedIn} />;
+  // Before sign-in everyone sees the home page. Its Sign in popup checks this computer, including whether a hosted page
+  // can reach Stratos, so a missing or refusing Stratos is explained there and not on a separate screen.
+  if (auth.helper || !auth.signedIn) return <Landing info={auth} onSignedIn={signedIn} onReady={load} />;
   return (
     <AppProvider auth={auth} key={auth.user.id}>
       <App />

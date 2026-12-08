@@ -179,8 +179,8 @@ function denyReason(identity) {
  * means a blocked network is reported straight away instead of after the person has already signed in.
  */
 let reachedAt = 0;
-async function reachCursor() {
-  if (Date.now() - reachedAt < 10 * 60 * 1000) return;
+async function reachCursor({ force } = {}) {
+  if (!force && Date.now() - reachedAt < 10 * 60 * 1000) return;
   const base = (process.env.CURSOR_BACKEND_URL || 'https://api2.cursor.sh').replace(/\/+$/, '');
   try {
     await fetch(`${base}/auth/poll`, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify({ uuid: crypto.randomUUID(), verifier: 'reachability' }), signal: AbortSignal.timeout(15000) });

@@ -4,6 +4,12 @@ Running log of what is built, what was verified and what comes next. Read this f
 
 ## Status: v0.8.0 (2026-12-07)
 
+### Public home page and sign-in popup (2026-12-08)
+- **Home page replaces the login and "start Stratos" screens** (`pages/Landing.jsx`, `components/Brand.jsx`, `components/SignInModal.jsx`, `main.jsx`, `styles.css` `.ld-*` and `.su-*`). Anyone who is not signed in sees a Salesforce-themed website: animated sky hero with a cloud mascot, features, how it works, what is included, closing call to action. *Sign in* is at the top right. `Login.jsx` and `Helper.jsx` are deleted.
+- **Sign-in popup with a prerequisite path**: Stratos on this computer (hosted page only, rechecks itself every 4 s and offers a copy-start-command button), Cursor connection, Salesforce CLI (recommended, not blocking). Each step has its own *Run again*. When the required steps pass, the black *Sign in with Cursor* button turns on.
+- **`GET /api/auth/checks/:id`** (`server/lib/precheck.js`, public): runs `cursor` or `sfcli` and answers `{ id, ok, detail, tookMs }`; never throws. `auth.reachCursor({ force })` skips its 10-minute cache. Covered by a self-test.
+- Not yet deployed to Vercel; local Stratos serves it from `client/dist`.
+
 ### Added in v0.8.0: look and feel
 - **Black circle fixed**: the login page root class `.lg` also matched `avatar lg` in the profile menu, so the menu showed a full-screen dark layer. The login root is now `lg-root`.
 - **Midnight Indigo palette** (replaces the brown). Chosen from current SaaS dashboard practice: a deep navy sidebar, a cool light canvas, white cards, one indigo accent (`#4f46e5`, `#8b93ff` in dark) and fixed green, amber and red for status only. Indigo is the default accent, and an earlier saved "blue" choice maps to it.

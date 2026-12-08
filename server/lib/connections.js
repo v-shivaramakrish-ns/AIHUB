@@ -184,4 +184,4 @@ async function connections(tools, refresh = false) {
 }
 
 /** Wakes the Salesforce org list at startup so the first page load is quick. The rest is per person, so it waits for sign-in. */
-module.exports = { connections, fixFor, warm: () => { sf.listOrgs().catch(() => {}); } };
+module.exports = { connections, fixFor, sfVersion, warm: () => { sf.listOrgs().catch(() => {}); } };

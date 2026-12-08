@@ -414,6 +414,17 @@ test('deployment gate converts source format and refuses what it cannot convert'
 
 (async () => {
   const atest = async (name, fn) => { try { await fn(); console.log(`  ok   ${name}`); } catch (e) { failures++; console.log(`  FAIL ${name}\n       ${e.message}`); } };
+
+  await atest('sign-in prerequisite checks answer instead of throwing', async () => {
+    const precheck = require('../server/lib/precheck');
+    assert.deepStrictEqual([...precheck.STEPS].sort(), ['cursor', 'sfcli']);
+    const unknown = await precheck.run('nope');
+    assert.strictEqual(unknown.ok, false);
+    const cli = await precheck.run('sfcli');
+    assert.strictEqual(typeof cli.ok, 'boolean');
+    assert(cli.detail && cli.detail.length > 3, 'says what it found');
+    assert.strictEqual(cli.id, 'sfcli');
+  });
   await atest('jobs save every step and stay private', async () => {
     const jobs = require('../server/lib/jobs');
     const ctx = require('../server/lib/context');

@@ -24,9 +24,9 @@
 .lp-btn.ghost:hover { background: rgba(255, 255, 255, 0.14); }
 .lp-aura { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .lp-aura i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: 0.55; animation: lp-drift 18s ease-in-out infinite alternate; }
-.lp-aura .a1 { width: 620px; height: 620px; left: -160px; top: -200px; background: #fe7c39; opacity: 0.42; }
-.lp-aura .a2 { width: 640px; height: 640px; right: -180px; top: 0; background: #7c5cff; animation-delay: -6s; }
-.lp-aura .a3 { width: 520px; height: 520px; left: 32%; top: 24%; background: #e669a2; opacity: 0.32; animation-delay: -11s; }
+.lp-aura .a1 { width: 560px; height: 560px; left: -200px; top: -220px; background: #ff8a4c; opacity: 0.2; }
+.lp-aura .a2 { width: 760px; height: 700px; right: -220px; top: -80px; background: #6a4cff; opacity: 0.6; animation-delay: -6s; }
+.lp-aura .a3 { width: 520px; height: 520px; left: 34%; top: 30%; background: #e669a2; opacity: 0.16; animation-delay: -11s; }
 .lp-aura .grid { position: absolute; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1.2px); background-size: 34px 34px; mask-image: radial-gradient(ellipse at 50% 30%, #000 0%, transparent 70%); -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 0%, transparent 70%); }
 @keyframes lp-drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(60px, 40px) scale(1.12); } }
 
@@ -36,7 +36,7 @@
 .lp-eyebrow { display: inline-flex; align-items: center; gap: 9px; padding: 7px 16px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(10px); color: rgba(255, 255, 255, 0.86); font-size: 13.5px; font-weight: 600; }
 .lp-eyebrow svg { color: var(--or); }
 .lp-eyebrow i { width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, 0.5); }
-.lp-hero h1 { margin: 26px 0 22px; font-size: clamp(34px, 6.4vw, 84px); line-height: 1.04; letter-spacing: -0.045em; font-weight: 760; color: #fff; }
+.lp-hero h1 { margin: 26px 0 22px; font-size: clamp(34px, 5.8vw, 76px); line-height: 1.04; letter-spacing: -0.042em; font-weight: 720; color: #fff; }
 .lp-reel { position: relative; display: inline-block; vertical-align: bottom; overflow: hidden; padding: 0 0.04em 0.12em; height: 1.2em; -webkit-mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent); }
 .lp-reel-size { display: block; visibility: hidden; white-space: nowrap; height: 1.08em; }
 .lp-reel-w { position: absolute; left: 0; right: 0; top: 0; text-align: center; white-space: nowrap; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: 0.12em; }
@@ -67,8 +67,6 @@
 .lp-chip.c2 { bottom: 26%; right: -36px; }
 
 /* ---------- The statement that lights up as you scroll ---------- */
-.lp-statement { padding: 18vh 24px 16vh; }
-.lp-statement p { max-width: 980px; margin: 0 auto; font-size: clamp(28px, 4.6vw, 58px); line-height: 1.16; letter-spacing: -0.035em; font-weight: 700; color: #fff; }
 
 /* ---------- Section headings ---------- */
 .lp-head { text-align: center; max-width: 760px; margin: 0 auto 44px; }
@@ -166,10 +164,6 @@
 .lp-how .ic { position: absolute; top: -18px; left: 50%; margin-left: -26px; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--grad); box-shadow: 0 12px 26px -10px rgba(230, 105, 162, 0.9), 0 0 0 6px #f5f5f7; }
 .lp-how h3 { font-size: 18px; color: #14102b; }
 .lp-how p { margin-top: 8px; font-size: 14.5px; line-height: 1.6; color: #5b5578; }
-.lp-stats { max-width: 1080px; margin: 52px auto 0; display: flex; justify-content: flex-end; gap: 16px; }
-.lp-stats > div { width: 250px; padding: 26px; border-radius: 22px; color: #fff; background: linear-gradient(135deg, #1d1346, #4a2a9a 60%, #a8408a); box-shadow: 0 24px 50px -26px rgba(74, 42, 154, 0.9); }
-.lp-stats b { display: block; font-size: 46px; line-height: 1; letter-spacing: -0.04em; }
-.lp-stats span { display: block; margin-top: 9px; font-size: 14px; line-height: 1.45; color: rgba(255, 255, 255, 0.82); }
 
 /* ---------- Included ---------- */
 .lp-inc { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
@@ -213,8 +207,6 @@
   .lp-grid, .lp-inc, .lp-how { grid-template-columns: minmax(0, 1fr); }
   .lp-how-line { display: none; }
   .lp-how { gap: 40px; }
-  .lp-stats { flex-direction: column; align-items: stretch; }
-  .lp-stats > div { width: auto; }
   .lp-end-in { flex-direction: column; text-align: center; gap: 22px; }
   .lp-end p { margin-left: auto; margin-right: auto; }
   .lp-ai-core { display: none; }
@@ -224,12 +216,6 @@
 }
 
 /* ---------- Characters ---------- */
-.lp-pal { position: absolute; z-index: 4; top: -150px; pointer-events: none; }
-.lp-pal.left { left: 5%; }
-.lp-pal.right { right: 5%; }
-.lp-pal img, .lp-story-pal img, .lp-ai-core img, .lp-crew img { display: block; filter: drop-shadow(0 22px 26px rgba(0, 0, 0, 0.55)); user-select: none; }
-.lp-pal img { animation: lp-bob 5.2s ease-in-out infinite; }
-.lp-pal.right img { animation-delay: -2.4s; }
 @keyframes lp-bob { 0%, 100% { transform: translateY(0) rotate(-1.2deg); } 50% { transform: translateY(-9px) rotate(1.2deg); } }
 .lp-story-pal { position: absolute; z-index: 3; right: -34px; bottom: -92px; pointer-events: none; }
 .lp-ai-art { padding-top: 0; }
@@ -245,3 +231,11 @@
 @media (max-width: 1100px) { .lp-pal { display: none; } }
 @media (max-width: 980px) { .lp-ai-core { display: none; } }
 @media (max-width: 720px) { .lp-crew img { height: 120px !important; } }
+
+/* Characters standing on the product window */
+.lp-canvas-wrap { position: relative; }
+.lp-pals { position: absolute; left: 0; right: 0; top: -140px; height: 150px; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 7%; z-index: 4; pointer-events: none; transform-origin: 50% 100%; }
+.lp-story-pal img, .lp-ai-core img, .lp-crew img { display: block; filter: drop-shadow(0 22px 26px rgba(0, 0, 0, 0.55)); user-select: none; }
+.lp-pals img { filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.5)); animation: lp-bob 5.4s ease-in-out infinite; }
+.lp-pals img:last-child { animation-delay: -2.6s; }
+@media (max-width: 1100px) { .lp-pals { display: none; } }

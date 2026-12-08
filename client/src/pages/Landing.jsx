@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, animate, motion, useInView, useMotionValueEvent, useScroll, useSpring, useTransform } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion, useInView, useMotionValueEvent, useScroll, useSpring, useTransform } from 'motion/react';
 import { Icon, Logo } from '../ui.jsx';
 import { Mascot } from '../components/Brand.jsx';
 import SignInModal from '../components/SignInModal.jsx';
@@ -41,8 +41,6 @@ const TILES = [
   ['activity', 'Org health', 'Limits, security, technical debt'],
 ];
 
-const STATEMENT = 'Every release asks the same questions. Is the org ready? Did the code pass? Did the steps get done? Stratos answers them in one place, and an assistant is there when you want to ask.';
-
 const AI_POINTS = [
   { icon: 'message', title: 'Ask in plain words', text: 'Questions about Apex, Flow, SOQL or your release, answered right next to your work.' },
   { icon: 'eye', title: 'Knows the page you are on', text: 'Turn on page context and the assistant sees what you see, so you never have to explain it.' },
@@ -55,11 +53,6 @@ const HOW = [
   { icon: 'userCheck', title: 'Sign in with Cursor', text: 'Use the Cursor account on your company email. Stratos checks your computer first and never stores a password.' },
   { icon: 'cloud', title: 'Connect your orgs', text: 'Stratos uses your Salesforce CLI logins. You choose which orgs it may work with.' },
   { icon: 'file', title: 'Run a workflow, share the result', text: 'Reports download as Word, Excel or CSV, or print to PDF, and can be saved to a SharePoint folder.' },
-];
-const STATS = [
-  { value: 0, suffix: '', label: 'AI tokens used by checks and scans' },
-  { value: 90, suffix: '%', label: 'test coverage bar before a gate approves' },
-  { value: 1, suffix: '', label: 'private workspace per person' },
 ];
 const INCLUDED = [
   { icon: 'grid', title: 'Workspace', items: ['Dashboard with trends and what needs attention', 'Reports and a single Logs view', 'Notifications and effort-saved tracking', 'Connected orgs, with session status'] },
@@ -92,19 +85,6 @@ function Reel() {
   );
 }
 
-/** A number that counts up when it scrolls into view. */
-function CountUp({ to, suffix = '', rootRef }) {
-  const ref = useRef(null);
-  const seen = useInView(ref, { root: rootRef, once: true, amount: 0.8 });
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (!seen) return undefined;
-    const c = animate(0, to, { duration: 1.4, ease: EASE, onUpdate: (v) => setN(Math.round(v)) });
-    return () => c.stop();
-  }, [seen, to]);
-  return <b ref={ref}>{n}{suffix}</b>;
-}
-
 /** Content that jumps in when it scrolls into view. */
 function Jump({ i = 0, rootRef, as = 'div', from = 'up', className, children, style }) {
   const M = motion[as];
@@ -134,22 +114,6 @@ function Head({ eyebrow, title, text, rootRef, light = false }) {
   );
 }
 
-/** One word of the statement: it lights up as you scroll past it. */
-function ScrubWord({ word, p, i, n }) {
-  const o = useTransform(p, [Math.max(0, (i - 1) / n), (i + 2) / n], [0.14, 1]);
-  return <><motion.span style={{ opacity: o }}>{word}</motion.span>{' '}</>;
-}
-function Statement({ rootRef }) {
-  const ref = useRef(null);
-  const { scrollYProgress } = useScroll({ container: rootRef, target: ref, offset: ['start 0.9', 'end 0.45'] });
-  const words = STATEMENT.split(' ');
-  return (
-    <section className="lp-statement" ref={ref}>
-      <p>{words.map((w, i) => <ScrubWord key={i} word={w} p={scrollYProgress} i={i} n={words.length} />)}</p>
-    </section>
-  );
-}
-
 /** The product window in the hero. It tilts up into place as you scroll and walks through the tools. */
 function Canvas({ rootRef }) {
   const ref = useRef(null);
@@ -162,6 +126,10 @@ function Canvas({ rootRef }) {
   const activeName = TILES[on][1];
   return (
     <div className="lp-canvas-wrap" ref={ref}>
+      <motion.div className="lp-pals" style={{ scale, y: lift }} aria-hidden="true">
+        <Mascot name="einstein" size={150} />
+        <Mascot name="astro" size={150} />
+      </motion.div>
       <motion.div className="lp-canvas" style={{ rotateX: rotate, scale, y: lift }}>
         <div className="lp-win-top"><span className="r" /><span className="y" /><span className="g" /><b>Stratos</b></div>
         <div className="lp-app">
@@ -375,14 +343,10 @@ function Page({ rootRef, scrolled, go, setOpen }) {
         </motion.div>
         <div className="lp-hero-stage">
           <Canvas rootRef={rootRef} />
-          <motion.div className="lp-pal left" aria-hidden="true" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7, duration: 0.9, ease: EASE }}><Mascot name="einstein" size={176} /></motion.div>
-          <motion.div className="lp-pal right" aria-hidden="true" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9, duration: 0.9, ease: EASE }}><Mascot name="astro" size={176} /></motion.div>
           <motion.div className="lp-chip c1" style={{ y: chipA }}><Icon name="sparkles" size={15} />Ask the assistant anything</motion.div>
           <motion.div className="lp-chip c2" style={{ y: chipB }}><Icon name="file" size={15} />Word, Excel and PDF reports</motion.div>
         </div>
       </section>
-
-      <Statement rootRef={rootRef} />
 
       <Showcase rootRef={rootRef} head={<Head eyebrow="What it does" title="Everything a Salesforce release needs" text="Scroll through the tools. Each one takes what you already have and hands back something you can act on." rootRef={rootRef} light />} />
 
@@ -429,11 +393,6 @@ function Page({ rootRef, scrolled, go, setOpen }) {
               </Jump>
             ))}
           </ol>
-        </div>
-        <div className="lp-stats">
-          {STATS.map((s, i) => (
-            <Jump key={s.label} i={i} from="right" rootRef={rootRef}><CountUp to={s.value} suffix={s.suffix} rootRef={rootRef} /><span>{s.label}</span></Jump>
-          ))}
         </div>
       </section>
 

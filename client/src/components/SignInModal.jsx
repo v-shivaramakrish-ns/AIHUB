@@ -297,7 +297,6 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
   const running = steps.some((s) => res[s.id].status === 'run');
   const failed = required.filter((s) => res[s.id].status === 'bad');
   const optionalMissing = steps.filter((s) => s.optional && res[s.id].status === 'warn');
-  const firstFail = steps.findIndex((s) => res[s.id].status === 'bad');
 
   // Once this hosted page can talk to Stratos, let the page load the session so sign-in can start.
   useEffect(() => {
@@ -418,6 +417,8 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
   else if (started && failed.length) { headline = failed.length === 1 ? '1 thing needs your attention' : `${failed.length} things need your attention`; sub = 'Follow the steps under the check marked in red. Checks that already passed are not repeated.'; tone = 'bad'; }
   else if (ready) { headline = 'Your computer is ready'; sub = optionalMissing.length ? `${optionalMissing.length} optional tool${optionalMissing.length === 1 ? ' is' : 's are'} missing. They only switch off the PMD code scan.` : 'Everything Stratos needs is in place.'; tone = 'ok'; }
 
+  const isShown = (s) => { const r = res[s.id]; return !!(r.fix && (r.status === 'bad' || r.status === 'warn') && (opened[s.id] ?? r.status === 'bad')); };
+
   return (
     <MotionConfig reducedMotion="user">
       <motion.div className="su-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onMouseDown={(e) => { if (e.target === e.currentTarget && !signing) close(); }}>
@@ -426,90 +427,113 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
           <button type="button" className="su-x" aria-label="Close" onClick={close}><Icon name="x" size={18} /></button>
           <div className="su-sky" aria-hidden="true"><i /><i /><i /></div>
 
-          <header className="su-head">
-            <Logo size={44} />
-            <div>
-              <h2 id="su-title">Sign in to Stratos</h2>
-              <p>Make sure this computer has everything it needs, then sign in with Cursor.</p>
-            </div>
-          </header>
-
           <AnimatePresence mode="wait" initial={false}>
-            {signing ? <Stage key="stage" phase={phase} rows={rows} url={url} popupBlocked={popupBlocked} onCancel={cancel} /> : (
-              <motion.div key="checks" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
-                <section className={`su-sum ${tone}`} aria-live="polite">
-                  <div className="su-sum-top">
+            {signing ? (
+              <motion.div key="stage" className="su-single" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
+                <header className="su-head">
+                  <Logo size={44} />
+                  <div>
+                    <h2 id="su-title">Signing you in</h2>
+                    <p>This takes a few seconds. You do not need to do anything else.</p>
+                  </div>
+                </header>
+                <Stage phase={phase} rows={rows} url={url} popupBlocked={popupBlocked} onCancel={cancel} />
+                <p className="su-foot"><Icon name="lock" size={13} />Stratos never sees your Cursor password. Only your account can open your reports.</p>
+              </motion.div>
+            ) : (
+              <motion.div key="checks" className="su-split" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
+                <aside className="su-side">
+                  <header className="su-head">
+                    <Logo size={44} />
                     <div>
-                      <b>{headline}</b>
-                      <span>{sub}</span>
+                      <h2 id="su-title">Sign in to Stratos</h2>
+                      <p>Make sure this computer has everything it needs, then sign in with Cursor.</p>
                     </div>
-                    <button type="button" className="su-validate" onClick={() => run(0)} disabled={running || !!acting}>
-                      <Icon name={started ? 'refresh' : 'play'} size={14} stroke={started ? 2 : 2.4} />{running ? 'Validating…' : started ? 'Validate again' : 'Validate'}
-                    </button>
-                  </div>
-                  <div className="su-meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Checks passed">
-                    <motion.i animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 160, damping: 24 }} />
-                  </div>
-                  <div className="su-count">{passed} of {steps.length} passed</div>
-                </section>
+                  </header>
 
-                <ol className="su-path" aria-label="Prerequisites">
-                  {steps.map((s, i) => {
-                    const r = res[s.id];
-                    const hasFix = r.fix && (r.status === 'bad' || r.status === 'warn');
-                    const show = hasFix && (opened[s.id] ?? r.status === 'bad');
-                    return (
-                      <motion.li key={s.id} className={`su-step ${r.status} ${show ? 'open' : ''}`}
-                        initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.045, duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}>
-                        <div className="su-rail">
-                          <Node status={r.status} index={i} icon={s.icon} />
-                          <span className="su-line"><motion.i initial={false} animate={{ scaleY: r.status === 'ok' ? 1 : 0 }} transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1], delay: r.status === 'ok' ? 0.35 : 0 }} /></span>
-                        </div>
-                        <div className="su-card">
-                          <div className="su-step-row">
-                            <div className="su-step-body">
-                              <b>{s.title}{s.optional && <em>optional</em>}</b>
-                              <span>{r.detail || s.why}</span>
-                            </div>
-                            {hasFix && <button type="button" className="su-ghost" onClick={() => setOpened((o) => ({ ...o, [s.id]: !show }))} aria-expanded={show}>{show ? 'Hide' : r.status === 'warn' ? 'How to add it' : 'How to fix'}<Icon name="chevDown" size={13} style={{ transform: show ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} /></button>}
-                            {(r.status === 'bad' || r.status === 'warn') && !running && !acting && (
-                              <button type="button" className="su-rerun" onClick={() => run(i)} aria-label={`Run ${s.title} again`}><Icon name="refresh" size={13} />Run again</button>
+                  <section className={`su-sum ${tone}`} aria-live="polite">
+                    <b>{headline}</b>
+                    <span>{sub}</span>
+                    <div className="su-meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Checks passed">
+                      <motion.i animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 160, damping: 24 }} />
+                    </div>
+                    <div className="su-count">{passed} of {steps.length} passed</div>
+                    <div className="su-actions">
+                      {ready ? (
+                        <>
+                          <motion.button type="button" className="su-btn go" onClick={start} disabled={blocked} whileTap={{ scale: 0.985 }}>
+                            <CursorMark />
+                            <span>Sign in with Cursor</span>
+                            <Icon name="arrowRight" size={17} />
+                          </motion.button>
+                          <button type="button" className="su-link" onClick={() => run(0)} disabled={running || !!acting}><Icon name="refresh" size={13} />Validate again</button>
+                        </>
+                      ) : (
+                        <button type="button" className="su-validate" onClick={() => run(0)} disabled={running || !!acting}>
+                          <Icon name={started ? 'refresh' : 'play'} size={14} stroke={started ? 2 : 2.4} />{running ? 'Validating…' : started ? 'Validate again' : 'Validate'}
+                        </button>
+                      )}
+                    </div>
+                  </section>
+
+                  {blocked && <div className="su-note warn" role="alert"><Icon name="alert" size={16} /><span>This server is not set up for sign-ins yet. Ask the administrator to allow your company domain.</span></div>}
+                  {error && (
+                    <div className="su-note bad" role="alert">
+                      <Icon name="alert" size={16} />
+                      <span><b>The sign-in did not finish.</b> {error}</span>
+                      <button type="button" onClick={start}>Try again</button>
+                    </div>
+                  )}
+
+                  <div className="su-side-end">
+                    <Pal name="astro" size={118} className="su-pal" />
+                    <p className="su-foot"><Icon name="lock" size={13} />Stratos never sees your Cursor password. Only your account can open your reports.</p>
+                  </div>
+                </aside>
+
+                <div className="su-main">
+                  <div className="su-main-head"><b>Checks on this computer</b><span>They run in order, left to right</span></div>
+                  <ol className="su-path" aria-label="Prerequisites">
+                    {steps.map((s, i) => {
+                      const r = res[s.id];
+                      const hasFix = r.fix && (r.status === 'bad' || r.status === 'warn');
+                      const show = isShown(s);
+                      return (
+                        <motion.li key={s.id} className={`su-step ${r.status} ${i % 2 ? 'right' : 'left'} ${i === steps.length - 1 ? 'last' : ''}`}
+                          initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.05, duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}>
+                          <div className="su-top">
+                            <Node status={r.status} index={i} icon={s.icon} />
+                            <span className="su-line"><motion.i initial={false} animate={{ scaleX: r.status === 'ok' ? 1 : 0 }} transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1], delay: r.status === 'ok' ? 0.35 : 0 }} /></span>
+                          </div>
+                          <div className="su-card">
+                            <b>{s.title}{s.optional && <em>optional</em>}</b>
+                            <span className="su-detail">{r.detail || s.why}</span>
+                            {(hasFix || ((r.status === 'bad' || r.status === 'warn') && !running && !acting)) && (
+                              <div className="su-acts">
+                                {hasFix && <button type="button" className="su-ghost" onClick={() => setOpened((o) => ({ ...o, [s.id]: !show }))} aria-expanded={show}>{show ? 'Hide' : r.status === 'warn' ? 'How to add it' : 'How to fix'}<Icon name="chevDown" size={13} style={{ transform: show ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} /></button>}
+                                {(r.status === 'bad' || r.status === 'warn') && !running && !acting && (
+                                  <button type="button" className="su-rerun" onClick={() => run(i)} aria-label={`Run ${s.title} again`}><Icon name="refresh" size={13} />Run again</button>
+                                )}
+                              </div>
                             )}
                           </div>
-                          <AnimatePresence initial={false}>{show && <Fix key="fix" fix={r.fix} acting={acting === s.id} message={actMsg[s.id]} onAction={(a) => doAction(i, a)} />}</AnimatePresence>
-                        </div>
-                      </motion.li>
-                    );
-                  })}
+                        </motion.li>
+                      );
+                    })}
+                  </ol>
 
-                  <motion.li className={`su-step su-final ${ready ? 'ok' : 'idle'}`} initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + steps.length * 0.045, duration: 0.3 }}>
-                    <div className="su-rail">
-                      <span className={`su-node final ${ready ? 'open' : ''}`}><Icon name={ready ? 'sparkles' : 'lock'} size={15} stroke={2.2} /></span>
-                    </div>
-                    <div className="su-card">
-                      <motion.button type="button" className={`su-btn ${ready ? 'go' : ''}`} onClick={start} disabled={!ready || blocked} whileTap={ready ? { scale: 0.985 } : undefined}>
-                        <CursorMark />
-                        <span>Sign in with Cursor</span>
-                        <Icon name="arrowRight" size={17} />
-                      </motion.button>
-                      {!ready && <p className="su-hint">{started && firstFail >= 0 ? `Fix "${steps[firstFail].title}" to continue.` : 'Unlocks once every required check has passed.'}</p>}
-                    </div>
-                  </motion.li>
-                </ol>
-
-                {blocked && <div className="su-note warn" role="alert"><Icon name="alert" size={16} /><span>This server is not set up for sign-ins yet. Ask the administrator to allow your company domain.</span></div>}
-                {error && (
-                  <div className="su-note bad" role="alert">
-                    <Icon name="alert" size={16} />
-                    <span><b>The sign-in did not finish.</b> {error}</span>
-                    <button type="button" onClick={start}>Try again</button>
-                  </div>
-                )}
+                  <AnimatePresence initial={false}>
+                    {steps.map((s, i) => isShown(s) && (
+                      <motion.div key={`fix-${s.id}`} className="su-fixwrap" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}>
+                        <div className="su-fixhead"><span className={`su-dot ${res[s.id].status}`} />{s.title}</div>
+                        <Fix fix={res[s.id].fix} acting={acting === s.id} message={actMsg[s.id]} onAction={(a) => doAction(i, a)} />
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                </div>
               </motion.div>
             )}
           </AnimatePresence>
-
-          <p className="su-foot"><Icon name="lock" size={13} />Stratos never sees your Cursor password. Only your account can open your reports.</p>
         </motion.div>
       </motion.div>
     </MotionConfig>

@@ -6,6 +6,7 @@
 //   readiness  readiness documents (Excel, CSV, Word) that Stratos should use
 //   pmd        PMD ruleset files (XML)
 //   reports    Stratos copies each finished Word report here
+//   suggestions  every idea shared in Stratos becomes a row in a sheet here (made on the first one, rows only after that)
 //   other      anything else Stratos should be able to see
 // A folder can be given as a SharePoint link (turned into the synced folder on this computer using what OneDrive
 // records), as a path, or picked with the folder browser. Files are only called "ready" once they have stopped changing.
@@ -16,14 +17,18 @@ const os = require('os');
 const { execFileSync } = require('child_process');
 const store = require('./store');
 const auth = require('./auth');
+const xlsx = require('./xlsx');
 
 const PURPOSES = {
   readiness: { label: 'Readiness documents', hint: 'Excel, CSV, Word or PDF files', ext: ['.csv', '.xlsx', '.xls', '.docx', '.pdf'] },
   sizing: { label: 'Story sizing', hint: 'Excel, CSV, Word or PDF files', ext: ['.csv', '.xlsx', '.xls', '.docx', '.pdf'] },
   pmd: { label: 'PMD rulesets', hint: 'PMD ruleset XML files', ext: ['.xml'] },
   reports: { label: 'Reports (Stratos saves here)', hint: 'Each finished report is copied here as Word', ext: null },
+  suggestions: { label: 'Suggestions (Stratos saves here)', hint: 'Every idea shared in Stratos is added as a row in Stratos Suggestions.xlsx', ext: null },
   other: { label: 'Other files', hint: 'Any files you want Stratos to see', ext: null },
 };
+const WRITES = new Set(['reports', 'suggestions']); // folders Stratos writes into, so it must be able to write there
+const SUGGESTIONS_FILE = 'Stratos Suggestions.xlsx';
 const SETTLE_MS = 15 * 1000; // a file that changed more recently than this is still being saved or synced
 const MAX_FILES = 300;
 const TEMP_FILE = /^(~\$|\.|desktop\.ini$|thumbs\.db$)|\.(tmp|lock|part|crdownload)$/i;
@@ -198,10 +203,10 @@ function listFolders() {
 }
 
 function describe(f, withScan) {
-  const c = checkFolder(f.path, { write: f.purpose === 'reports' });
+  const c = checkFolder(f.path, { write: WRITES.has(f.purpose) });
   return {
     ...f, purposeLabel: (PURPOSES[f.purpose] || PURPOSES.other).label, ok: c.ok, reason: c.ok ? '' : c.reason,
-    scan: c.ok && withScan && f.purpose !== 'reports' ? scanFolder(c.path, f.purpose) : null,
+    scan: c.ok && withScan && !WRITES.has(f.purpose) ? scanFolder(c.path, f.purpose) : null,
   };
 }
 
@@ -209,6 +214,7 @@ function status({ scan = true } = {}) {
   if (auth.config.hosted) {
     return { available: false, folders: [], roots: [], reason: 'SharePoint folders work on a computer that runs Stratos and has the library synced. A hosted server cannot reach your OneDrive.' };
   }
+  if ((readState().pendingSuggestions || []).length) mirrorSuggestion(null); // retry ideas that could not be written earlier
   const st = readState();
   return {
     available: true, platform: process.platform,
@@ -216,6 +222,7 @@ function status({ scan = true } = {}) {
     roots: syncRoots().map((r) => ({ name: r.name, path: r.path, url: r.url })),
     folders: listFolders().map((f) => describe(f, scan)),
     savedCount: st.savedCount || 0, lastSavedAt: st.lastSavedAt || null, lastError: st.lastError || null,
+    suggestionCount: st.suggestionCount || 0, lastSuggestionAt: st.lastSuggestionAt || null, lastSuggestionError: st.lastSuggestionError || null, pendingSuggestions: (st.pendingSuggestions || []).length,
   };
 }
 
@@ -225,9 +232,9 @@ function check({ input, purpose } = {}) {
   try {
     const r = resolveInput(input);
     const p = PURPOSES[purpose] ? purpose : 'other';
-    const c = checkFolder(r.path, { write: p === 'reports' });
+    const c = checkFolder(r.path, { write: WRITES.has(p) });
     if (!c.ok) return { ok: false, reason: c.reason, path: r.path };
-    return { ok: true, path: c.path, viaLink: !!r.link, scan: p === 'reports' ? null : scanFolder(c.path, p) };
+    return { ok: true, path: c.path, viaLink: !!r.link, scan: WRITES.has(p) ? null : scanFolder(c.path, p) };
   } catch (e) { return { ok: false, reason: e.message }; }
 }
 
@@ -235,7 +242,7 @@ function addFolder({ name, purpose, input } = {}) {
   if (auth.config.hosted) throw fail('SharePoint folders are not available on a hosted server.');
   if (!PURPOSES[purpose]) throw fail('Choose what this folder is for.');
   const r = resolveInput(input);
-  const c = checkFolder(r.path, { write: purpose === 'reports' });
+  const c = checkFolder(r.path, { write: WRITES.has(purpose) });
   if (!c.ok) throw fail(c.reason);
   const list = listFolders();
   if (list.some((f) => f.purpose === purpose && norm(f.path) === norm(c.path))) throw fail('That folder is already connected for this purpose.');
@@ -329,4 +336,76 @@ function mirrorRun(run, render) {
   }
 }
 
-module.exports = { PURPOSES, checkFolder, status, check, addFolder, removeFolder, browse, readFile, scanFolder, linkToLocal, syncRoots, listFolders, mirrorRun, safeName };
+/**
+ * Adds `records` to the suggestions sheet in `dir`. The first time, the sheet is made with one column per value given;
+ * after that only rows are added (and a column only when a value has none yet). The header is never repeated.
+ * Written to a temporary file and moved into place, so OneDrive never syncs a half-written sheet.
+ */
+function addToSheet(dir, records, file = SUGGESTIONS_FILE) {
+  const full = path.join(dir, file);
+  const existed = fs.existsSync(full);
+  let buf;
+  try {
+    buf = existed ? xlsx.appendRecords(fs.readFileSync(full), records) : xlsx.createSheet(records);
+  } catch (e) {
+    if (!existed) throw e;
+    throw Object.assign(new Error(`${file} could not be read (${e.message}). If it is still syncing, wait a moment. If it was damaged, rename it and the next idea starts a new one.`), { code: 'UNREADABLE' });
+  }
+  const tmp = `${full}.stratos-tmp`;
+  try {
+    fs.writeFileSync(tmp, buf);
+    fs.renameSync(tmp, full);
+  } catch (e) {
+    try { fs.rmSync(tmp, { force: true }); } catch { /* nothing to clean */ }
+    throw e;
+  }
+  return { created: !existed, rows: records.length, file: full };
+}
+
+const lockedMessage = (e) => (['EBUSY', 'EPERM', 'EACCES'].includes(e.code)
+  ? `The suggestions sheet is open in Excel or being synced. Close it: the idea is kept and is added with the next one (or when you open Settings > Connections).`
+  : e.message);
+
+/**
+ * Writes the waiting suggestions, and `record` if given, into every suggestions folder. What cannot be written
+ * (the sheet is open in Excel, OneDrive is busy) is kept and tried again next time. Never throws.
+ */
+function writeSuggestions(record) {
+  const out = { folders: 0, saved: 0, queued: 0, error: null };
+  if (auth.config.hosted) return out;
+  const targets = listFolders().filter((f) => f.purpose === 'suggestions');
+  const st = readState();
+  const waiting = Array.isArray(st.pendingSuggestions) ? st.pendingSuggestions : [];
+  if (!targets.length) return out;
+  out.folders = targets.length;
+  const stillWaiting = [];
+  let wrote = false;
+  for (const t of targets) {
+    const mine = [...waiting.filter((w) => w.folderId === t.id).map((w) => w.record), ...(record ? [record] : [])];
+    if (!mine.length) continue;
+    try {
+      const c = checkFolder(t.path);
+      if (!c.ok) throw new Error(c.reason);
+      addToSheet(c.path, mine);
+      out.saved += 1;
+      wrote = true;
+    } catch (e) {
+      out.error = lockedMessage(e);
+      out.queued += 1;
+      stillWaiting.push(...mine.map((r) => ({ folderId: t.id, record: r })));
+      store.log('sharepoint-save-failed', { kind: 'suggestion', reason: e.message });
+    }
+  }
+  const next = { ...st, pendingSuggestions: stillWaiting.slice(-200) };
+  if (record && wrote) { next.suggestionCount = (st.suggestionCount || 0) + 1; next.lastSuggestionAt = new Date().toISOString(); }
+  next.lastSuggestionError = out.error;
+  try { writeState(next); } catch { /* the state file is only a convenience */ }
+  return out;
+}
+
+/** An idea was shared: add it as a row to the sheet in each connected Suggestions folder. */
+function mirrorSuggestion(record) {
+  try { return writeSuggestions(record); } catch (e) { return { folders: 0, saved: 0, queued: 0, error: e.message }; }
+}
+
+module.exports = { PURPOSES, addToSheet, mirrorSuggestion, checkFolder, status, check, addFolder, removeFolder, browse, readFile, scanFolder, linkToLocal, syncRoots, listFolders, mirrorRun, safeName };

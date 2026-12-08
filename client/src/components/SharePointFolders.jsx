@@ -3,8 +3,8 @@ import { useApp } from '../store.jsx';
 import { api, timeAgo } from '../lib.js';
 import { Badge, Button, Card, Icon, IconTile, Modal } from '../ui.jsx';
 
-const PURPOSE_ICON = { readiness: 'shield', sizing: 'ruler', pmd: 'code', reports: 'download', other: 'file' };
-const PURPOSE_HUE = { readiness: 'blue', sizing: 'amber', pmd: 'violet', reports: 'teal', other: 'slate' };
+const PURPOSE_ICON = { readiness: 'shield', sizing: 'ruler', pmd: 'code', reports: 'download', suggestions: 'message', other: 'file' };
+const PURPOSE_HUE = { readiness: 'blue', sizing: 'amber', pmd: 'violet', reports: 'teal', suggestions: 'rose', other: 'slate' };
 const STATE_TONE = { ready: 'ok', syncing: 'warn', skipped: 'manual' };
 const STATE_LABEL = { ready: 'Ready', syncing: 'Syncing', skipped: 'Skipped' };
 
@@ -43,7 +43,7 @@ function Browser({ start, onPick, onClose }) {
   );
 }
 
-function FolderRow({ f, savedCount, lastSavedAt, onRemove, busy }) {
+function FolderRow({ f, savedCount, lastSavedAt, suggestions, onRemove, busy }) {
   const [open, setOpen] = useState(false);
   const sc = f.scan;
   return (
@@ -54,6 +54,12 @@ function FolderRow({ f, savedCount, lastSavedAt, onRemove, busy }) {
         <div className="mono small muted ellipsis" title={f.path}>{f.path}</div>
         {!f.ok && <div className="small" style={{ color: 'var(--bad)', marginTop: 4 }}>{f.reason}</div>}
         {f.ok && f.purpose === 'reports' && <div className="small muted" style={{ marginTop: 4 }}>Each finished report is copied to <span className="mono">Stratos/&lt;org&gt;/&lt;kind&gt;</span> here. {savedCount} saved{lastSavedAt ? `, last ${timeAgo(lastSavedAt)}` : ''}.</div>}
+        {f.ok && f.purpose === 'suggestions' && (
+          <div className="small muted" style={{ marginTop: 4 }}>
+            Each idea shared in Stratos is added as a row in <span className="mono">Stratos Suggestions.xlsx</span> here. The first idea creates the sheet with a column for each value, and later ideas only add rows. {suggestions.count} added{suggestions.at ? `, last ${timeAgo(suggestions.at)}` : ''}.
+            {suggestions.pending > 0 && <span style={{ color: 'var(--warn)' }}> {suggestions.pending} waiting to be added.</span>}
+          </div>
+        )}
         {f.ok && sc && (
           <div className="small" style={{ marginTop: 4 }}>
             <span style={{ color: sc.ready ? 'var(--ok)' : 'var(--muted)' }}><b>{sc.ready}</b> ready</span>
@@ -131,10 +137,11 @@ export default function SharePointFolders({ onChanged, onClose }) {
 
       {sp.folders.length > 0 && (
         <div className="sp-rows">
-          {sp.folders.map((f) => <FolderRow key={f.id} f={f} savedCount={sp.savedCount} lastSavedAt={sp.lastSavedAt} onRemove={remove} busy={busy === f.id} />)}
+          {sp.folders.map((f) => <FolderRow key={f.id} f={f} savedCount={sp.savedCount} lastSavedAt={sp.lastSavedAt} suggestions={{ count: sp.suggestionCount || 0, at: sp.lastSuggestionAt, pending: sp.pendingSuggestions || 0 }} onRemove={remove} busy={busy === f.id} />)}
         </div>
       )}
       {sp.lastError && <div className="small mt" style={{ color: 'var(--bad)' }}>Last report copy failed: {sp.lastError}</div>}
+      {sp.lastSuggestionError && <div className="small mt" style={{ color: 'var(--bad)' }}>Last idea could not be added to the sheet: {sp.lastSuggestionError}</div>}
 
       <div className="sp-add">
         <div className="sp-add-title">Add a folder</div>

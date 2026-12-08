@@ -155,7 +155,15 @@ route('POST', '/api/feedback', async ({ body }) => {
   fs.mkdirSync(path.join(store.DATA, 'system'), { recursive: true });
   fs.appendFileSync(path.join(store.DATA, 'system', 'ideas.jsonl'), `${JSON.stringify(entry)}\n`);
   store.log('idea-submitted', { category: entry.category, preview: text.slice(0, 80) });
-  return { saved: true };
+  // Also a row in the sheet of every connected Suggestions folder. Its columns come from the values given here.
+  const pad = (n) => String(n).padStart(2, '0');
+  const now = new Date();
+  const sheet = sharepoint.mirrorSuggestion({
+    Date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    Name: u.name, Email: u.email || '', Category: entry.category, Suggestion: text,
+    Page: body.page ? String(body.page).slice(0, 80) : undefined,
+  });
+  return { saved: true, sheet };
 });
 route('GET', '/api/registry', async () => registry());
 route('GET', '/api/clouds/:id/catalog', async ({ params, query }) => loadCatalog(params.id, query.get('catalog') || undefined));

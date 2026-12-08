@@ -1,6 +1,6 @@
 'use strict';
 // Minimal Excel (.xlsx) writer: styled header row, wrapped text, frozen header, filters and optional row colours.
-const { writeZip } = require('./zip');
+const { readZip, writeZip } = require('./zip');
 const { escape } = require('./xml');
 
 const col = (i) => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
@@ -47,4 +47,89 @@ function workbook(sheets) {
   return writeZip(files);
 }
 
-module.exports = { workbook };
+// ---------- a growing sheet: create it from the first entry, then only add rows ----------
+
+const WIDTHS = { Date: 19, Name: 22, Email: 30, Category: 16, Suggestion: 80, Page: 22 };
+const cleanKeys = (records) => {
+  const keys = [];
+  for (const r of records) for (const k of Object.keys(r)) if (r[k] !== undefined && !keys.includes(k)) keys.push(k);
+  return keys;
+};
+
+/** A new one-sheet workbook whose columns are the values found in `records` (an array of plain objects). */
+function createSheet(records, name = 'Suggestions') {
+  const keys = cleanKeys(records);
+  return workbook([{ name, columns: keys.map((k) => ({ label: k, width: WIDTHS[k] || 20 })), rows: records.map((r) => keys.map((k) => (r[k] === null ? '' : r[k]))) }]);
+}
+
+const attr = (tag, name) => { const m = new RegExp(`\\b${name}="([^"]*)"`).exec(tag); return m ? m[1] : null; };
+
+function firstSheetPart(zip) {
+  const sheet = /<sheet\b[^>]*>/.exec(zip.text('xl/workbook.xml') || '');
+  const rid = sheet && (/\br:id="([^"]+)"/.exec(sheet[0]) || [])[1];
+  if (!rid) throw new Error('The workbook has no sheet.');
+  for (const rel of (zip.text('xl/_rels/workbook.xml.rels') || '').match(/<Relationship\b[^>]*>/g) || []) {
+    if (attr(rel, 'Id') === rid) { const t = attr(rel, 'Target'); return t.startsWith('/') ? t.slice(1) : `xl/${t}`; }
+  }
+  throw new Error('The first sheet could not be found.');
+}
+
+/**
+ * Adds `records` as rows at the bottom of the first sheet of an existing workbook, matching values to columns by the
+ * header names. A value with no column yet gets a new column at the end of the header. The header itself is never
+ * repeated, and the rest of the workbook (other sheets, formats, formulas) is left exactly as it was.
+ */
+function appendRecords(buf, records) {
+  const zip = readZip(buf);
+  const part = firstSheetPart(zip);
+  let xml = zip.text(part);
+  if (!xml || !xml.includes('</sheetData>')) throw new Error('The sheet has no header row to add to.');
+  const rows = require('./parsers').parseFile('sheet.xlsx', buf).sheets[0].rows;
+  const labels = (rows[0] || []).map((s) => String(s || '').trim());
+  while (labels.length && !labels[labels.length - 1]) labels.pop();
+  if (!labels.length) throw new Error('The sheet has no header row to add to.');
+
+  const at = new Map();
+  labels.forEach((l, i) => { if (l && !at.has(l.toLowerCase())) at.set(l.toLowerCase(), i); });
+  const fresh = [];
+  for (const k of cleanKeys(records)) if (!at.has(k.toLowerCase())) { at.set(k.toLowerCase(), labels.length); labels.push(k); fresh.push(k); }
+
+  const cellXml = (v, ref, s) => {
+    const style = s ? ` s="${s}"` : '';
+    if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}"${style}><v>${v}</v></c>`;
+    return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${escape(String(v ?? '').slice(0, 32000))}</t></is></c>`;
+  };
+
+  if (fresh.length) {
+    const head = /(<row\b[^>]*\br="1"[^>]*>)([\s\S]*?)(<\/row>)/.exec(xml);
+    if (!head) throw new Error('The header row is not the first row of the sheet.');
+    const styles = [...head[2].matchAll(/<c\b[^>]*\bs="(\d+)"/g)];
+    const hs = styles.length ? styles[styles.length - 1][1] : null;
+    const cells = fresh.map((k) => cellXml(k, `${col(at.get(k.toLowerCase()))}1`, hs)).join('');
+    xml = xml.slice(0, head.index) + head[1] + head[2] + cells + head[3] + xml.slice(head.index + head[0].length);
+    const cols = /<\/cols>/.exec(xml);
+    if (cols) xml = xml.slice(0, cols.index) + fresh.map((k) => `<col min="${at.get(k.toLowerCase()) + 1}" max="${at.get(k.toLowerCase()) + 1}" width="${WIDTHS[k] || 20}" customWidth="1"/>`).join('') + xml.slice(cols.index);
+  }
+
+  const numbers = [...xml.matchAll(/<row\b[^>]*\br="(\d+)"/g)].map((m) => Number(m[1]));
+  let last = Math.max(1, ...numbers);
+  const lastRow = new RegExp(`<row\\b[^>]*\\br="${last}"[^>]*>([\\s\\S]*?)</row>`).exec(xml);
+  const bodyStyle = last > 1 && lastRow ? ((/<c\b[^>]*\bs="(\d+)"/.exec(lastRow[1]) || [])[1] || null) : (/<c\b[^>]*\bs="1"/.test(xml) ? '2' : null);
+  const body = records.map((r) => {
+    const byKey = new Map(Object.keys(r).filter((k) => r[k] !== undefined).map((k) => [k.toLowerCase(), r[k]]));
+    last += 1;
+    const cells = labels.map((l, i) => (l && byKey.has(l.toLowerCase()) && at.get(l.toLowerCase()) === i ? cellXml(byKey.get(l.toLowerCase()) === null ? '' : byKey.get(l.toLowerCase()), `${col(i)}${last}`, bodyStyle) : '')).join('');
+    return `<row r="${last}">${cells}</row>`;
+  }).join('');
+  const end = xml.lastIndexOf('</sheetData>');
+  xml = xml.slice(0, end) + body + xml.slice(end);
+
+  const area = `A1:${col(labels.length - 1)}${last}`;
+  xml = xml.replace(/(<dimension\b[^>]*\bref=")[^"]*"/, (_, a) => `${a}${area}"`).replace(/(<autoFilter\b[^>]*\bref=")[^"]*"/, (_, a) => `${a}${area}"`);
+  let wb = zip.text('xl/workbook.xml');
+  wb = wb.replace(/(_xlnm\._FilterDatabase[^>]*>)([^<]*)(<)/, (m, a, b, c) => `${a}${b.split('!')[0]}!$A$1:$${col(labels.length - 1)}$${last}${c}`);
+
+  return writeZip(zip.names().map((name) => ({ name, data: name === part ? xml : name === 'xl/workbook.xml' ? wb : zip.read(name) })));
+}
+
+module.exports = { workbook, createSheet, appendRecords };

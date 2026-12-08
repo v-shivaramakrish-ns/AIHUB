@@ -21,12 +21,15 @@ function IdeaModal({ onClose }) {
   const desc = (CATEGORIES.find(([c]) => c === category) || [])[1];
   const send = async () => {
     setBusy(true);
-    try { await api.post('/api/feedback', { category, text }); setDone(true); } catch (e) { toast(e.message, 'bad'); } finally { setBusy(false); }
+    try { const r = await api.post('/api/feedback', { category, text, page: window.location.hash.replace(/^#/, '') || '/' }); setDone(r.sheet || true); } catch (e) { toast(e.message, 'bad'); } finally { setBusy(false); }
   };
   if (done) {
     return (
       <Modal title="Thank you" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Close</Button>}>
-        <div className="idea-done"><IconTile icon="checkCircle" hue="green" size={48} /><p>Your idea was saved with your name. We read every one of them.</p></div>
+        <div className="idea-done"><IconTile icon="checkCircle" hue="green" size={48} /><div><p>Your idea was saved with your name. We read every one of them.</p>
+          {done.saved > 0 && <p className="small muted" style={{ marginTop: 6 }}>It was also added as a new row in the Suggestions sheet.</p>}
+          {done.queued > 0 && <p className="small" style={{ marginTop: 6, color: 'var(--warn)' }}>{done.error || 'The Suggestions sheet could not be updated right now.'}</p>}
+        </div></div>
       </Modal>
     );
   }

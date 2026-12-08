@@ -379,6 +379,23 @@ test('SharePoint folder must be an existing, writable, absolute folder', () => {
   assert.strictEqual(sp.safeName('Acme: Prod/Sandbox?'), 'Acme- Prod-Sandbox-');
 });
 
+test('Suggestions sheet: columns and header once, then only rows', () => {
+  const sp = require('../server/lib/sharepoint');
+  const dir = fs.mkdtempSync(path.join(TMP, 'sug-'));
+  const rows = () => parseFile('s.xlsx', fs.readFileSync(path.join(dir, 'Stratos Suggestions.xlsx'))).sheets[0].rows;
+  assert.strictEqual(sp.addToSheet(dir, [{ Date: 'd1', Name: 'Asha', Category: 'High Value', Suggestion: 'one' }]).created, true);
+  assert.deepStrictEqual(rows(), [['Date', 'Name', 'Category', 'Suggestion'], ['d1', 'Asha', 'High Value', 'one']]);
+  assert.strictEqual(sp.addToSheet(dir, [{ Date: 'd2', Name: 'Ben', Category: 'Nice to Have', Suggestion: 'two' }, { Date: 'd3', Name: 'Cy', Category: 'Good to Have', Suggestion: 'three' }]).created, false);
+  assert.strictEqual(rows().length, 4, 'three rows under one header');
+  assert.deepStrictEqual(rows()[0], ['Date', 'Name', 'Category', 'Suggestion'], 'header is not repeated');
+  sp.addToSheet(dir, [{ Date: 'd4', Name: 'Di', Category: 'High Value', Suggestion: 'four', Page: '/pmd' }]); // a value with no column yet
+  assert.deepStrictEqual(rows()[0], ['Date', 'Name', 'Category', 'Suggestion', 'Page']);
+  assert.deepStrictEqual(rows()[4], ['d4', 'Di', 'High Value', 'four', '/pmd']);
+  assert.deepStrictEqual(rows()[1], ['d1', 'Asha', 'High Value', 'one'], 'earlier rows are untouched');
+  assert(sp.PURPOSES.suggestions, 'Suggestions is a choice when adding a folder');
+  assert.deepStrictEqual(fs.readdirSync(dir), ['Stratos Suggestions.xlsx'], 'no temporary file is left behind');
+});
+
 test('SharePoint links map to synced folders, and a file is ready only once it has settled', () => {
   const sp = require('../server/lib/sharepoint');
   const root = path.join(TMP, 'OneDrive - Test');

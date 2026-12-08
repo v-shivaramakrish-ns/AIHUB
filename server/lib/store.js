@@ -88,7 +88,7 @@ const savedListeners = [];
 const onRunSaved = (fn) => { savedListeners.push(fn); };
 
 const RUN_TITLE = {
-  readiness: 'Readiness check finished', 'compare-orgs': 'Org comparison finished', 'compare-package': 'Post-deployment check finished', 'compare-files': 'File diff finished',
+  readiness: 'Readiness check finished', 'compare-orgs': 'Org comparison finished', 'compare-package': 'Post-deployment check finished', 'pd-steps': 'Post-deployment steps checked', 'compare-files': 'File diff finished',
   pmd: 'PMD scan finished', sizing: 'Story sizing ready', health: 'Org health scan finished', deploy: 'Deployment finished',
   gate: 'Deployment gate finished', testcases: 'Test cases ready', uat: 'Feature validation finished',
 };
@@ -96,6 +96,7 @@ function runNotice(r) {
   const s = r.summary || {};
   const text = r.kind === 'readiness' ? `${r.title || r.cloudName || ''}: ${s.score}% ready, ${s.notReady || 0} not ready`
     : r.kind === 'compare-package' ? `${r.title}: ${s.score}% of components present`
+    : r.kind === 'pd-steps' ? `${s.verified} of ${s.total} step(s) verified${s.failed ? `, ${s.failed} not found` : ''}${s.needsManual ? `, ${s.needsManual} to verify by hand` : ''}`
     : r.kind === 'pmd' ? `${s.total} finding(s) in ${s.filesScanned} file(s), quality gate ${s.gate}`
     : r.kind === 'sizing' ? `${s.count} stories, ${s.totalPoints} points`
     : r.kind === 'health' ? `${r.org ? r.org.alias || r.org.username : ''}: health score ${s.score}%`

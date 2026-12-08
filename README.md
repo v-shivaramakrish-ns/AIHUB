@@ -320,7 +320,8 @@ npm run dev        # terminal 2: Vite dev server on :5173 with hot reload
 | GET | `/api/health`, `/api/registry`, `/api/clouds/:id/catalog` | |
 | GET / POST | `/api/orgs`, `/api/orgs/:org/ping`, `/api/orgs/login`, `/api/orgs/connect`, `/api/orgs/disconnect` | org management |
 | POST | `/api/validate`, `/api/fix` | readiness |
-| POST | `/api/compare/orgs`, `/api/compare/package`, `/api/compare/files`, `/api/documents/parse` | compare and documents |
+| POST | `/api/compare/orgs`, `/api/compare/package`, `/api/compare/files`, `/api/compare/steps`, `/api/documents/parse` | compare and documents; `/api/compare/steps` takes `{ org, fileName, content(base64) }` (Excel or Word of manual post-deployment steps) and returns a run that separates verified, not found, partly verified and manual steps |
+| POST | `/api/auth/fix/install-sdk` | installs the bundled Cursor SDK from the sign-in popup (local only) |
 | GET / POST / DELETE | `/api/clouds/:id/catalogs`, `/api/clouds/:id/catalogs/active`, `/api/clouds/:id/catalogs/:cid`, `/api/catalog-template.csv` | readiness document versions; upload `{ fileName, content(base64), name?, activate? }` |
 | GET / POST | `/api/runs/:id/deploy-plan`, `/api/deploy` | deploy `{ runId, partial }`; 409 when blocked and not partial |
 | GET / DELETE | `/api/runs`, `/api/runs/:id` | history |

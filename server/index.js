@@ -27,6 +27,8 @@ const { validate } = require('./engine/validate');
 const { applyFix } = require('./engine/fix');
 const { deploy, planFor } = require('./engine/deploy');
 const { compareOrgs, comparePackage, compareFiles, retrieveZip, COMMON_TYPES } = require('./engine/compare');
+const pdsteps = require('./engine/pdsteps');
+const { checkSteps } = pdsteps;
 const { matchDocument } = require('./engine/docmatch');
 const jobs = require('./lib/jobs');
 const pkg = require('../package.json');
@@ -117,6 +119,8 @@ route('GET', '/api/auth/session', async ({ req }) => {
 }, { public: true });
 // One prerequisite at a time (cursor, sfcli), so the sign-in popup can run a failed step again on its own.
 route('GET', '/api/auth/checks/:id', async ({ params }) => precheck.run(params.id, { tools }), { public: true });
+// The one-click fix for a missing Cursor SDK. It only runs when the SDK is really missing (see precheck.installSdk).
+route('POST', '/api/auth/fix/install-sdk', async () => precheck.installSdk(), { public: true });
 route('POST', '/api/auth/login', async ({ req, res }) => {
   const r = await auth.startLogin();
   if (r.done) return openSession(req, res, r.session);
@@ -392,9 +396,10 @@ route('GET', '/api/runs/:id/export.csv', async ({ params }) => {
 route('GET', '/api/runs/:id/export.xlsx', async ({ params }) => {
   const run = store.getRun(params.id);
   const tool = toolFor(run.kind);
-  if (!tool || !tool.xlsx) throw Object.assign(new Error(`No Excel export for ${run.kind} runs`), { status: 404 });
+  const makeXlsx = tool && tool.xlsx ? tool.xlsx : run.kind === 'pd-steps' ? pdsteps.excel : null;
+  if (!makeXlsx) throw Object.assign(new Error(`No Excel export for ${run.kind} runs`), { status: 404 });
   store.log('report-downloaded', { runId: run.id, kind: run.kind, format: 'xlsx' });
-  return new FileResponse(tool.xlsx(run), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', `${slug(run.title || run.kind)}.xlsx`);
+  return new FileResponse(makeXlsx(run), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', `${slug(run.title || run.kind)}.xlsx`);
 });
 
 // ---------- background jobs (deployment gate, test cases, feature validation) ----------
@@ -444,6 +449,11 @@ route('POST', '/api/compare/orgs', async ({ body }) => {
   return compareOrgs({ source: body.source, target: body.target, types: body.types, includeManaged: body.includeManaged, manifest, content: body.content !== false, fileName: body.manifest && body.manifest.name });
 });
 route('POST', '/api/compare/package', async ({ body }) => comparePackage({ org: body.org, fileName: body.fileName, packageXml: Buffer.from(body.content, 'base64').toString('utf8') }));
+route('POST', '/api/compare/steps', async ({ body }) => {
+  if (!body.org) throw Object.assign(new Error('Choose the org to check against'), { status: 400 });
+  if (!body.content || !body.fileName) throw Object.assign(new Error('Upload the Excel or Word document with the post-deployment steps'), { status: 400 });
+  return checkSteps({ org: body.org, fileName: body.fileName, content: body.content });
+});
 route('POST', '/api/compare/files', async ({ body }) => compareFiles(body));
 route('GET', '/api/runs/:id/retrieve.zip', async ({ params, query }) => {
   const run = store.getRun(params.id);

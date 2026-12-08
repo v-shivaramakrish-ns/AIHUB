@@ -133,6 +133,11 @@ test('all report builders accept a card', () => {
   const runs = {
     readiness: { kind: 'readiness', cloudName: 'LSC', catalogName: 'Doc', org, createdAt: at, apiCalls: 1, durationMs: 60000, summary: { total: 2, score: 50, ready: 1, notReady: 1, blocked: 0, review: 0, manual: 0, errors: 1, sections: [{ section: 'S', total: 2, ready: 1 }] }, errors: [{ item: 'B', check: 'c', message: 'boom' }], results: [{ section: 'S', title: 'A', readiness: 'ready', checks: [] }, { section: 'S', title: 'B', readiness: 'notReady', setupPath: 'Setup', checks: [{ status: 'error', detail: 'boom' }] }] },
     deploy: { kind: 'deploy', cloudName: 'LSC', org, createdAt: at, partial: true, summary: { total: 2, deployed: 1, failed: 1, skipped: 1, nowReady: 1, score: 60 }, items: [{ id: 'a', title: 'A', section: 'S', ok: true, messages: [{ ok: true, text: 'done' }] }, { id: 'b', title: 'B', section: 'S', ok: false, messages: [{ ok: false, text: 'no' }] }], skipped: [{ id: 'c', title: 'C', readiness: 'blocked', reason: 'Blocked' }] },
+    'pd-steps': { kind: 'pd-steps', title: 'steps.xlsx vs x', fileName: 'steps.xlsx', org, createdAt: at, apiCalls: 4, durationMs: 30000,
+      summary: { total: 3, verified: 1, failed: 1, partial: 0, manual: 1, error: 0, needsManual: 1, score: 33, checked: 2 },
+      steps: [{ n: 1, section: 'S', text: 'Activate the flow', status: 'verified', statusLabel: 'Verified', targets: [{ status: 'pass', detail: 'Flow "A" exists and is active, as the step says.' }], manualNote: '' },
+        { n: 2, section: 'S', text: 'Create Account.X__c', status: 'failed', statusLabel: 'Not found', targets: [{ status: 'missing', detail: 'Field "X__c" was not found on Account.' }], manualNote: '' },
+        { n: 3, section: 'S', text: 'Get sign-off', status: 'manual', statusLabel: 'Verify manually', targets: [], manualNote: 'This is an action by a person.' }] },
     'compare-orgs': { kind: 'compare-orgs', org, target: org, createdAt: at, types: ['ApexClass'], summary: { total: 3, onlyInSource: 1, onlyInTarget: 1, both: 1, missingBoth: 0, same: 0, different: 1, mismatches: 3, matchScore: 0, score: 33 }, byType: [{ type: 'ApexClass', source: 2, target: 2, onlyInSource: 1, onlyInTarget: 1, both: 1, different: 1, same: 0, missingBoth: 0 }], rows: [{ type: 'ApexClass', name: 'A', status: 'onlyInSource' }, { type: 'ApexClass', name: 'B', status: 'onlyInTarget' }, { type: 'ApexClass', name: 'C', status: 'both', content: 'different', changes: 2, files: [{ file: 'classes/C.cls', kind: 'text', added: 1, removed: 1, hunk: [{ t: '-', n: 1, s: 'a' }, { t: '+', n: 1, s: 'b' }] }] }] },
   };
   for (const [kind, run] of Object.entries(runs)) {
@@ -142,6 +147,28 @@ test('all report builders accept a card', () => {
     builders[kind](run, { create: (o) => docx.create({ ...o, card }) }).toBuffer();
     builders[kind](run, { create: (o) => htmldoc.create({ ...o, card }) }).toBuffer();
   }
+});
+
+test('post-deployment steps are read from Excel and turned into lookups, and the rest stay manual', () => {
+  const xlsx = require('../server/lib/xlsx');
+  const pd = require('../server/engine/pdsteps');
+  const rows = [
+    [1, 'Activate the flow after deployment', 'Flow', 'Case_Escalation_Flow'],
+    [2, 'Create field Account.Tier__c and add it to the layout', '', ''],
+    [3, 'Assign permission set "Payments_Admin" to jane@acme.com', '', ''],
+    [4, 'Load the reference data using Data Loader', '', ''],
+    [5, 'Deactivate validation rule "Block_Old_Cases"', '', ''],
+  ];
+  const buf = xlsx.workbook([{ name: 'Steps', columns: ['Step No', 'Description', 'Type', 'Name'].map((label, i) => ({ label, width: 20, get: (r) => r[i] })), rows }]);
+  const steps = pd.readSteps(parseFile('steps.xlsx', buf));
+  assert.strictEqual(steps.length, 5);
+  const plans = steps.map((s) => pd.plan(s));
+  assert.deepStrictEqual(plans[0].targets.map((t) => t.kind), ['flow']);
+  assert(plans[0].expectActive, 'activate means the flow must be active');
+  assert.deepStrictEqual(plans[1].targets.map((t) => `${t.object}.${t.field}`), ['Account.Tier__c']);
+  assert(plans[2].targets.some((t) => t.kind === 'assignment' && t.email === 'jane@acme.com'), 'assignment to a person is checked too');
+  assert.strictEqual(plans[3].targets.length, 0, 'a data load has nothing to look up');
+  assert(plans[4].expectInactive && plans[4].targets[0].kind === 'validationrule');
 });
 
 test('readiness document upload builds a catalog', () => {

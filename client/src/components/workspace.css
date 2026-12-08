@@ -1,20 +1,5 @@
 /* The workspace shell: floating menu and top bar, search palette, quick-action dock and smoother popups. */
 
-/* ---------- Floating menu that folds into an icon rail ---------- */
-.sidebar { top: 12px; height: calc(100vh - 24px); margin: 12px 0 12px 12px; align-self: start; width: 256px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 24px;
-  box-shadow: 0 34px 60px -26px rgba(5, 10, 30, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.28); transition: width 0.38s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.sidebar-inner { width: 100%; padding: 16px 12px; }
-.app.collapsed .sidebar { width: 78px; border-color: rgba(255, 255, 255, 0.1); }
-.app.collapsed .sidebar-inner { padding: 16px 10px; }
-.app.collapsed .brand { justify-content: center; padding: 2px 0; }
-.app.collapsed .brand-text, .app.collapsed .side-close, .app.collapsed .nav .nav-text, .app.collapsed .nav .count { display: none; }
-.app.collapsed .nav-label { height: 1px; padding: 0; margin: 10px 16px 8px; font-size: 0; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
-.app.collapsed .nav a { justify-content: center; padding: 0; }
-.app.collapsed .nav a:not(.active):hover { transform: none; }
-.app.collapsed .nav-pill::after { left: -10px; }
-.nav a { position: relative; }
-.menu-toggle { display: none; }
-
 /* ---------- Floating top bar ---------- */
 .topbar { top: 12px; height: 56px; margin: 12px var(--page-pad) 0; padding: 0 12px 0 18px; border: 1px solid color-mix(in srgb, var(--border) 80%, transparent); border-radius: 18px;
   background: color-mix(in srgb, var(--surface) 68%, transparent); backdrop-filter: blur(18px) saturate(180%); box-shadow: var(--soft-shadow); }
@@ -77,9 +62,6 @@
 
 @media (max-width: 1100px) { .cmdk-btn { min-width: 0; } .cmdk-btn span { display: none; } }
 @media (max-width: 820px) {
-  .sidebar { top: 12px; left: 0; margin-left: 12px; }
-  .app.collapsed .sidebar { width: 0; margin-left: 0; border-width: 0; }
-  .menu-toggle { display: grid; margin-left: 0; }
   .topbar { margin: 10px 12px 0; }
   .cmdk-btn kbd { display: none; }
 }

@@ -3,6 +3,7 @@ import { useApp } from '../store.jsx';
 import { api, stream } from '../lib.js';
 import { Button, Icon } from '../ui.jsx';
 import ActionDock from './ActionDock.jsx';
+import Pal from './Pal.jsx';
 
 const PROVIDERS = [
   { id: 'cursor', name: 'Cursor', mark: 'C', color: '#4f46e5', bg: 'linear-gradient(140deg, #111827, #4f46e5)' },
@@ -117,7 +118,7 @@ export default function AiAssistant() {
   return (
     <div className={`ai-panel ${wide ? 'wide' : ''}`} role="dialog" aria-label="AI assistant">
       <div className="ai-head">
-        <span className="ai-orb-mini"><Icon name="sparkles" size={16} stroke={2.2} /></span>
+        <span className="ai-orb-mini"><Pal name="einstein" face size={32} fallback={<Icon name="sparkles" size={16} stroke={2.2} />} /></span>
         <div className="grow" style={{ lineHeight: 1.25 }}>
           <b>Stratos AI</b>
           <div style={{ fontSize: 11.5, opacity: 0.85 }}>{status && status.connected ? `via Cursor · ${model}${used ? ` · ${used.toLocaleString()} tokens this chat` : ''}` : 'Powered by Cursor'}</div>

@@ -3,6 +3,7 @@ import { fmtDate, orgLabel } from '../lib.js';
 import { Badge, Card, Donut, DonutLegend, Icon, ScoreRing, Stat, StatusPill } from '../ui.jsx';
 import ReportActions from './ReportActions.jsx';
 import { ErrorsPanel } from './ReadinessResults.jsx';
+import StepsResults from './StepsResults.jsx';
 
 const CONTENT = {
   same: <Badge tone="ok"><Icon name="check" size={12} stroke={2.4} />Identical</Badge>,
@@ -184,6 +185,7 @@ const VIEWS = {
 };
 
 export default function CompareResults({ run }) {
+  if (run.kind === 'pd-steps') return <StepsResults run={run} />;
   if (run.kind === 'compare-orgs') return <OrgsResults run={run} />;
   if (run.kind === 'compare-files' && run.mode === 'zip') return <ZipResults run={run} />;
   return <SimpleResults run={run} />;

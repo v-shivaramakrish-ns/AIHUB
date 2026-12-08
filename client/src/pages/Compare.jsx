@@ -4,10 +4,11 @@ import { api, navigate, readFile, useStored } from '../lib.js';
 import { Button, Card, ConnectGate, Dropzone, Icon, OrgSelect } from '../ui.jsx';
 import CompareResults from '../components/CompareResults.jsx';
 import { ShowResult } from '../components/ReportActions.jsx';
+import Pal from '../components/Pal.jsx';
 
 const MODES = [
   { id: 'orgs', label: 'Org vs org', icon: 'compare', hue: 'violet', text: 'What is in DEV but not QA (and the reverse), and whether shared components have the same content.' },
-  { id: 'package', label: 'Post-deployment check', icon: 'checkCircle', hue: 'teal', text: 'Only one org? Confirm every member of a package.xml landed in it.' },
+  { id: 'package', label: 'Post-deployment check', icon: 'checkCircle', hue: 'teal', text: 'Upload the manual post-deployment steps (Excel or Word) and confirm them in the org. Or confirm a package.xml landed.' },
   { id: 'files', label: 'Zip or file diff', icon: 'layers', hue: 'amber', text: 'Upload two zip files, such as two retrieves, and see every file that was added, removed or changed.' },
 ];
 
@@ -117,6 +118,78 @@ function PackageCompare({ onResult }) {
   );
 }
 
+/** Manual post-deployment steps in an Excel or Word file, checked against one org. */
+function StepsCheck({ onResult }) {
+  const { org, setOrg, toast } = useApp();
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try { onResult(await api.post('/api/compare/steps', { org, fileName: file.name, content: file.content })); }
+    catch (e) { toast(e.message, 'bad'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <>
+      <div className="grid g2">
+        <Card title="1. Post-deployment steps" subtitle="The Excel or Word file that lists the manual steps and configuration to do after a deployment.">
+          <Dropzone accept=".xlsx,.xlsm,.docx" file={file} onFile={async (f) => setFile(await readFile(f))} title="Drop the steps document here" hint="Excel (.xlsx) or Word (.docx). One row per step, or a numbered list." />
+        </Card>
+        <Card title="2. Org to check" subtitle="Stratos looks each step up in this org and tells you what it confirmed, what is missing and what a person still has to verify.">
+          <div className="col">
+            <OrgSelect value={org} onChange={setOrg} />
+            <Button className="mt" variant="primary" icon="play" disabled={!file || !org} loading={busy} onClick={run}>{busy ? 'Checking every step…' : 'Check the steps in this org'}</Button>
+            {busy && <p className="small muted">Each step is looked up in the org. A long list can take a minute or two.</p>}
+          </div>
+        </Card>
+      </div>
+      <Card className="mt" title="What Stratos can check, and what stays manual" subtitle="You get a report that keeps the two apart, so nothing is assumed.">
+        <div className="grid g2">
+          <div>
+            <b className="small">Checked in the org</b>
+            <ul className="small muted" style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+              <li>Objects and fields (<span className="mono">Account.Tier__c</span>), custom metadata types</li>
+              <li>Flows, and whether they are active</li>
+              <li>Apex classes and triggers, scheduled jobs</li>
+              <li>Permission sets, groups and who they are assigned to</li>
+              <li>Profiles, roles, queues, public groups, record types, validation rules</li>
+              <li>Email templates, reports, dashboards, custom labels and permissions, named credentials, remote sites</li>
+            </ul>
+          </div>
+          <div>
+            <b className="small">Listed for a person to verify</b>
+            <ul className="small muted" style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+              <li>Data loads, approvals, sign-offs and notifications</li>
+              <li>Anything a user has to try, such as a login or a test</li>
+              <li>Steps with no component name, with the reason on each row</li>
+              <li>Lookups that failed, with the error</li>
+            </ul>
+            <p className="small muted" style={{ margin: '10px 0 0' }}><b>Tip:</b> columns named <span className="mono">Step</span>, <span className="mono">Type</span> and <span className="mono">Name</span> (the API name) give the most exact results. Names in quotes work too.</p>
+          </div>
+        </div>
+      </Card>
+    </>
+  );
+}
+
+/** The post-deployment check has two ways in: a steps document, or a package.xml of what was deployed. */
+function PostDeploy({ onResult }) {
+  const { handoff } = useApp();
+  const [how, setHow] = useState(handoff?.type === 'package' ? 'package' : 'steps');
+  return (
+    <>
+      <div className="row" style={{ marginBottom: 14 }}>
+        <div className="seg" style={{ width: 'auto' }}>
+          {[['steps', 'Manual steps (Excel or Word)'], ['package', 'Deployed components (package.xml)']].map(([id, label]) => (
+            <button key={id} className={how === id ? 'on' : ''} onClick={() => setHow(id)} style={{ flex: 'none', padding: '0 14px' }}>{label}</button>
+          ))}
+        </div>
+      </div>
+      {how === 'steps' ? <StepsCheck onResult={onResult} /> : <PackageCompare onResult={onResult} />}
+    </>
+  );
+}
+
 function FilesCompare({ onResult }) {
   const { toast } = useApp();
   const [a, setA] = useState(null);
@@ -165,6 +238,7 @@ export default function Compare({ tab = 'orgs' }) {
         <div className="row">
           {result ? <Button icon="arrowLeft" onClick={() => setResult(null)}>New comparison</Button> : lastId && <ShowResult runId={lastId} label="Show last result" />}
         </div>
+        <Pal name="appy" size={124} className="head-pal" />
       </div>
       <div className="mode-cards">
         {MODES.map((m) => (
@@ -176,7 +250,7 @@ export default function Compare({ tab = 'orgs' }) {
         ))}
       </div>
       {current !== 'files' && !orgsLoading && !connectedOrgs.length && <div style={{ marginBottom: 'var(--gap)' }}><ConnectGate kind="orgs" /></div>}
-      {result ? <CompareResults run={result} /> : current === 'orgs' ? <OrgsCompare onResult={done} /> : current === 'package' ? <PackageCompare onResult={done} /> : <FilesCompare onResult={done} />}
+      {result ? <CompareResults run={result} /> : current === 'orgs' ? <OrgsCompare onResult={done} /> : current === 'package' ? <PostDeploy onResult={done} /> : <FilesCompare onResult={done} />}
     </>
   );
 }

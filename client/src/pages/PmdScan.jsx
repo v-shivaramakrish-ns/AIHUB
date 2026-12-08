@@ -3,6 +3,7 @@ import { useApp } from '../store.jsx';
 import { api, readFile, fmtDate, orgLabel, useStored } from '../lib.js';
 import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Icon, IconTile, Loading, Num, OrgSelect, Tabs } from '../ui.jsx';
 import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
+import Pal from '../components/Pal.jsx';
 
 const PRIORITY = { 1: 'High', 2: 'Medium high', 3: 'Medium', 4: 'Medium low', 5: 'Low' };
 const P_HUE = { 1: 'rose', 2: 'amber', 3: 'amber', 4: 'blue', 5: 'slate' };
@@ -162,6 +163,7 @@ export default function PmdScan() {
           {!run && lastId && <ShowResult runId={lastId} label="Show last result" />}
           {status && status.pmd && <span className="pill hue-green"><Icon name="checkCircle" size={14} />PMD {status.pmd.version} · Java {status.java ? status.java.version : '?'}</span>}
         </div>
+        <Pal name="codey" size={124} className="head-pal" />
       </div>
 
       {!status ? <Loading text="Looking for PMD and Java…" /> : !status.ready && (

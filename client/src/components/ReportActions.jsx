@@ -3,7 +3,7 @@ import { useApp } from '../store.jsx';
 import { api, downloadUrl, fmtDate, fmtMin, navigate, openApiPage, orgLabel, slug, useDismiss } from '../lib.js';
 import { Button, Donut, DonutLegend, Icon, Overlay } from '../ui.jsx';
 
-const EXCEL = new Set(['testcases', 'uat']);
+const EXCEL = new Set(['testcases', 'uat', 'pd-steps']);
 const hex = (c) => (String(c || '').startsWith('#') ? c : `#${c || '64748B'}`);
 
 /** Draws the run's summary card (donut, legend, stats, effort saved) to a PNG. */

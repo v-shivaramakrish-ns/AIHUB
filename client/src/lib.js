@@ -206,9 +206,9 @@ export function toCsv(rows, columns) {
   return [columns.map((c) => esc(c.label)).join(','), ...rows.map((r) => columns.map((c) => esc(c.get(r))).join(','))].join('\n');
 }
 
-export const ACTIVITY_LABEL = { readiness: 'Readiness check', deploy: 'Deployment', 'compare-orgs': 'Org comparison', 'compare-package': 'Post-deployment check', 'compare-files': 'File diff', pmd: 'PMD code scan', sizing: 'Story sizing', health: 'Org health scan', gate: 'Deployment gate', testcases: 'Test cases', uat: 'Feature validation' };
-export const ACTIVITY_ICON = { readiness: 'shield', deploy: 'rocket', 'compare-orgs': 'compare', 'compare-package': 'checkCircle', 'compare-files': 'file', document: 'file', catalog: 'file', fix: 'wrench', test: 'bell', pmd: 'code', sizing: 'ruler', health: 'activity', gate: 'checkCircle', testcases: 'file', uat: 'shield' };
-export const ACTIVITY_HUE = { readiness: 'blue', deploy: 'rose', 'compare-orgs': 'violet', 'compare-package': 'teal', 'compare-files': 'amber', document: 'amber', catalog: 'violet', fix: 'green', test: 'rose', pmd: 'violet', sizing: 'amber', health: 'green', gate: 'teal', testcases: 'blue', uat: 'green' };
+export const ACTIVITY_LABEL = { readiness: 'Readiness check', deploy: 'Deployment', 'compare-orgs': 'Org comparison', 'compare-package': 'Post-deployment check', 'pd-steps': 'Post-deployment steps', 'compare-files': 'File diff', pmd: 'PMD code scan', sizing: 'Story sizing', health: 'Org health scan', gate: 'Deployment gate', testcases: 'Test cases', uat: 'Feature validation' };
+export const ACTIVITY_ICON = { readiness: 'shield', deploy: 'rocket', 'compare-orgs': 'compare', 'compare-package': 'checkCircle', 'pd-steps': 'checkCircle', 'compare-files': 'file', document: 'file', catalog: 'file', fix: 'wrench', test: 'bell', pmd: 'code', sizing: 'ruler', health: 'activity', gate: 'checkCircle', testcases: 'file', uat: 'shield' };
+export const ACTIVITY_HUE = { readiness: 'blue', deploy: 'rose', 'compare-orgs': 'violet', 'compare-package': 'teal', 'pd-steps': 'teal', 'compare-files': 'amber', document: 'amber', catalog: 'violet', fix: 'green', test: 'rose', pmd: 'violet', sizing: 'amber', health: 'green', gate: 'teal', testcases: 'blue', uat: 'green' };
 
 /**
  * Follows a server-side job. The job lives on the server, so a refresh or restart picks up where it was.
@@ -255,6 +255,7 @@ export function runHeadline(r) {
   const s = r.summary || {};
   if (r.kind === 'deploy') return `${s.deployed ?? 0} deployed · ${s.failed ?? 0} failed · ${s.score ?? 0}% ready after`;
   if (r.kind === 'compare-orgs') return `${s.score ?? 0}% match · ${s.onlySource ?? 0} only in source · ${s.onlyTarget ?? 0} only in target${s.different ? ` · ${s.different} different` : ''}${s.missingBoth ? ` · ${s.missingBoth} in neither` : ''}`;
+  if (r.kind === 'pd-steps') return `${s.verified ?? 0}/${s.total ?? 0} steps verified${s.failed ? ` · ${s.failed} not found` : ''}${s.needsManual ? ` · ${s.needsManual} to verify by hand` : ''}`;
   if (r.kind === 'pmd') return `${s.total ?? 0} findings · gate ${s.gate || '-'}`;
   if (r.kind === 'sizing') return `${s.count ?? s.total ?? 0} stories · ${s.totalPoints ?? 0} pts`;
   if (r.kind === 'health') return `${s.score ?? 0}% healthy · ${s.fail ?? 0} need action`;
@@ -278,6 +279,7 @@ export function runOutcome(r) {
     case 'deploy': return (s.failed || 0) > 0 ? 'failed' : 'passed';
     case 'compare-orgs': return (s.onlySource || 0) + (s.onlyTarget || 0) + (s.different || 0) + (s.missingBoth || 0) > 0 ? 'warn' : 'passed';
     case 'compare-package': return (s.missing || 0) > 0 ? 'failed' : 'passed';
+    case 'pd-steps': return (s.failed || 0) > 0 ? 'failed' : (s.needsManual || 0) > 0 ? 'warn' : 'passed';
     case 'pmd': return s.gate === 'failed' ? 'failed' : 'passed';
     case 'health': return (s.fail || 0) > 0 ? 'failed' : (s.warn || 0) > 0 ? 'warn' : 'passed';
     default: return 'passed';

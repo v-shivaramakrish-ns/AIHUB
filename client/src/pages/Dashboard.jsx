@@ -4,6 +4,7 @@ import { ACTIVITY_HUE, ACTIVITY_ICON, ACTIVITY_LABEL, OUTCOME, api, fmtMin, orgL
 import { Badge, Card, ConnectGate, Icon, IconTile, Loading, Num, ScoreRing, Tabs } from '../ui.jsx';
 import { HBars, Legend, LineChart, StackedBars } from '../components/Charts.jsx';
 import { Reveal } from '../components/Motion.jsx';
+import Pal from '../components/Pal.jsx';
 import './dashboard.css';
 
 const DAY = 86400000;
@@ -248,6 +249,7 @@ export default function Dashboard() {
             <div className="seg">{RANGES.map(([r, l]) => <button key={r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>{l}</button>)}</div>
           </div>
         )}
+        {empty && <Pal name="astro" size={132} className="head-pal" />}
       </Reveal>
 
       {conn?.missing?.length > 0 && (

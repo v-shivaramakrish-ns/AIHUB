@@ -1,198 +1,94 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, animate, motion, useInView, useMotionValueEvent, useScroll, useSpring, useTransform } from 'motion/react';
 import { Icon, Logo } from '../ui.jsx';
-import { SalesforceMark, SkyCloud } from '../components/Brand.jsx';
-import { AI_BRANDS, AiCore, BrandLogo, useTyped } from '../components/AiVisuals.jsx';
+import { Mascot } from '../components/Brand.jsx';
 import SignInModal from '../components/SignInModal.jsx';
 import './landing.css';
 
-const WORDS = ['org readiness', 'deployment gates', 'test cases', 'code quality', 'org health'];
 const EASE = [0.2, 0.7, 0.2, 1];
+const WORDS = ['org readiness', 'deployment gates', 'test cases', 'code quality', 'post-deployment checks', 'org health'];
 
-/* ---------- the pinned product tour: the right-hand screen changes as you scroll ---------- */
-
-const Row = ({ i = 0, children, className = '' }) => (
-  <motion.div className={`sc-row ${className}`} initial={{ opacity: 0, x: -18 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.11, duration: 0.45, ease: EASE }}>{children}</motion.div>
-);
-const Grow = ({ to, delay = 0.4, tone = '' }) => <span className="sc-bar"><motion.i className={tone} initial={{ width: 0 }} animate={{ width: to }} transition={{ delay, duration: 0.9, ease: EASE }} /></span>;
-
-function ScreenGate() {
-  const rows = [['shield', 'Validate', '0 errors', 'ok'], ['code', 'PMD scan', '3 warnings', 'warn'], ['flask', 'Apex tests', '91% coverage', 'ok'], ['award', 'Approval', 'Ready to deploy', 'ok']];
-  return (
-    <div className="sc">
-      <div className="sc-top"><b>Release 24.3 · feature/payments</b><span className="sc-pill ok">Approved</span></div>
-      {rows.map(([icon, name, res, tone], i) => (
-        <Row key={name} i={i}><span className={`sc-ic ${tone}`}><Icon name={icon} size={15} /></span><b>{name}</b><span className="grow" /><span className="sc-res">{res}</span><Icon name="check" size={15} stroke={3} /></Row>
-      ))}
-      <div className="sc-meter"><span>Test coverage</span><b>91%</b></div>
-      <Grow to="91%" delay={0.6} /><small className="sc-note">The bar is 90%. Nothing is approved below it.</small>
-    </div>
-  );
-}
-
-function ScreenReadiness() {
-  const items = [['Org-wide email addresses', 'Ready', 'ok'], ['Person accounts enabled', 'Ready', 'ok'], ['Health Cloud license', 'Blocked', 'bad'], ['Data residency review', 'Manual', 'warn']];
-  return (
-    <div className="sc">
-      <div className="sc-top"><b>Life Sciences Cloud · 24 prerequisites</b></div>
-      <div className="sc-score"><motion.div className="ring" initial={{ '--p': 0 }} animate={{ '--p': 92 }} transition={{ duration: 1.1, ease: EASE }}><b>92%</b><small>ready</small></motion.div>
-        <div className="sc-score-txt"><b>22 ready, 1 blocked, 1 to check by hand</b><span>Anything that can be fixed automatically is marked, so you start with the real blockers.</span></div></div>
-      {items.map(([n, s, t], i) => <Row key={n} i={i}><span className={`sc-dot ${t}`} /><span>{n}</span><span className="grow" /><span className={`sc-pill ${t}`}>{s}</span></Row>)}
-    </div>
-  );
-}
-
-function ScreenTests() {
-  const rows = [['TC-01', 'Create a payment with a valid card', 'High'], ['TC-02', 'Reject a payment above the account limit', 'High'], ['TC-03', 'Refund appears on the account timeline', 'Medium']];
-  return (
-    <div className="sc">
-      <div className="sc-top"><b>Jira story</b><span className="sc-pill info">LSC-1042</span><span className="grow" /><span className="sc-res">12 test cases ready</span></div>
-      {rows.map(([id, t, p], i) => <Row key={id} i={i}><span className="sc-id">{id}</span><span>{t}</span><span className="grow" /><span className={`sc-pill ${p === 'High' ? 'bad' : 'warn'}`}>{p}</span></Row>)}
-      <div className="sc-actions"><span className="sc-btn"><Icon name="download" size={14} />Download Excel</span><span className="sc-btn ghost"><Icon name="checkCircle" size={14} />Validate in org</span></div>
-    </div>
-  );
-}
-
-function ScreenCompare() {
-  const rows = [['+', 'ApexClass', 'PaymentService', 'Only in Dev', 'ok'], ['~', 'Flow', 'Refund_Approval', 'Differs', 'warn'], ['-', 'CustomField', 'Account.Tier__c', 'Missing in UAT', 'bad'], ['~', 'PermissionSet', 'Payments_Admin', 'Differs', 'warn']];
-  return (
-    <div className="sc">
-      <div className="sc-top"><b>Dev</b><Icon name="compare" size={15} /><b>UAT</b><span className="grow" /><span className="sc-res">4 differences</span></div>
-      {rows.map(([m, ty, n, d, t], i) => <Row key={n} i={i}><span className={`sc-mark ${t}`}>{m}</span><span className="sc-ty">{ty}</span><b>{n}</b><span className="grow" /><span className={`sc-pill ${t}`}>{d}</span></Row>)}
-    </div>
-  );
-}
-
-function ScreenPmd() {
-  const rows = [['ApexCRUDViolation', 'Validate CRUD permission before SOQL or DML', 'High'], ['AvoidSoqlInLoops', 'Move the query out of the loop', 'High'], ['AvoidDeeplyNestedIfStmts', 'Simplify the nested conditions', 'Medium']];
-  return (
-    <div className="sc">
-      <div className="sc-top"><b>PMD · 38 files scanned</b><span className="grow" /><span className="sc-res">12 findings</span></div>
-      {rows.map(([r, m, p], i) => <Row key={r} i={i} className="tall"><span className={`sc-pill ${p === 'High' ? 'bad' : 'warn'}`}>{p}</span><div><b>{r}</b><small>{m}</small></div></Row>)}
-      <small className="sc-note">Full rule names, never cut off.</small>
-    </div>
-  );
-}
-
-function ScreenHealth() {
-  const bars = [['Limits', 91, 'ok'], ['Security settings', 74, 'warn'], ['Technical debt', 62, 'warn']];
-  return (
-    <div className="sc">
-      <div className="sc-top"><b>Org health</b><span className="grow" /><span className="sc-pill ok">Good</span></div>
-      <div className="sc-score"><motion.div className="ring" initial={{ '--p': 0 }} animate={{ '--p': 76 }} transition={{ duration: 1.1, ease: EASE }}><b>76</b><small>of 100</small></motion.div>
-        <div className="sc-score-txt"><b>Healthy, with two things to look at</b><span>Limits, security settings and technical debt in one score.</span></div></div>
-      {bars.map(([n, v, t], i) => <Row key={n} i={i}><span className="sc-lbl">{n}</span><Grow to={`${v}%`} delay={0.3 + i * 0.12} tone={t} /><b>{v}</b></Row>)}
-    </div>
-  );
-}
+/* ---------- what Stratos does: each item says what you give it, what it does and what you get ---------- */
 
 const STORY = [
-  { id: 'gate', icon: 'rocket', title: 'Deployment gate', text: 'Validate, scan and run tests with a 90% coverage bar. A release is approved only when every stage passes.', Screen: ScreenGate },
-  { id: 'readiness', icon: 'shield', title: 'Org readiness', text: 'Check an org against your prerequisites document and fix what can be fixed automatically.', Screen: ScreenReadiness },
-  { id: 'tests', icon: 'flask', title: 'Test cases from Jira', text: 'Give a Jira key and get ready-to-run test cases as an Excel sheet. Then let Cursor validate them in the org.', Screen: ScreenTests },
-  { id: 'compare', icon: 'compare', title: 'Org and metadata compare', text: 'Spot drift between orgs, packages and zips, down to the line.', Screen: ScreenCompare },
-  { id: 'pmd', icon: 'code', title: 'Code scan with PMD', text: 'Security and performance rules for Apex, Visualforce and LWC, with every rule name shown in full.', Screen: ScreenPmd },
-  { id: 'health', icon: 'activity', title: 'Org health and story sizing', text: 'One score for limits, security and technical debt, plus story points for your backlog.', Screen: ScreenHealth },
+  { id: 'gate', mascot: 'astro', icon: 'rocket', title: 'Deployment gate', text: 'Validate, scan and test a release before it goes anywhere, then wait for approval.',
+    give: ['Your release package', 'The target org'], does: ['Validate the deployment', 'Scan the code with PMD', 'Run Apex tests against your coverage bar', 'Hold for approval'], get: ['An approved or blocked decision', 'The reason for every stage'] },
+  { id: 'readiness', mascot: 'appy', icon: 'shield', title: 'Org readiness', text: 'Check an org against your prerequisites document and fix what can be fixed for you.',
+    give: ['A prerequisites document', 'The org to check'], does: ['Read every requirement', 'Check each one in the org', 'Apply the automatic fixes you choose'], get: ['A readiness report', 'What still needs a person'] },
+  { id: 'tests', mascot: 'einstein', icon: 'flask', title: 'Test cases from Jira', text: 'Turn a Jira story into test cases, then have Cursor check them in the org.',
+    give: ['A Jira story key'], does: ['Read the story and its acceptance criteria', 'Write the test cases', 'Check each case against a real org'], get: ['An Excel test sheet', 'Evidence for every case'] },
+  { id: 'postdeploy', mascot: 'appy', icon: 'checkCircle', title: 'Post-deployment check', text: 'Upload the manual post-deployment steps and confirm each one in the org.',
+    give: ['Excel or Word with the manual steps', 'The target org'], does: ['Read every step', 'Look each component up in the org', 'Keep confirmed, missing and manual apart'], get: ['What was verified', 'What a person still has to do'] },
+  { id: 'compare', mascot: 'astro', icon: 'compare', title: 'Org and metadata compare', text: 'Spot drift between orgs, packages and zips, down to the line.',
+    give: ['Two orgs, a package.xml or two zips'], does: ['List what exists on each side', 'Compare the content of shared components', 'Retrieve a metadata zip on request'], get: ['What is missing or different', 'A shareable report'] },
+  { id: 'pmd', mascot: 'codey', icon: 'code', title: 'Code scan with PMD', text: 'Security and performance rules for Apex, Visualforce and LWC, with every rule shown in full.',
+    give: ['Your source or a project folder'], does: ['Scan with a recommended ruleset', 'Group findings by priority', 'Explain a rule when you ask'], get: ['Findings with the full rule name', 'A quality gate you can set'] },
+  { id: 'health', mascot: 'einstein', icon: 'activity', title: 'Org health and story sizing', text: 'Keep an eye on limits, security and technical debt, and size your backlog.',
+    give: ['An org', 'A set of user stories'], does: ['Check limits and settings', 'Review security posture', 'Estimate story points'], get: ['One health score', 'Points for every story'] },
 ];
 
-const FEATURES = [
-  { icon: 'rocket', hue: 'blue', title: 'Deployment gate', text: 'Validate, scan and run tests with a 90% coverage bar before anything is approved.' },
-  { icon: 'shield', hue: 'teal', title: 'Org readiness', text: 'Check an org against your prerequisites document and fix what can be fixed automatically.' },
-  { icon: 'flask', hue: 'violet', title: 'Test cases', text: 'Give a Jira key and get ready-to-run test cases as an Excel sheet.' },
-  { icon: 'checkCircle', hue: 'green', title: 'Feature validation', text: 'Upload test cases and let Cursor check each one against the org.' },
-  { icon: 'compare', hue: 'amber', title: 'Org and metadata compare', text: 'Spot drift between orgs, packages and zips down to the line.' },
-  { icon: 'code', hue: 'rose', title: 'PMD code scan', text: 'Security and performance rules on Apex, Visualforce and LWC.' },
-  { icon: 'ruler', hue: 'blue', title: 'Story sizing', text: 'Estimate story points for your user stories and see the total at a glance.' },
-  { icon: 'activity', hue: 'teal', title: 'Org health', text: 'Limits, security settings and technical debt in one score.' },
+const NAV_GROUPS = [
+  ['Deliver', [['rocket', 'Deployment gate'], ['shield', 'Org readiness'], ['compare', 'Compare']]],
+  ['Quality', [['flask', 'Test cases'], ['checkCircle', 'Feature validation']]],
+  ['Code & health', [['code', 'PMD code scan'], ['ruler', 'Story sizing'], ['activity', 'Org health']]],
 ];
+const TILES = [
+  ['rocket', 'Deployment gate', 'Validate, scan, test, approve'],
+  ['shield', 'Org readiness', 'Check an org against your document'],
+  ['flask', 'Test cases', 'From a Jira story to an Excel sheet'],
+  ['checkCircle', 'Post-deployment check', 'Confirm the manual steps in the org'],
+  ['compare', 'Compare', 'Orgs, packages and zips'],
+  ['activity', 'Org health', 'Limits, security, technical debt'],
+];
+
+const STATEMENT = 'Every release asks the same questions. Is the org ready? Did the code pass? Did the steps get done? Stratos answers them in one place, and an assistant is there when you want to ask.';
+
+const AI_POINTS = [
+  { icon: 'message', title: 'Ask in plain words', text: 'Questions about Apex, Flow, SOQL or your release, answered right next to your work.' },
+  { icon: 'eye', title: 'Knows the page you are on', text: 'Turn on page context and the assistant sees what you see, so you never have to explain it.' },
+  { icon: 'cpu', title: 'Your choice of model', text: 'Pick from the models on your Cursor plan. Every reply shows the tokens it used.' },
+];
+const SKILLS = ['Executive summary', 'Flow or Apex?', 'Write SOQL', 'Review a story', 'Generate Apex tests', 'Explain a PMD rule'];
+const PROMPTS = ['Explain this PMD rule in plain words', 'Write SOQL for accounts with no owner', 'Should this be a Flow or Apex?', 'Summarise this report for a manager', 'Draft Apex tests for this class'];
 
 const HOW = [
   { icon: 'userCheck', title: 'Sign in with Cursor', text: 'Use the Cursor account on your company email. Stratos checks your computer first and never stores a password.' },
   { icon: 'cloud', title: 'Connect your orgs', text: 'Stratos uses your Salesforce CLI logins. You choose which orgs it may work with.' },
   { icon: 'file', title: 'Run a workflow, share the result', text: 'Reports download as Word, Excel or CSV, or print to PDF, and can be saved to a SharePoint folder.' },
 ];
-
 const STATS = [
   { value: 0, suffix: '', label: 'AI tokens used by checks and scans' },
   { value: 90, suffix: '%', label: 'test coverage bar before a gate approves' },
   { value: 1, suffix: '', label: 'private workspace per person' },
 ];
-
-const AI_POINTS = [
-  { icon: 'message', title: 'Ask in plain words', text: 'Questions about Apex, Flow, SOQL or your release get answers from Cursor, right next to your work.' },
-  { icon: 'eye', title: 'Knows the page you are on', text: 'Include page context and the assistant sees the report in front of you, so you do not have to explain it.' },
-  { icon: 'cpu', title: 'Your choice of model', text: 'Pick from the models on your Cursor plan, and see exactly how many tokens each reply used.' },
-];
-
 const INCLUDED = [
   { icon: 'grid', title: 'Workspace', items: ['Dashboard with trends and what needs attention', 'Reports and a single Logs view', 'Notifications and effort-saved tracking', 'Connected orgs, with session status'] },
-  { icon: 'flask', title: 'Quality', items: ['Test cases generated from Jira stories', 'Feature validation against a real org', 'Excel and Word exports of every result'] },
+  { icon: 'flask', title: 'Quality', items: ['Test cases generated from Jira stories', 'Feature validation against a real org', 'Post-deployment steps checked in the org', 'Excel and Word exports of every result'] },
   { icon: 'code', title: 'Code & health', items: ['PMD code scan with a recommended ruleset', 'Story sizing for a set of user stories', 'Org health score'] },
-  { icon: 'rocket', title: 'Deliver', items: ['Deployment gate: validate, PMD, tests, approval', 'Org readiness for Life Sciences Cloud', 'Compare orgs, packages, zips and files', 'Post-deployment check against a package.xml'] },
+  { icon: 'rocket', title: 'Deliver', items: ['Deployment gate: validate, PMD, tests, approval', 'Org readiness for Life Sciences Cloud', 'Compare orgs, packages, zips and files'] },
   { icon: 'plug', title: 'Connections', items: ['Salesforce CLI and your org logins', 'Cursor for the AI assistant', 'Jira for stories', 'SharePoint folders for documents and reports'] },
   { icon: 'lock', title: 'Private by design', items: ['A separate workspace for each person', 'No passwords stored by Stratos', 'Work resumes after a restart'] },
 ];
 
-const GATE_STEPS = [['shield', 'Validate'], ['code', 'PMD scan'], ['flask', 'Tests 90%'], ['award', 'Approved']];
-const ANSWER = 'Two Apex classes are below the 90% bar: PaymentService (74%) and OrderTrigger (81%). Add tests for them and run the gate again.';
-
 /* ---------- small pieces ---------- */
 
-/** Rotating highlighted word in the headline. */
-function Rotator() {
+/** The highlighted word in the headline rolls up like a reel. */
+function Reel() {
   const [i, setI] = useState(0);
-  useEffect(() => { const t = setInterval(() => setI((n) => (n + 1) % WORDS.length), 2600); return () => clearInterval(t); }, []);
-  return <span className="ld-rot" aria-live="off"><span key={i} className="ld-rot-w">{WORDS[i]}</span></span>;
-}
-
-/** A small live preview of the deployment gate, stepping through each stage. */
-function GatePreview() {
-  const [step, setStep] = useState(0);
-  useEffect(() => { const t = setInterval(() => setStep((n) => (n + 1) % (GATE_STEPS.length + 2)), 1400); return () => clearInterval(t); }, []);
-  const coverage = step >= 3 ? 93 : step === 2 ? 71 : 0;
+  useEffect(() => { const t = setInterval(() => setI((n) => n + 1), 2300); return () => clearInterval(t); }, []);
+  const n = WORDS.length;
+  const widest = WORDS.reduce((a, b) => (b.length > a.length ? b : a));
   return (
-    <div className="ld-gate" aria-hidden="true">
-      <div className="ld-gate-top"><span className="r" /><span className="y" /><span className="g" /><b>Release 24.3 · feature/payments</b></div>
-      <div className="ld-gate-path">
-        {GATE_STEPS.map(([icon, label], i) => (
-          <div key={label} className={`ld-gs ${step > i ? 'done' : step === i ? 'run' : ''}`}>
-            <span className="ic"><Icon name={step > i ? 'check' : icon} size={15} stroke={2.2} /></span>
-            <small>{label}</small>
-            {i < GATE_STEPS.length - 1 && <i className="bar"><em style={{ width: step > i ? '100%' : step === i ? '55%' : 0 }} /></i>}
-          </div>
-        ))}
-      </div>
-      <div className="ld-gate-meta">
-        <span>Coverage <b>{coverage}%</b></span>
-        <span className={`ld-pill ${step >= GATE_STEPS.length ? 'ok' : ''}`}>{step >= GATE_STEPS.length ? 'Approved for deployment' : 'In progress'}</span>
-      </div>
-    </div>
-  );
-}
-
-/** The assistant answering a question, typed out when it scrolls into view. */
-function ChatPreview({ rootRef, className = '' }) {
-  const ref = useRef(null);
-  const seen = useInView(ref, { root: rootRef, once: true, amount: 0.5 });
-  const text = useTyped(ANSWER, seen, 18);
-  return (
-    <div ref={ref} className={`ld-chat ${className}`} aria-hidden="true">
-      <div className="top"><span className="spark"><Icon name="sparkles" size={13} stroke={2.2} /></span><b>Stratos AI</b><em>Example</em></div>
-      <p className="q">Why did the gate fail?</p>
-      <p className="a">{text}{text.length < ANSWER.length && <i className="caret" />}</p>
-    </div>
-  );
-}
-
-/** A faint network of connected nodes behind the hero, to set the AI tone. */
-function Neural() {
-  const nodes = [[8, 22], [20, 60], [32, 30], [44, 74], [58, 18], [70, 52], [84, 28], [92, 70], [14, 86], [50, 48], [76, 86], [38, 8]];
-  const links = [[0, 2], [2, 4], [4, 6], [1, 3], [3, 9], [9, 5], [5, 7], [2, 9], [9, 4], [6, 5], [1, 0], [3, 8], [5, 10], [11, 4], [11, 2]];
-  return (
-    <svg className="ld-neural" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      {links.map(([a, b], i) => <line key={i} x1={nodes[a][0]} y1={nodes[a][1]} x2={nodes[b][0]} y2={nodes[b][1]} style={{ animationDelay: `${i * 0.35}s` }} />)}
-      {nodes.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="0.7" style={{ animationDelay: `${i * 0.4}s` }} />)}
-    </svg>
+    <span className="lp-reel" aria-label={WORDS.join(', ')}>
+      <span className="lp-reel-size" aria-hidden="true">{widest}</span>
+      {WORDS.map((w, idx) => {
+        const pos = (((idx - i) % n) + n) % n;
+        const p = pos === n - 1 ? -1 : Math.min(pos, 2);
+        return (
+          <motion.span key={w} className="lp-reel-w" aria-hidden="true" initial={false} animate={{ y: `${p * 105}%`, opacity: p === 0 ? 1 : 0, filter: p === 0 ? 'blur(0px)' : 'blur(8px)', scale: p === 0 ? 1 : 0.94 }} transition={{ duration: 0.8, ease: [0.65, 0, 0.2, 1] }}>{w}</motion.span>
+        );
+      })}
+    </span>
   );
 }
 
@@ -214,8 +110,8 @@ function Jump({ i = 0, rootRef, as = 'div', from = 'up', className, children, st
   const M = motion[as];
   const start = from === 'left' ? { x: -80 } : from === 'right' ? { x: 80 } : { y: 70 };
   return (
-    <M className={className} style={style} initial={{ opacity: 0, scale: 0.93, rotate: i % 2 ? 1.6 : -1.6, ...start }} whileInView={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: 0 }}
-      viewport={{ root: rootRef, once: true, amount: 0.18 }} transition={{ type: 'spring', stiffness: 120, damping: 16, mass: 0.9, delay: Math.min(i, 5) * 0.07 }}>
+    <M className={className} style={style} initial={{ opacity: 0, scale: 0.94, ...start }} whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+      viewport={{ root: rootRef, once: true, amount: 0.18 }} transition={{ type: 'spring', stiffness: 120, damping: 17, mass: 0.9, delay: Math.min(i, 5) * 0.07 }}>
       {children}
     </M>
   );
@@ -223,24 +119,100 @@ function Jump({ i = 0, rootRef, as = 'div', from = 'up', className, children, st
 
 /** A section heading whose words rise into place. */
 function Head({ eyebrow, title, text, rootRef, light = false }) {
-  const vp = { root: rootRef, once: true, amount: 0.6 };
-  // The words start clipped out of view, so the heading as a whole is what is watched for scrolling into view.
   const h = useRef(null);
   const seen = useInView(h, { root: rootRef, once: true, amount: 0.8 });
   return (
-    <div className={`ld-head ${light ? 'light' : ''}`}>
-      <motion.span initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={vp} transition={{ duration: 0.5 }}>{eyebrow}</motion.span>
+    <div className={`lp-head ${light ? 'light' : ''}`}>
+      <motion.em initial={{ opacity: 0, y: 10 }} animate={{ opacity: seen ? 1 : 0, y: seen ? 0 : 10 }} transition={{ duration: 0.5 }}>{eyebrow}</motion.em>
       <h2 ref={h} aria-label={title}>{title.split(' ').map((w, i) => (
         <Fragment key={i}>
           <span className="w" aria-hidden="true"><motion.span initial={false} animate={{ y: seen ? 0 : '115%' }} transition={{ duration: 0.65, ease: EASE, delay: 0.05 + i * 0.05 }}>{w}</motion.span></span>{' '}
         </Fragment>
       ))}</h2>
-      {text && <motion.p initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={vp} transition={{ duration: 0.6, delay: 0.3 }}>{text}</motion.p>}
+      {text && <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: seen ? 1 : 0, y: seen ? 0 : 14 }} transition={{ duration: 0.6, delay: 0.3 }}>{text}</motion.p>}
     </div>
   );
 }
 
-/** The pinned tour: the page stays put while the screen on the right and the list on the left follow your scrolling. */
+/** One word of the statement: it lights up as you scroll past it. */
+function ScrubWord({ word, p, i, n }) {
+  const o = useTransform(p, [Math.max(0, (i - 1) / n), (i + 2) / n], [0.14, 1]);
+  return <><motion.span style={{ opacity: o }}>{word}</motion.span>{' '}</>;
+}
+function Statement({ rootRef }) {
+  const ref = useRef(null);
+  const { scrollYProgress } = useScroll({ container: rootRef, target: ref, offset: ['start 0.9', 'end 0.45'] });
+  const words = STATEMENT.split(' ');
+  return (
+    <section className="lp-statement" ref={ref}>
+      <p>{words.map((w, i) => <ScrubWord key={i} word={w} p={scrollYProgress} i={i} n={words.length} />)}</p>
+    </section>
+  );
+}
+
+/** The product window in the hero. It tilts up into place as you scroll and walks through the tools. */
+function Canvas({ rootRef }) {
+  const ref = useRef(null);
+  const { scrollYProgress } = useScroll({ container: rootRef, target: ref, offset: ['start end', 'start 0.3'] });
+  const rotate = useTransform(scrollYProgress, [0, 1], [18, 0]);
+  const scale = useTransform(scrollYProgress, [0, 1], [0.9, 1]);
+  const lift = useTransform(scrollYProgress, [0, 1], [60, 0]);
+  const [on, setOn] = useState(0);
+  useEffect(() => { const t = setInterval(() => setOn((n) => (n + 1) % TILES.length), 2200); return () => clearInterval(t); }, []);
+  const activeName = TILES[on][1];
+  return (
+    <div className="lp-canvas-wrap" ref={ref}>
+      <motion.div className="lp-canvas" style={{ rotateX: rotate, scale, y: lift }}>
+        <div className="lp-win-top"><span className="r" /><span className="y" /><span className="g" /><b>Stratos</b></div>
+        <div className="lp-app">
+          <aside>
+            {NAV_GROUPS.map(([g, items]) => (
+              <div key={g}>
+                <small>{g}</small>
+                {items.map(([ic, n]) => <span key={n} className={activeName.startsWith(n.split(' ')[0]) ? 'on' : ''}><Icon name={ic} size={14} />{n}</span>)}
+              </div>
+            ))}
+          </aside>
+          <div className="lp-tiles">
+            {TILES.map(([ic, t, d], i) => (
+              <div key={t} className={`lp-tile ${i === on ? 'on' : ''}`}>
+                <span className="ic"><Icon name={ic} size={18} /></span>
+                <b>{t}</b><small>{d}</small>
+              </div>
+            ))}
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+const Row = ({ i = 0, children, className = '' }) => (
+  <motion.li className={className} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.12 + i * 0.1, duration: 0.45, ease: EASE }}>{children}</motion.li>
+);
+/** A tool, drawn as what you give it, what it does and what you get. */
+function FlowScreen({ s }) {
+  return (
+    <div className="lp-flow">
+      <div className="col">
+        <small>You give it</small>
+        <ul>{s.give.map((t, i) => <Row key={t} i={i}><Icon name="arrowRight" size={13} stroke={2.4} />{t}</Row>)}</ul>
+      </div>
+      <motion.i className="link" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 0.2, duration: 0.5, ease: EASE }} />
+      <div className="col mid">
+        <small>Stratos does</small>
+        <ul>{s.does.map((t, i) => <Row key={t} i={i + 1} className="step"><span className="n">{i + 1}</span>{t}</Row>)}</ul>
+      </div>
+      <motion.i className="link" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 0.5, duration: 0.5, ease: EASE }} />
+      <div className="col">
+        <small>You get</small>
+        <ul>{s.get.map((t, i) => <Row key={t} i={i + 3} className="out"><Icon name="check" size={13} stroke={3} />{t}</Row>)}</ul>
+      </div>
+    </div>
+  );
+}
+
+/** The pinned tour: the page stays put while the window and the list follow your scrolling. */
 function Showcase({ rootRef, head }) {
   const ref = useRef(null);
   const [idx, setIdx] = useState(0);
@@ -254,11 +226,11 @@ function Showcase({ rootRef, head }) {
   };
   const S = STORY[idx];
   return (
-    <section className="ld-story" id="features" ref={ref} style={{ '--n': STORY.length }}>
-      <div className="ld-story-stick">
+    <section className="lp-story" id="features" ref={ref} style={{ '--n': STORY.length }}>
+      <div className="lp-story-stick">
         {head}
-        <div className="ld-story-body">
-          <ol className="ld-story-list">
+        <div className="lp-story-body">
+          <ol className="lp-story-list">
             {STORY.map((s, i) => (
               <li key={s.id} className={i === idx ? 'on' : i < idx ? 'past' : ''}>
                 <button type="button" onClick={() => jump(i)}>
@@ -270,57 +242,61 @@ function Showcase({ rootRef, head }) {
               </li>
             ))}
           </ol>
-          <div className="ld-story-stage">
-            <div className="ld-win">
-              <div className="ld-win-top"><span className="r" /><span className="y" /><span className="g" /><b>{S.title}</b></div>
+          <div className="lp-story-stage">
+            <div className="lp-win">
+              <div className="lp-win-top"><span className="r" /><span className="y" /><span className="g" /><b>{S.title}</b></div>
               <AnimatePresence mode="wait">
-                <motion.div key={S.id} className="ld-win-body" initial={{ opacity: 0, y: 34, scale: 0.97, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -26, scale: 0.98, filter: 'blur(4px)' }} transition={{ duration: 0.42, ease: EASE }}>
-                  <S.Screen />
+                <motion.div key={S.id} className="lp-win-body" initial={{ opacity: 0, y: 34, scale: 0.97, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -26, scale: 0.98, filter: 'blur(4px)' }} transition={{ duration: 0.42, ease: EASE }}>
+                  <FlowScreen s={S} />
                 </motion.div>
               </AnimatePresence>
             </div>
-            <span className="ld-story-glow" />
+            <span className="lp-story-glow" />
+            <AnimatePresence mode="wait">
+              <motion.span key={S.id} className="lp-story-pal" aria-hidden="true" initial={{ opacity: 0, y: 40, rotate: -6 }} animate={{ opacity: 1, y: 0, rotate: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ type: 'spring', stiffness: 160, damping: 16 }}>
+                <Mascot name={S.mascot} size={142} />
+              </motion.span>
+            </AnimatePresence>
           </div>
         </div>
-        <div className="ld-story-track"><motion.i style={{ scaleX: fill }} /></div>
+        <div className="lp-story-track"><motion.i style={{ scaleX: fill }} /></div>
       </div>
     </section>
   );
 }
 
-/** Large words that slide sideways as you scroll past, in opposite directions. */
-function Ribbon({ rootRef }) {
+/** The assistant, shown by what it can do: skills, a prompt being typed and the switches that shape its answers. */
+function AssistantPanel({ rootRef }) {
   const ref = useRef(null);
-  const { scrollYProgress } = useScroll({ container: rootRef, target: ref, offset: ['start end', 'end start'] });
-  const a = useTransform(scrollYProgress, [0, 1], ['4%', '-30%']);
-  const b = useTransform(scrollYProgress, [0, 1], ['-34%', '2%']);
-  const words = ['Org readiness', 'Deployment gates', 'Test cases', 'Code quality', 'Org health', 'Compare', 'Reports'];
-  const track = (k) => [...words, ...words].map((w, i) => <span key={`${k}${i}`}>{w}<i /></span>);
+  const seen = useInView(ref, { root: rootRef, amount: 0.4 });
+  const [k, setK] = useState(0);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!seen) return undefined;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { setN(PROMPTS[k].length); return undefined; }
+    setN(0);
+    let c = 0;
+    const type = setInterval(() => { c += 1; setN(c); if (c >= PROMPTS[k].length) clearInterval(type); }, 34);
+    const next = setTimeout(() => setK((x) => (x + 1) % PROMPTS.length), PROMPTS[k].length * 34 + 1700);
+    return () => { clearInterval(type); clearTimeout(next); };
+  }, [seen, k]);
   return (
-    <section className="ld-ribbon" ref={ref} aria-hidden="true">
-      <motion.div className="row a" style={{ x: a }}>{track('a')}</motion.div>
-      <motion.div className="row b" style={{ x: b }}>{track('b')}</motion.div>
-    </section>
-  );
-}
-
-/** Orbiting AI tools around the Stratos AI core. */
-function Orbit() {
-  return (
-    <div className="ld-orbit" aria-hidden="true">
-      <div className="ring one" /><div className="ring two" />
-      <AiCore size={190} />
-      <div className="sats">
-        {AI_BRANDS.map((b, i) => (
-          <div key={b.id} className="sat" style={{ '--a': `${i * (360 / AI_BRANDS.length)}deg` }}><div className="upright"><BrandLogo brand={b} size={52} label /></div></div>
-        ))}
+    <div className="lp-assist" ref={ref}>
+      <div className="top"><span className="spark"><Icon name="sparkles" size={14} stroke={2.2} /></span><b>Stratos AI</b><em>on Cursor</em></div>
+      <div className="skills"><small>Skills</small><div>{SKILLS.map((s, i) => <motion.span key={s} initial={{ opacity: 0, y: 8 }} animate={seen ? { opacity: 1, y: 0 } : {}} transition={{ delay: 0.1 + i * 0.07 }}>{s}</motion.span>)}</div></div>
+      <div className="ask"><Icon name="message" size={15} /><span>{PROMPTS[k].slice(0, n)}<i className="caret" /></span><button type="button" tabIndex={-1} aria-hidden="true"><Icon name="arrowRight" size={15} stroke={2.4} /></button></div>
+      <div className="opts">
+        <span><Icon name="eye" size={13} />Page context</span>
+        <span><Icon name="cpu" size={13} />Model of your choice</span>
+        <span><Icon name="check" size={13} stroke={3} />Token use shown</span>
       </div>
     </div>
   );
 }
 
 /**
- * The public home page: what Stratos does, told as you scroll. "Sign in" (top right and in the page) opens the popup
+ * The public home page: what Stratos can do, told as you scroll. "Sign in" (top right and in the page) opens the popup
  * that checks this computer and signs in with Cursor.
  */
 export default function Landing({ info, onSignedIn, onReady }) {
@@ -346,7 +322,7 @@ export default function Landing({ info, onSignedIn, onReady }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="ld-root" ref={setRootEl}>
+      <div className="lp-root" ref={setRootEl}>
         {rootEl && <Page rootRef={rootRef} scrolled={scrolled} go={go} setOpen={setOpen} />}
         <AnimatePresence>{open && <SignInModal key="signin" info={info} onClose={() => setOpen(false)} onSignedIn={onSignedIn} onReady={onReady} />}</AnimatePresence>
       </div>
@@ -357,98 +333,93 @@ export default function Landing({ info, onSignedIn, onReady }) {
 function Page({ rootRef, scrolled, go, setOpen }) {
   const { scrollY, scrollYProgress } = useScroll({ container: rootRef });
   const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 28 });
-  const copyY = useTransform(scrollY, [0, 520], [0, 70]);
-  const copyO = useTransform(scrollY, [0, 460], [1, 0.15]);
-  const artY = useTransform(scrollY, [0, 520], [0, -70]);
-  const skyY = useTransform(scrollY, [0, 700], [0, 140]);
+  const copyY = useTransform(scrollY, [0, 600], [0, 90]);
+  const copyO = useTransform(scrollY, [0, 520], [1, 0.1]);
+  const auraY = useTransform(scrollY, [0, 800], [0, 220]);
+  const chipA = useTransform(scrollY, [0, 800], [0, -120]);
+  const chipB = useTransform(scrollY, [0, 800], [0, -50]);
   const howRef = useRef(null);
   const { scrollYProgress: howP } = useScroll({ container: rootRef, target: howRef, offset: ['start 80%', 'end 60%'] });
   const howLine = useSpring(howP, { stiffness: 120, damping: 26 });
   const vp = { root: rootRef, once: true, amount: 0.3 };
+  const lift = { hide: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0 } };
 
   return (
     <>
-      <motion.i className="ld-progress" style={{ scaleX: progress }} aria-hidden="true" />
-      <header className={`ld-nav ${scrolled ? 'solid' : ''}`}>
-        <a className="ld-brand" href="#top" onClick={(e) => { e.preventDefault(); rootRef.current && rootRef.current.scrollTo({ top: 0, behavior: 'smooth' }); }}>
-          <Logo size={34} /><b>Stratos</b>
+      <motion.i className="lp-progress" style={{ scaleX: progress }} aria-hidden="true" />
+      <header className={`lp-nav ${scrolled ? 'solid' : ''}`}>
+        <a className="lp-brand" href="#top" onClick={(e) => { e.preventDefault(); rootRef.current && rootRef.current.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+          <Logo size={32} /><b>Stratos</b>
         </a>
-        <nav className="ld-links" aria-label="Sections">
-          <button type="button" onClick={() => go('features')}>Features</button>
+        <nav className="lp-links" aria-label="Sections">
+          <button type="button" onClick={() => go('features')}>What it does</button>
           <button type="button" onClick={() => go('ai')}>AI</button>
           <button type="button" onClick={() => go('how')}>How it works</button>
           <button type="button" onClick={() => go('included')}>What&rsquo;s included</button>
         </nav>
-        <button type="button" className="ld-signin" onClick={() => setOpen(true)}>Sign in<Icon name="arrowRight" size={15} /></button>
+        <button type="button" className="lp-signin" onClick={() => setOpen(true)}>Sign in<Icon name="arrowRight" size={15} /></button>
       </header>
 
-      <section className="ld-hero" id="top">
-        <motion.div className="ld-sky" style={{ y: skyY }} aria-hidden="true">
-          <i className="orb o1" /><i className="orb o2" /><i className="orb o3" />
-          <span className="stars" /><Neural />
-          <SkyCloud className="c1" /><SkyCloud className="c2" /><SkyCloud className="c3" /><SkyCloud className="c4" />
-        </motion.div>
-        <div className="ld-hero-in">
-          <motion.div className="ld-hero-copy" style={{ y: copyY, opacity: copyO }}>
-            <motion.div initial="hide" animate="show" transition={{ staggerChildren: 0.09, delayChildren: 0.1 }}>
-              <motion.span variants={{ hide: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0 } }} className="ld-eyebrow"><SalesforceMark size={18} />Built for Salesforce teams<i />Powered by Cursor</motion.span>
-              <motion.h1 variants={{ hide: { opacity: 0, y: 26 }, show: { opacity: 1, y: 0 } }}>One command center for <Rotator /></motion.h1>
-              <motion.p variants={{ hide: { opacity: 0, y: 22 }, show: { opacity: 1, y: 0 } }}>Check org readiness, compare orgs, gate every deployment and turn Jira stories into tested features, with an AI assistant that works alongside you. Your reports stay in your own workspace.</motion.p>
-              <motion.div variants={{ hide: { opacity: 0, y: 22 }, show: { opacity: 1, y: 0 } }} className="ld-cta">
-                <button type="button" className="ld-btn primary" onClick={() => setOpen(true)}>Sign in<Icon name="arrowRight" size={17} /></button>
-                <button type="button" className="ld-btn ghost" onClick={() => go('features')}>See what it does<Icon name="chevDown" size={17} /></button>
-              </motion.div>
+      <section className="lp-hero" id="top">
+        <motion.div className="lp-aura" style={{ y: auraY }} aria-hidden="true"><i className="a1" /><i className="a2" /><i className="a3" /><span className="grid" /></motion.div>
+        <motion.div className="lp-hero-copy" style={{ y: copyY, opacity: copyO }}>
+          <motion.div initial="hide" animate="show" transition={{ staggerChildren: 0.1, delayChildren: 0.1 }}>
+            <motion.span variants={lift} className="lp-eyebrow"><Icon name="sparkles" size={14} stroke={2.2} />Built for Salesforce teams<i />Powered by Cursor</motion.span>
+            <motion.h1 variants={lift}>One command center for<br /><Reel /></motion.h1>
+            <motion.p variants={lift}>Gate deployments, check org readiness, turn Jira stories into tested features, confirm post-deployment steps and ask an assistant that knows your release. All in one workspace.</motion.p>
+            <motion.div variants={lift} className="lp-cta">
+              <button type="button" className="lp-btn primary" onClick={() => setOpen(true)}>Sign in<Icon name="arrowRight" size={17} /></button>
+              <button type="button" className="lp-btn ghost" onClick={() => go('features')}>See what it does<Icon name="chevDown" size={17} /></button>
             </motion.div>
           </motion.div>
-          <motion.div className="ld-hero-art" style={{ y: artY }} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.9, ease: EASE, delay: 0.25 }}>
-            <GatePreview />
-            <div className="ld-chip c1"><Icon name="shield" size={15} />Readiness <b>92%</b></div>
-            <ChatPreview rootRef={rootRef} className="float" />
-            <AiCore size={150} className="float-core" />
-          </motion.div>
+        </motion.div>
+        <div className="lp-hero-stage">
+          <Canvas rootRef={rootRef} />
+          <motion.div className="lp-pal left" aria-hidden="true" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7, duration: 0.9, ease: EASE }}><Mascot name="einstein" size={176} /></motion.div>
+          <motion.div className="lp-pal right" aria-hidden="true" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9, duration: 0.9, ease: EASE }}><Mascot name="astro" size={176} /></motion.div>
+          <motion.div className="lp-chip c1" style={{ y: chipA }}><Icon name="sparkles" size={15} />Ask the assistant anything</motion.div>
+          <motion.div className="lp-chip c2" style={{ y: chipB }}><Icon name="file" size={15} />Word, Excel and PDF reports</motion.div>
         </div>
-        <button type="button" className="ld-scroll" onClick={() => go('features')} aria-label="Scroll to features"><Icon name="chevDown" size={20} /></button>
-        <svg className="ld-wave" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40c240 60 480 60 720 20s480-50 720 10v20H0z" /></svg>
       </section>
 
-      <Ribbon rootRef={rootRef} />
+      <Statement rootRef={rootRef} />
 
-      <Showcase rootRef={rootRef} head={<Head eyebrow="Features" title="Everything a Salesforce release needs" text="Scroll to see each tool at work. They share one workspace, one set of orgs and one place for every report." rootRef={rootRef} />} />
+      <Showcase rootRef={rootRef} head={<Head eyebrow="What it does" title="Everything a Salesforce release needs" text="Scroll through the tools. Each one takes what you already have and hands back something you can act on." rootRef={rootRef} light />} />
 
-      <section className="ld-sec ld-mobile-features" id="features-m">
-        <Head eyebrow="Features" title="Everything a Salesforce release needs" text="Eight tools that share one workspace, one set of orgs and one place for every report." rootRef={rootRef} />
-        <div className="ld-grid">
-          {FEATURES.map((f, i) => (
-            <Jump key={f.title} as="article" i={i % 4} rootRef={rootRef} className={`ld-card hue-${f.hue}`}>
-              <span className="ld-ic"><Icon name={f.icon} size={20} /></span><h3>{f.title}</h3><p>{f.text}</p>
+      <section className="lp-sec lp-mobile-features" id="features-m">
+        <Head eyebrow="What it does" title="Everything a Salesforce release needs" text="Tools that share one workspace, one set of orgs and one place for every report." rootRef={rootRef} />
+        <div className="lp-grid">
+          {STORY.map((f, i) => (
+            <Jump key={f.id} as="article" i={i % 4} rootRef={rootRef} className="lp-card">
+              <span className="ic"><Icon name={f.icon} size={20} /></span><h3>{f.title}</h3><p>{f.text}</p>
             </Jump>
           ))}
         </div>
       </section>
 
-      <section className="ld-ai" id="ai">
-        <div className="ld-ai-bg" aria-hidden="true"><span className="stars" /><i className="orb o1" /><i className="orb o2" /></div>
-        <div className="ld-ai-in">
-          <div className="ld-ai-copy">
-            <Head eyebrow="Stratos AI" title="An assistant that knows your release" text="Ask a question and get an answer in the context of the work in front of you. Built on Cursor, made for the way Salesforce teams work with Agentforce, Einstein, Claude and ChatGPT today." rootRef={rootRef} light />
-            <ul className="ld-ai-points">
+      <section className="lp-ai" id="ai">
+        <div className="lp-aura" aria-hidden="true"><i className="a1" /><i className="a2" /></div>
+        <div className="lp-ai-in">
+          <div className="lp-ai-copy">
+            <Head eyebrow="Stratos AI" title="Ask, don't search" text="An assistant built on Cursor that works in the context of your release. It writes, explains and sizes. You decide." rootRef={rootRef} light />
+            <ul className="lp-ai-points">
               {AI_POINTS.map((p, i) => (
                 <Jump key={p.title} as="li" i={i} from="left" rootRef={rootRef}><span className="ic"><Icon name={p.icon} size={18} /></span><div><b>{p.title}</b><span>{p.text}</span></div></Jump>
               ))}
             </ul>
-            <Jump rootRef={rootRef} i={3}><ChatPreview rootRef={rootRef} /></Jump>
           </div>
-          <motion.div className="ld-ai-art" initial={{ opacity: 0, scale: 0.8, rotate: -8 }} whileInView={{ opacity: 1, scale: 1, rotate: 0 }} viewport={vp} transition={{ duration: 1, ease: EASE }}>
-            <Orbit />
+          <motion.div className="lp-ai-art" initial={{ opacity: 0, y: 60, scale: 0.92 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={vp} transition={{ duration: 0.9, ease: EASE }}>
+            <span className="lp-ai-core" aria-hidden="true"><Mascot name="einstein" size={176} /></span>
+            <AssistantPanel rootRef={rootRef} />
           </motion.div>
         </div>
       </section>
 
-      <section className="ld-sec alt" id="how">
+      <section className="lp-sec light" id="how">
         <Head eyebrow="How it works" title="From sign-in to a finished report in three steps" rootRef={rootRef} />
-        <div className="ld-how-wrap" ref={howRef}>
-          <div className="ld-how-line" aria-hidden="true"><motion.i style={{ scaleX: howLine }} /></div>
-          <ol className="ld-how">
+        <div className="lp-how-wrap" ref={howRef}>
+          <div className="lp-how-line" aria-hidden="true"><motion.i style={{ scaleX: howLine }} /></div>
+          <ol className="lp-how">
             {HOW.map((h, i) => (
               <Jump key={h.title} as="li" i={i} rootRef={rootRef}>
                 <span className="n">{i + 1}</span>
@@ -459,39 +430,41 @@ function Page({ rootRef, scrolled, go, setOpen }) {
             ))}
           </ol>
         </div>
-        <div className="ld-stats">
+        <div className="lp-stats">
           {STATS.map((s, i) => (
             <Jump key={s.label} i={i} from="right" rootRef={rootRef}><CountUp to={s.value} suffix={s.suffix} rootRef={rootRef} /><span>{s.label}</span></Jump>
           ))}
         </div>
       </section>
 
-      <section className="ld-sec" id="included">
+      <section className="lp-sec light alt" id="included">
         <Head eyebrow="What's included" title="A whole delivery toolkit in one app" text="Open the menu after you sign in and everything below is already there." rootRef={rootRef} />
-        <div className="ld-inc">
+        <div className="lp-inc">
           {INCLUDED.map((g, i) => (
-            <Jump key={g.title} as="article" i={i} from={i % 3 === 0 ? 'left' : i % 3 === 2 ? 'right' : 'up'} rootRef={rootRef} className="ld-inc-card">
-              <header><span className="ld-ic"><Icon name={g.icon} size={18} /></span><h3>{g.title}</h3></header>
+            <Jump key={g.title} as="article" i={i} from={i % 3 === 0 ? 'left' : i % 3 === 2 ? 'right' : 'up'} rootRef={rootRef} className="lp-inc-card">
+              <header><span className="ic"><Icon name={g.icon} size={18} /></span><h3>{g.title}</h3></header>
               <ul>{g.items.map((t) => <li key={t}><Icon name="check" size={14} stroke={3} />{t}</li>)}</ul>
             </Jump>
           ))}
         </div>
       </section>
 
-      <section className="ld-end">
-        <div className="ld-ai-bg" aria-hidden="true"><span className="stars" /><i className="orb o1" /><i className="orb o2" /></div>
-        <Jump className="ld-end-in" rootRef={rootRef}>
-          <AiCore size={170} />
+      <section className="lp-end">
+        <div className="lp-aura" aria-hidden="true"><i className="a1" /><i className="a2" /></div>
+        <Jump className="lp-end-in" rootRef={rootRef}>
+          <div className="lp-crew" aria-hidden="true">
+            {['codey', 'appy', 'astro', 'einstein'].map((m, i) => <Mascot key={m} name={m} size={i % 2 ? 190 : 170} />)}
+          </div>
           <div>
             <h2>Ready to get started?</h2>
             <p>Sign in with Cursor. Stratos checks your computer first, so you know everything is in place.</p>
-            <button type="button" className="ld-btn primary" onClick={() => setOpen(true)}>Sign in<Icon name="arrowRight" size={17} /></button>
+            <button type="button" className="lp-btn primary" onClick={() => setOpen(true)}>Sign in<Icon name="arrowRight" size={17} /></button>
           </div>
         </Jump>
       </section>
 
-      <footer className="ld-foot">
-        <span className="ld-brand"><Logo size={26} /><b>Stratos</b></span>
+      <footer className="lp-foot">
+        <span className="lp-brand"><Logo size={26} /><b>Stratos</b></span>
         <span>The Salesforce command center</span>
         <span>Your reports stay in your own workspace.</span>
       </footer>

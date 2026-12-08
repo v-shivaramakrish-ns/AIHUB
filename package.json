@@ -15,7 +15,9 @@
     "deploy:web": "npx vercel deploy --prod",
     "dev": "npm --prefix client run dev",
     "check": "node scripts/selftest.js",
-    "doctor": "node scripts/doctor.js"
+    "doctor": "node scripts/doctor.js",
+    "setup": "node scripts/install-launcher.js",
+    "launch": "node scripts/launch.js"
   },
   "dependencies": {
     "@cursor/sdk": "^1.5.4"

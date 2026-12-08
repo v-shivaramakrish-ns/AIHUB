@@ -21,6 +21,8 @@ function loadSdk() {
   try { sdk = require('@cursor/sdk'); } catch (e) { sdk = null; sdkError = e.message; }
   return sdk;
 }
+/** Forget a failed load, so the SDK is picked up right after it was installed. */
+function resetSdk() { sdk = undefined; sdkError = null; }
 function sdkVersion() {
   try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'node_modules', '@cursor', 'sdk', 'package.json'), 'utf8')).version; } catch { return null; }
 }
@@ -179,4 +181,4 @@ async function ask(prompt, { model } = {}) {
   return { ...r, text: r.text || text };
 }
 
-module.exports = { status, models, skills, chat, ask, closeChat, closeAllChats, readUsage, loadSdk, keyOpt, DEFAULT_MODEL };
+module.exports = { status, models, skills, chat, ask, closeChat, closeAllChats, readUsage, loadSdk, resetSdk, keyOpt, DEFAULT_MODEL };

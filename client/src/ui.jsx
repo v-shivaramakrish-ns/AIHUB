@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from './store.jsx';
 import { orgLabel, useCountUp } from './lib.js';
+import Pal from './components/Pal.jsx';
 
 const P = {
   home: 'M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
@@ -253,19 +254,19 @@ export const DonutLegend = ({ segments }) => (
 );
 
 const GATES = {
-  orgs: { icon: 'cloud', hue: 'teal', title: 'Connect a Salesforce org to get started', text: 'Stratos uses your Salesforce CLI logins. Connect an org once and every tool can use it.', label: 'Connect an org', to: '/orgs' },
-  cli: { icon: 'terminal', hue: 'blue', title: 'Connect the Salesforce CLI to get started', text: 'Install or sign in to the Salesforce CLI. Logins stay in the CLI profile of the machine that runs Stratos.', label: 'Open connections', to: '/connections' },
-  jira: { icon: 'grid', hue: 'blue', title: 'Connect Jira to get started', text: 'Sign in from Connections. The login opens in a new browser tab and stays in your browser.', label: 'Go to integrations', to: '/connections' },
-  sharepoint: { icon: 'file', hue: 'teal', title: 'Connect a SharePoint folder to get started', text: 'Sync your SharePoint library in OneDrive, then connect its folders on Connections with a link or the folder picker.', label: 'Open connections', to: '/connections' },
-  github: { icon: 'code', hue: 'violet', title: 'Connect GitHub to get started', text: 'Sign in from Connections. The login opens in a new browser tab and stays in your browser.', label: 'Go to integrations', to: '/connections' },
-  ai: { icon: 'sparkles', hue: 'rose', title: 'Sign in with Cursor to use AI', text: 'Open the AI button (bottom right) and sign in. The login opens in your browser.', label: 'Open connections', to: '/connections' },
+  orgs: { pal: 'appy', icon: 'cloud', hue: 'teal', title: 'Connect a Salesforce org to get started', text: 'Stratos uses your Salesforce CLI logins. Connect an org once and every tool can use it.', label: 'Connect an org', to: '/orgs' },
+  cli: { pal: 'codey', icon: 'terminal', hue: 'blue', title: 'Connect the Salesforce CLI to get started', text: 'Install or sign in to the Salesforce CLI. Logins stay in the CLI profile of the machine that runs Stratos.', label: 'Open connections', to: '/connections' },
+  jira: { pal: 'appy', icon: 'grid', hue: 'blue', title: 'Connect Jira to get started', text: 'Sign in from Connections. The login opens in a new browser tab and stays in your browser.', label: 'Go to integrations', to: '/connections' },
+  sharepoint: { pal: 'appy', icon: 'file', hue: 'teal', title: 'Connect a SharePoint folder to get started', text: 'Sync your SharePoint library in OneDrive, then connect its folders on Connections with a link or the folder picker.', label: 'Open connections', to: '/connections' },
+  github: { pal: 'codey', icon: 'code', hue: 'violet', title: 'Connect GitHub to get started', text: 'Sign in from Connections. The login opens in a new browser tab and stays in your browser.', label: 'Go to integrations', to: '/connections' },
+  ai: { pal: 'einstein', icon: 'sparkles', hue: 'rose', title: 'Sign in with Cursor to use AI', text: 'Open the AI button (bottom right) and sign in. The login opens in your browser.', label: 'Open connections', to: '/connections' },
 };
 /** Friendly "not connected yet" panel with a link to where the user connects. */
 export function ConnectGate({ kind = 'orgs', title, text, action }) {
   const g = GATES[kind] || GATES.orgs;
   return (
     <div className={`gate-card hue-${g.hue}`}>
-      <IconTile icon={g.icon} hue={g.hue} size={52} />
+      <Pal name={g.pal} size={86} className="gate-pal" fallback={<IconTile icon={g.icon} hue={g.hue} size={52} />} />
       <div className="grow"><h3>{title || g.title}</h3><p>{text || g.text}</p></div>
       {action || <a className="btn primary" href={`#${g.to}`}><Icon name="arrowRight" size={16} />{g.label}</a>}
     </div>
@@ -293,8 +294,8 @@ export const Card = ({ title, subtitle, actions, children, className = '', style
   </div>
 );
 
-export const Empty = ({ icon = 'info', title, text, action }) => (
-  <div className="empty"><div className="ic"><Icon name={icon} size={24} /></div><h3>{title}</h3>{text && <p style={{ maxWidth: 460 }}>{text}</p>}{action}</div>
+export const Empty = ({ icon = 'info', title, text, action, pal }) => (
+  <div className="empty">{pal ? <Pal name={pal} size={110} className="empty-pal" fallback={<div className="ic"><Icon name={icon} size={24} /></div>} /> : <div className="ic"><Icon name={icon} size={24} /></div>}<h3>{title}</h3>{text && <p style={{ maxWidth: 460 }}>{text}</p>}{action}</div>
 );
 
 export const Loading = ({ text = 'Loading…' }) => <div className="loading-block"><span className="spin" /> <span className="pulse">{text}</span></div>;

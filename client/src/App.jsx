@@ -142,10 +142,10 @@ export default function App() {
 
   return (
     <div className={`app ${sidebarOpen ? '' : 'collapsed'}`}>
-      <aside className="sidebar" data-tour="sidebar">
+      <aside className="sidebar" aria-hidden={!sidebarOpen} data-tour="sidebar">
         <div className="sidebar-inner">
           <div className="brand">
-            <button className="brand-mark" onClick={toggle} title={sidebarOpen ? 'Collapse menu' : 'Expand menu'} aria-label={sidebarOpen ? 'Collapse menu' : 'Expand menu'}><Logo size={34} /></button>
+            <button className="brand-mark" onClick={toggle} title="Hide menu"><Logo size={34} /></button>
             <a href="#/" className="brand-text grow"><div className="brand-name">Stratos</div><div className="brand-sub">Salesforce command center</div></a>
             <button className="side-close" onClick={toggle} title="Collapse menu" aria-label="Collapse menu"><Icon name="chevsLeft" size={16} stroke={2.2} /></button>
           </div>
@@ -174,7 +174,7 @@ export default function App() {
       </aside>
       <main className="main">
         <header className="topbar">
-          <button className="side-close menu-toggle" onClick={toggle} title="Menu" aria-label="Toggle menu"><Icon name="panelLeft" size={17} /></button>
+          {!sidebarOpen && <button className="side-close" style={{ marginLeft: 0 }} onClick={toggle} title="Open menu" aria-label="Open menu"><Icon name="chevsRight" size={16} stroke={2.2} /></button>}
           <div className="crumbs">
             <span>Stratos</span><Icon name="chevRight" size={14} />
             {parent && <><a href={`#${parent[1]}`}>{parent[0]}</a><Icon name="chevRight" size={14} /></>}

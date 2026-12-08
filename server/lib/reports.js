@@ -43,6 +43,10 @@ const MANUAL = {
     const n = s.total || 0;
     return { range: lin(n, [0.5, 1], [10, 20]), review: 1 + capped(((s.missing || 0) + (s.errors || 0)) * 0.3, 20), basis: `${n} package member(s) looked up in Setup: 30-60 s each + 10-20 min` };
   },
+  'pd-steps': (s) => {
+    const n = s.total || 0;
+    return { range: lin(n, [3, 8], [10, 20]), review: 2 + capped(((s.failed || 0) + (s.needsManual || 0)) * 0.6, 40), basis: `${n} post-deployment step(s) checked in Setup: 3-8 min each + 10-20 min write-up` };
+  },
   'compare-files': (s) => {
     const n = s.total || 0;
     const [lo, hi] = lin(n, [0.05, 0.15], [5, 15]);
@@ -74,6 +78,7 @@ const SAVINGS_BASIS = {
   sizing: 'By hand: 4-10 min per story to read, size and justify.',
   'compare-orgs': 'By hand: 20-40 min + 6-15 s per component listed, + 1-3 min per content diff.',
   'compare-package': 'By hand: 30-60 s per package member + 10-20 min.',
+  'pd-steps': 'By hand: 3-8 min per post-deployment step checked in Setup + 10-20 min write-up.',
   'compare-files': 'By hand: 3-9 s per entry + 5-15 min, + 1-3 min per changed file.',
   deploy: 'By hand: 4-10 min per change applied + 5-10 min.',
   gate: 'By hand: 30-60 min to validate, scan and run tests + 20-50 s per component.',
@@ -115,6 +120,12 @@ const cards = {
     const s = r.summary;
     return { headline: `${r.fileName || 'package.xml'} vs ${orgName(r.org)}`, score: s.score, scoreLabel: 'of components deployed', color: tone(s.score),
       segments: [{ label: 'Present', value: s.present, color: C.ok }, { label: 'Missing', value: s.missing, color: C.bad }, { label: 'Could not check', value: s.errors, color: C.warn }], stats: [['Components', s.total]] };
+  },
+  'pd-steps'(r) {
+    const s = r.summary;
+    return { headline: `${r.fileName} vs ${orgName(r.org)}`, score: s.score, scoreLabel: 'of steps confirmed in the org', color: tone(s.score),
+      segments: [{ label: 'Verified', value: s.verified, color: C.ok }, { label: 'Not found', value: s.failed, color: C.bad }, { label: 'Partly verified', value: s.partial, color: C.warn }, { label: 'Verify manually', value: s.manual, color: C.manual }, { label: 'Could not check', value: s.error, color: C.gold }],
+      stats: [['Steps in the document', s.total], ['Need a person', s.needsManual]] };
   },
   'compare-files'(r) {
     const s = r.summary;
@@ -252,6 +263,43 @@ const builders = {
       { label: 'Member', width: 4600, get: (r) => `${r.member}${r.note ? `\n${r.note}` : ''}` },
       { label: 'Status', width: 2000, get: (r) => r.status, fill: (r) => (r.status === 'present' ? 'DCF5E7' : r.status === 'missing' ? 'FDE2E1' : 'FFF6D6') },
     ], run.rows.filter((r) => r.member !== '*').slice(0, 5000));
+    return d;
+  },
+  'pd-steps'(run, docx) {
+    const s = run.summary;
+    const d = docx.create({ title: 'Post-deployment steps check', subtitle: `${run.title} · ${when(run)}` });
+    const fill = (r) => ({ verified: 'DCF5E7', failed: 'FDE2E1', partial: 'FFF6D6', manual: 'EEF2F7', error: 'FFF6D6' }[r.status]);
+    const found = (r) => r.targets.map((t) => `${t.status === 'pass' ? 'Confirmed' : t.status === 'fail' || t.status === 'missing' ? 'Not found' : 'Not checked'}: ${t.detail}`).join('\n');
+    d.heading('Summary').kv([
+      ['Org', orgName(run.org)], ['Document', run.fileName],
+      ['Result', `${s.verified} of ${s.total} step(s) confirmed in the org (${s.score}%)`],
+      ['Not found in the org', String(s.failed)],
+      ['Needs manual verification', `${s.needsManual} (${s.manual} cannot be checked automatically, ${s.partial} only partly, ${s.error} could not be checked)`],
+      ['Effort saved', savingsText(savingsOf(run))],
+    ]);
+    d.paragraph({ text: 'Stratos only reports a step as verified when it found what the step describes in the org. Everything else is listed below with the reason, so nothing is assumed.', italic: true, color: '5B6475' });
+    const failed = run.steps.filter((r) => r.status === 'failed');
+    if (failed.length) {
+      d.heading('Not found in the org').table([
+        { label: '#', width: 600, get: (r) => r.n }, { label: 'Step', width: 3300, get: (r) => r.text }, { label: 'What Stratos found', width: 5100, get: found, fill: () => 'FDE2E1' },
+      ], failed);
+    }
+    const manual = run.steps.filter((r) => ['manual', 'partial', 'error'].includes(r.status));
+    if (manual.length) {
+      d.heading('Needs manual verification').table([
+        { label: '#', width: 600, get: (r) => r.n }, { label: 'Step', width: 3300, get: (r) => r.text }, { label: 'Why it needs a person', width: 3100, get: (r) => r.manualNote || 'Not checked', fill: () => 'FFF6D6' },
+        { label: 'Already confirmed', width: 2000, get: (r) => r.targets.filter((t) => t.status === 'pass').map((t) => t.detail).join('\n') || '-' },
+      ], manual);
+    }
+    const ok = run.steps.filter((r) => r.status === 'verified');
+    if (ok.length) {
+      d.heading('Verified in the org').table([
+        { label: '#', width: 600, get: (r) => r.n }, { label: 'Step', width: 3800, get: (r) => r.text }, { label: 'What Stratos found', width: 4600, get: found, fill: () => 'DCF5E7' },
+      ], ok);
+    }
+    d.heading('All steps').table([
+      { label: '#', width: 600, get: (r) => r.n }, { label: 'Section', width: 1700, get: (r) => r.section }, { label: 'Step', width: 4300, get: (r) => r.text }, { label: 'Result', width: 1500, get: (r) => r.statusLabel, fill },
+    ], run.steps);
     return d;
   },
   'compare-files'(run, docx) {

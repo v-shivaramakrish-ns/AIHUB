@@ -14,7 +14,7 @@ import { TestCaseResults } from './TestCases.jsx';
 import { ValidationResults } from './ValidateFeature.jsx';
 
 const KIND = {
-  readiness: ['Readiness', 'accent'], deploy: ['Deployment', 'bad'], 'compare-orgs': ['Org compare', 'info'], 'compare-package': ['Post-deploy', 'ok'], 'compare-files': ['File diff', 'gold'],
+  readiness: ['Readiness', 'accent'], deploy: ['Deployment', 'bad'], 'compare-orgs': ['Org compare', 'info'], 'compare-package': ['Post-deploy', 'ok'], 'pd-steps': ['Post-deploy steps', 'ok'], 'compare-files': ['File diff', 'gold'],
   pmd: ['PMD scan', 'block'], sizing: ['Story sizing', 'warn'], health: ['Org health', 'ok'],
   gate: ['Deployment gate', 'info'], testcases: ['Test cases', 'accent'], uat: ['Feature validation', 'ok'],
 };

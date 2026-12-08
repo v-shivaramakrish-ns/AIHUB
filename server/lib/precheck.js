@@ -4,6 +4,7 @@
 // they need no sign-in. Every answer that is not fine says what is wrong and exactly what to do about it.
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 const auth = require('./auth');
 const ai = require('./ai');
 const connections = require('./connections');
@@ -13,6 +14,13 @@ const win = process.platform === 'win32';
 const mac = process.platform === 'darwin';
 const RESTART = 'Close the terminal running Stratos and start it again, so it sees what you just installed.';
 const MIN_NODE = 18;
+
+const ROOT = path.join(__dirname, '..', '..');
+/** The data folder as people will find it: relative to the Stratos folder when it lives inside it. */
+function shownDataDir() {
+  const rel = path.relative(ROOT, store.DATA);
+  return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? `the Stratos folder, under ${rel.split(path.sep).join('/')}/users` : store.DATA;
+}
 
 const pass = (detail) => ({ ok: true, level: 'ok', detail });
 const fail = (detail, fix) => ({ ok: false, level: 'fail', detail, fix });
@@ -38,7 +46,7 @@ const STEPS = {
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(probe, 'ok');
       fs.rmSync(probe, { force: true });
-      return pass('Your reports and settings can be saved on this computer');
+      return pass(`Reports and settings are saved on this computer, in ${shownDataDir()}`);
     } catch (e) {
       return fail(`Stratos cannot save files to ${store.DATA} (${e.code || e.message}).`, {
         steps: ['Pick a folder you are allowed to write to, for example one in your user folder.', 'Start Stratos with that folder in the STRATOS_DATA_DIR setting.', RESTART],
@@ -47,17 +55,14 @@ const STEPS = {
     }
   },
 
-  /** The Cursor SDK, which signs people in and powers the assistant, is installed with Stratos. */
+  /** The Cursor SDK is the library inside Stratos that signs people in and runs the assistant. It ships with the app. */
   async sdk() {
-    try {
-      ai.loadSdk();
-      return pass('Installed with Stratos');
-    } catch {
-      return fail('The Cursor SDK is missing from the Stratos folder.', {
-        steps: ['Open a terminal in the Stratos folder.', 'Install what Stratos needs.', RESTART],
-        commands: ['npm install'],
-      });
-    }
+    if (ai.loadSdk()) return pass('Included with Stratos. Nothing for you to install');
+    return fail('The Cursor SDK, a library Stratos needs for sign-in and the assistant, is missing from the Stratos folder.', {
+      steps: ['Press Install it for me. Stratos downloads it into its own folder, which takes a minute or two.', 'If that fails, open a terminal in the Stratos folder, run the command below and press Run again.'],
+      commands: ['npm install'],
+      action: { id: 'install-sdk', label: 'Install it for me', busy: 'Installing the Cursor SDK' },
+    });
   },
 
   /** This computer can reach Cursor's servers (a company network is the usual reason it cannot). */
@@ -126,4 +131,37 @@ async function run(id, context = {}) {
   }
 }
 
-module.exports = { run, STEPS: Object.keys(STEPS) };
+let installing = null;
+/**
+ * Installs what Stratos needs into its own folder (the same as running npm install by hand), only when the Cursor SDK
+ * is really missing. It never runs on a shared server and answers with a plain message instead of throwing.
+ */
+function installSdk() {
+  if (auth.config.hosted) return Promise.resolve({ ok: false, detail: 'This Stratos is run by your administrator. Ask them to install it.' });
+  if (ai.loadSdk()) return Promise.resolve({ ok: true, detail: 'Already installed' });
+  if (installing) return installing;
+  installing = new Promise((resolve) => {
+    let out = '';
+    let child;
+    try {
+      child = spawn('npm', ['install', '--no-audit', '--no-fund', '--omit=dev'], { cwd: ROOT, shell: win, windowsHide: true, env: process.env });
+    } catch (e) {
+      return resolve({ ok: false, detail: `Could not start npm (${e.message}). Install Node.js, then try again.` });
+    }
+    const timer = setTimeout(() => { try { child.kill(); } catch { /* already gone */ } }, 5 * 60 * 1000);
+    const keep = (b) => { out = (out + b).slice(-1500); };
+    child.stdout.on('data', keep);
+    child.stderr.on('data', keep);
+    child.on('error', (e) => { clearTimeout(timer); resolve({ ok: false, detail: `Could not run npm (${e.message}). Make sure Node.js is installed, then try again.` }); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      ai.resetSdk();
+      if (code === 0 && ai.loadSdk()) return resolve({ ok: true, detail: 'Installed' });
+      const last = out.trim().split(/\r?\n/).filter(Boolean).slice(-3).join(' ');
+      resolve({ ok: false, detail: `The install did not finish${last ? `: ${last}` : '.'} Check the internet connection (a company network may block npm), then try again.` });
+    });
+  }).finally(() => { installing = null; });
+  return installing;
+}
+
+module.exports = { run, installSdk, STEPS: Object.keys(STEPS) };

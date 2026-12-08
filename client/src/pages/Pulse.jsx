@@ -60,7 +60,7 @@ function OrgTrust({ data }) {
         {orgs.map((x) => <option key={x.username} value={x.username}>{x.alias || x.username}</option>)}
       </select>
     )}>
-      {!data.instances.length ? <Empty icon="cloud" title="No connected orgs" text="Connect an org to see its instance, release version and maintenance windows." /> : (
+      {!data.instances.length ? <Empty pal="appy" icon="cloud" title="No connected orgs" text="Connect an org to see its instance, release version and maintenance windows." /> : (
         <>
           {o && (
             <div className="row" style={{ gap: 10, marginBottom: 10 }}>

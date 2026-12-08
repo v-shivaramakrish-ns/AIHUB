@@ -4,6 +4,13 @@ Running log of what is built, what was verified and what comes next. Read this f
 
 ## Status: v0.8.0 (2026-12-07)
 
+### Post-deployment steps check, sign-in rework, home page revamp (2026-12-08)
+- **Compare, Post-deployment check** now starts with *Manual steps (Excel or Word)* (`engine/pdsteps.js`, `POST /api/compare/steps`, `components/StepsResults.jsx`). Each step is read from the file, the components it names (fields, objects, flows, Apex, permission sets, and so on) are looked up in the org, and the result is `verified`, `failed`, `partial`, `manual` or `error`. Names that were only guessed and not found become *manual*, never a false failure; data loads, approvals and steps without a name are listed for a person to verify, with the reason. The report (Word, Excel, PDF, CSV) keeps verified, not found and needs-manual apart. The old package.xml check is still there as *Deployed components*.
+- **Sign-in popup**: a linear path with an animated tick per step, plain wording (the Cursor SDK is a library inside Stratos), a note that reports and settings are saved on this computer under `data/`, an *Install it for me* action for the SDK, a *Start Stratos* action (`stratos://start`, set up once with `npm run setup` or `Setup Stratos.cmd`), browser Allow prompt handling, readable errors, and an animated loading screen after *Sign in with Cursor*.
+- **Home page** rebuilt (`Landing.jsx`, `landing.css`): violet, orange and pink; word reel, tilting product window, scroll-scrubbed statement, pinned capability story, AI section, and no results shown, only what Stratos can do.
+- **Left menu** restored to the full-height flush panel.
+- The `stratos://` launcher registry entry is only written when someone runs `npm run setup`.
+
 ### AI-themed home page and floating workspace (2026-12-08)
 - **Home page** (`pages/Landing.jsx`, `landing.css`, `components/AiVisuals.jsx`): scroll-driven. A pinned product tour swaps the on-screen mock-up (gate, readiness, test cases, compare, PMD, health) as you scroll; large words slide sideways; section headings rise word by word; cards jump in; the *How it works* line fills with scroll; a progress bar runs across the top; the hero fades and drifts. A dark *Stratos AI* section shows an assistant answering and the AI tools orbiting the AI core. Narrow screens replace the pinned tour with a card grid. The three number cards stay, now right-aligned with a count-up; the hero wording chips were removed and the Cloudy mascot was replaced by the AI core.
 - **AI logos**: `client/public/brands/<id>.png|svg` (agentforce, einstein, claude, chatgpt, cursor, gemini); a letter tile shows until the file exists.

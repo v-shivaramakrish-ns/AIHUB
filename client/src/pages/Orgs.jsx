@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, orgLabel } from '../lib.js';
 import { Badge, Button, Card, Empty, Icon, Loading, Modal } from '../ui.jsx';
+import Pal from '../components/Pal.jsx';
 
 const ENVS = [
   { id: 'prod', label: 'Production / Developer Edition', url: 'https://login.salesforce.com' },
@@ -90,11 +91,12 @@ export default function Orgs() {
           <Button icon="refresh" loading={orgsLoading} onClick={() => refreshOrgs(true)}>Refresh</Button>
           {!hosted && <Button variant="primary" icon="plus" onClick={() => setLogin({})}>Connect org</Button>}
         </div>
+        <Pal name="astro" size={124} className="head-pal" />
       </div>
 
       <Card className="list-card" title={`Connected (${connectedOrgs.length})`} subtitle="Available for readiness checks and comparisons.">
         {orgsLoading && !orgs.length ? <Loading text="Reading Salesforce CLI…" /> : orgsError ? <Empty icon="alert" title="Could not read the Salesforce CLI" text={orgsError} />
-          : !connectedOrgs.length ? <Empty icon="db" title="No connected orgs" text={hosted ? 'Connect one from the list below.' : 'Connect one below or log in to a new org.'} /> : connectedOrgs.map((o) => (
+          : !connectedOrgs.length ? <Empty pal="appy" icon="db" title="No connected orgs" text={hosted ? 'Connect one from the list below.' : 'Connect one below or log in to a new org.'} /> : connectedOrgs.map((o) => (
             <div key={o.username} className="org-row">
               <div className={`org-ic ${isLive(o) ? 'on' : ''}`}><Icon name="db" size={17} /></div>
               <div className="grow" style={{ minWidth: 0 }}>

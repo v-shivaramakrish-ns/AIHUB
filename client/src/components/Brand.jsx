@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Logo } from '../ui.jsx';
 import { AiCore } from './AiVisuals.jsx';
+import Pal from './Pal.jsx';
 
 /** A Salesforce-blue cloud tile used next to "Built for Salesforce teams". */
 export function SalesforceMark({ size = 28 }) {
@@ -75,9 +76,7 @@ export function Cloudy({ size = 220, className = '' }) {
  * shows a broken picture.
  */
 export function Mascot({ name, size = 150, className = '' }) {
-  const [missing, setMissing] = useState(false);
-  if (!name || missing) return <AiCore size={size} className={className} />;
-  return <img className={`mascot ${className}`} src={`${import.meta.env.BASE_URL}characters/${name}.png`} alt="" width={size} height={size} style={{ objectFit: 'contain' }} onError={() => setMissing(true)} />;
+  return <Pal name={name} size={size} className={`mascot ${className}`} fallback={<AiCore size={size} className={className} />} />;
 }
 
 export function Splash() {

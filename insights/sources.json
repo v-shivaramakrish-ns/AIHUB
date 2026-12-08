@@ -1,0 +1,10 @@
+{
+  "feeds": [
+    { "id": "developers", "name": "Salesforce Developers Blog", "url": "https://developer.salesforce.com/blogs/feed", "icon": "code", "hue": "blue", "audience": ["Developer", "Architect"] },
+    { "id": "admins", "name": "Salesforce Admins", "url": "https://admin.salesforce.com/feed", "icon": "settings", "hue": "teal", "audience": ["Admin", "Manager"] },
+    { "id": "architects", "name": "Salesforce Architects", "url": "https://medium.com/feed/salesforce-architects", "icon": "layers", "hue": "violet", "audience": ["Architect", "Director"] },
+    { "id": "news", "name": "Salesforce Newsroom", "url": "https://www.salesforce.com/news/feed/", "icon": "news", "hue": "rose", "audience": ["Director", "Manager"] },
+    { "id": "ben", "name": "Salesforce Ben", "url": "https://www.salesforceben.com/feed/", "icon": "book", "hue": "amber", "audience": ["Developer", "Admin", "Manager"] }
+  ],
+  "learningPattern": "webinar|event|session|live|workshop|trailhead|tdx|dreamforce|world tour|bootcamp|learn|certif|release readiness|office hours|community group|meetup|conference"
+}

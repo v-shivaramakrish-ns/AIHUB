@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platform foundation - Org Readiness</title>
+<style>
+  :root { --ink:#222; --mute:#6b7280; --line:#333; --soft:#d9dce1; --bg:#f4f5f7; --hub:#2f5bd8; --hubbg:#eaf0ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:1080px; margin:0 auto; padding:32px 24px 80px; }
+  h1 { font-size:26px; margin:0 0 4px; }
+  h2 { font-size:19px; margin:0 0 4px; }
+  .sub { color:var(--mute); margin:0 0 16px; }
+  section { margin-top:44px; }
+  small, .small { font-size:12.5px; color:var(--mute); }
+
+  /* tabs */
+  .tabs { display:flex; gap:4px; border-bottom:2px solid var(--line); }
+  .tab { appearance:none; font:inherit; font-weight:650; color:var(--mute); background:#e7e9ee; border:2px solid var(--line); border-bottom:0; border-radius:9px 9px 0 0; padding:8px 18px; cursor:pointer; }
+  .tab[aria-selected="true"] { background:var(--bg); color:var(--ink); position:relative; top:2px; }
+  .panel[hidden] { display:none; }
+
+  /* generic wireframe pieces */
+  .box { background:#fff; border:2px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .box.hub { border-color:var(--hub); background:var(--hubbg); }
+  .box.dash { border-style:dashed; }
+  .chip { display:inline-block; font-size:11.5px; font-weight:700; padding:1px 9px; border:1.5px solid var(--line); border-radius:99px; background:#fff; white-space:nowrap; }
+  .chip.rev { border-style:dashed; }
+  .chip.man { border-style:dotted; color:var(--mute); border-color:var(--mute); }
+  .chip.ok { background:var(--ink); color:#fff; }
+  .chip.hub { border-color:var(--hub); color:var(--hub); white-space:normal; border-radius:10px; line-height:1.3; padding:3px 9px; }
+  .btn { display:inline-block; border:1.5px solid var(--line); border-radius:7px; padding:3px 12px; font-size:12.5px; font-weight:650; background:#fff; }
+  .btn.pri { background:var(--ink); color:#fff; }
+  .input { display:inline-block; border:1.5px solid var(--soft); border-radius:7px; padding:4px 10px; font-size:12.5px; color:var(--mute); background:#fff; }
+  .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .grow { flex:1; min-width:0; }
+
+  /* A. big picture */
+  .pic { display:grid; grid-template-columns:minmax(0,1fr) 120px minmax(0,1fr) 120px minmax(0,1fr); align-items:center; }
+  .pic .box { text-align:center; min-height:140px; display:flex; flex-direction:column; justify-content:center; }
+  .pic .box b { font-size:16px; }
+  .link { text-align:center; font-size:12px; color:var(--mute); padding:0 6px; }
+  .link .arr { display:block; font-size:22px; line-height:1; color:var(--line); }
+  .oneline { margin-top:14px; padding:12px 16px; border-left:4px solid var(--hub); background:#fff; border-radius:0 8px 8px 0; }
+
+  /* B. documents */
+  .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:20px; align-items:start; }
+  .tree { font:14px/2 ui-monospace,Consolas,monospace; }
+  .tree .f { font-weight:700; } .tree .ind { padding-left:22px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th { text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--mute); padding:6px 8px; border-bottom:2px solid var(--line); }
+  td { padding:8px; border-bottom:1px solid var(--soft); vertical-align:top; }
+
+  /* C. flow: wide gaps hold the arrows, so nothing overlaps */
+  .flow { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px 30px; }
+  .step { background:#fff; border:2px solid var(--line); border-radius:10px; padding:12px; position:relative; display:flex; flex-direction:column; align-items:flex-start; min-width:0; }
+  .step .n { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--ink); color:#fff; font-weight:800; font-size:12.5px; }
+  .step b { display:block; margin:6px 0 2px; }
+  .step p { margin:0 0 8px; font-size:13px; color:var(--mute); overflow-wrap:anywhere; }
+  .step .chip { margin-top:auto; }
+  .step:not(:last-child)::after { content:"→"; position:absolute; right:-30px; width:30px; text-align:center; top:50%; transform:translateY(-50%); font-size:20px; line-height:1; }
+
+  /* D. screens */
+  .screens { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:34px 26px; }
+  .stitle { display:flex; gap:10px; align-items:center; margin-bottom:8px; }
+  .stitle .n { width:26px; height:26px; border-radius:6px; background:var(--ink); color:#fff; display:grid; place-items:center; font-weight:800; font-size:13px; }
+  .stitle h3 { margin:0; font-size:16px; }
+  .screen { background:#fff; border:2px solid var(--line); border-radius:12px; box-shadow:5px 5px 0 var(--soft); overflow:hidden; }
+  .bar-top { padding:6px 12px; border-bottom:1.5px solid var(--line); background:#eceef2; font:11.5px ui-monospace,Consolas,monospace; color:var(--mute); }
+  .body { padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .pin { display:inline-grid; place-items:center; width:19px; height:19px; border-radius:50%; background:#e0452f; color:#fff; font-size:11px; font-weight:800; margin-right:6px; vertical-align:1px; flex:none; }
+  .wf { border:1.5px solid var(--soft); border-radius:8px; padding:9px 11px; background:#fafbfc; }
+  .wf.hubline { border-color:var(--hub); background:var(--hubbg); }
+  .wf .t { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); font-weight:700; margin-bottom:5px; }
+  .file { display:flex; gap:8px; align-items:center; padding:5px 0; border-bottom:1px solid var(--soft); font-size:13px; } .file:last-child { border:0; }
+  .drop { border:2px dashed var(--soft); border-radius:8px; padding:16px; text-align:center; color:var(--mute); font-size:13px; }
+  .kpi { display:flex; gap:8px; } .kpi div { flex:1; border:1.5px solid var(--line); border-radius:8px; text-align:center; padding:5px; background:#fff; } .kpi b { display:block; font-size:19px; line-height:1.1; } .kpi small { font-size:11px; }
+  .ring { width:62px; height:62px; border-radius:50%; border:7px solid var(--soft); border-top-color:var(--ink); border-right-color:var(--ink); display:grid; place-items:center; font-weight:800; flex:none; }
+  .cols3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  .notes { list-style:none; margin:12px 0 0; padding:0; font-size:13.5px; } .notes li { display:flex; gap:6px; margin:5px 0; }
+
+  /* document tab */
+  .paper { background:#fff; border:1px solid var(--soft); box-shadow:0 2px 10px rgba(0,0,0,.08); max-width:820px; margin:22px auto 0; padding:50px 64px 56px; font:16px/1.7 Georgia,"Times New Roman",serif; color:#1b1b1b; }
+  .paper h1 { font:700 26px/1.25 Georgia,serif; margin:0 0 4px; }
+  .paper .meta { color:#666; font-size:14px; margin-bottom:24px; padding-bottom:12px; border-bottom:1px solid var(--soft); }
+  .paper h2 { font:700 18px/1.3 Georgia,serif; margin:26px 0 6px; }
+  .paper ul, .paper ol { margin:0 0 10px; padding-left:24px; }
+  .paper li { margin:3px 0; }
+  .paper ul ul { margin:2px 0 4px; }
+
+  @media (max-width:980px) {
+    .pic,.two,.flow,.screens,.cols3 { grid-template-columns:minmax(0,1fr); }
+    .step:not(:last-child)::after { display:none; }
+    .link { padding:10px 0; }
+    .paper { padding:28px 22px; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Platform foundation - Org Readiness</h1>
+<p class="sub">Life Sciences Cloud.</p>
+<div class="tabs" role="tablist">
+  <button class="tab" id="tab-doc" role="tab" aria-selected="true">1 · Document</button>
+  <button class="tab" id="tab-design" role="tab" aria-selected="false">2 · Wireframe</button>
+</div>
+
+<!-- ======================= TAB 1: DOCUMENT ======================= -->
+<div id="p-doc" class="panel">
+<article class="paper">
+  <h1>Org readiness for Life Sciences Cloud</h1>
+  <div class="meta">Internal · Plan in brief</div>
+
+  <h2>1. The idea</h2>
+  <ul>
+    <li>Before Life Sciences Cloud can be built on a Salesforce org, many pre-steps must be done. Today they are checked by hand.</li>
+    <li>We share the LSC documents with Cursor. Cursor reads the text and works out the requirements by itself.</li>
+    <li>It then checks any org against them and shows what is done, what is left, and who has to act.</li>
+  </ul>
+
+  <h2>2. LSC Documents</h2>
+  <ul>
+    <li>One shared folder called <b>LSC Documents</b>, with three parts:
+      <ul>
+        <li><b>Workbook</b></li>
+        <li><b>Prerequisites</b></li>
+        <li><b>Reference documents</b></li>
+      </ul>
+    </li>
+    <li>Everyone works from the same files. A new version is added as a new file.</li>
+  </ul>
+
+  <h2>3. How it works</h2>
+  <ol>
+    <li>Pick the document from LSC Documents.</li>
+    <li>Cursor reads it and sorts each item: automated, needs review, or manual.</li>
+    <li>You review the sort, approve any proposed checks, and choose the org.</li>
+    <li>Cursor runs the checks. They only read. The org is not changed.</li>
+    <li>You see the result and the list of what is left.</li>
+    <li>Safe fixes run after you confirm. Then the org is checked again.</li>
+  </ol>
+
+  <h2>4. Possible results</h2>
+  <ul>
+    <li><b>Ready</b> · <b>Not ready</b> · <b>Blocked</b> (waiting on another item) · <b>Needs review</b> · <b>Manual</b> (a person must confirm).</li>
+  </ul>
+
+  <h2>5. Limitations</h2>
+  <ul>
+    <li>Works only when LSC Documents is available on the computer running Cursor.</li>
+    <li>Cursor's reading of the text is a first pass. A person must review it.</li>
+    <li>Only known check types can be automated. Everything else stays manual.</li>
+    <li>Checks are limited by the permissions of the user who connects.</li>
+    <li>Document text is sent to Cursor. This must be confirmed as allowed for client files.</li>
+    <li>Only Word, Excel and CSV files are read. Files over 40 MB are not read.</li>  </ul>
+</article>
+</div>
+
+<!-- ======================= TAB 2: WIREFRAME ======================= -->
+<div id="p-design" class="panel" hidden>
+<p class="small" style="margin-top:14px">Blue = LSC Documents. Red numbers match the notes under each screen.</p>
+
+<!-- A -->
+<section style="margin-top:20px">
+  <h2>A. The idea on one page</h2>
+  <p class="sub">All files live in one folder. Cursor reads the text, works out the requirements, and checks the org.</p>
+
+  <div class="pic">
+    <div class="box hub">
+      <svg width="64" height="44" viewBox="0 0 64 44" aria-hidden="true" style="margin:0 auto 6px;display:block">
+        <rect x="2" y="6" width="60" height="32" rx="6" fill="#fff" stroke="#2f5bd8" stroke-width="2.5"/>
+        <rect x="10" y="14" width="44" height="4" rx="2" fill="#2f5bd8" opacity=".35"/>
+        <rect x="10" y="22" width="30" height="4" rx="2" fill="#2f5bd8" opacity=".35"/>
+        <circle cx="50" cy="30" r="2.5" fill="#2f5bd8"/>
+      </svg>
+      <b>LSC Documents</b><small>on this computer</small><div style="margin-top:8px" class="small">Workbook · Prerequisites<br>Reference documents</div></div>
+    <div class="link"><span class="arr">→</span>reads the text</div>
+    <div class="box"><b>Cursor</b><small>on your computer</small><div style="margin-top:8px" class="small">Works out the requirements,<br>then runs the checks.</div></div>
+    <div class="link"><span class="arr">→</span>checks<br>(read-only)</div>
+    <div class="box"><b>Salesforce org</b><small>the one being validated</small><div style="margin-top:8px" class="small">Nothing is changed<br>during validation.</div></div>
+  </div>
+  <div class="oneline"><b>Outcome:</b> for any org you always know <b>what is done</b>, <b>what is left</b>, and <b>who has to do it</b> (an automatic fix, a person, or waiting on another item).</div>
+</section>
+
+<!-- B -->
+<section>
+  <h2>B. LSC Documents: the unified place</h2>
+  <p class="sub">One folder with three parts. Cursor takes the requirements from the text inside, with no manual mapping.</p>
+
+  <div class="two">
+    <div class="box hub">
+      <div class="tree">
+        <div class="f">📁 LSC Documents</div>
+        <div class="ind f">📁 Workbook</div>
+        <div class="ind f">📁 Prerequisites</div>
+        <div class="ind f">📁 Reference documents</div>
+      </div>
+    </div>
+
+    <div class="box">
+      <table>
+        <tr><th>Folder</th><th>What goes in</th></tr>
+        <tr><td><b>Workbook</b></td><td>The LSC pre-step configuration workbook (Excel)</td></tr>
+        <tr><td><b>Prerequisites</b></td><td>Pre-steps documents (Word, Excel, CSV), one file per version, e.g. <i>LSC-prestep-v3.docx</i></td></tr>
+        <tr><td><b>Reference documents</b></td><td>Standards, permission and field lists, rulesets, templates</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="oneline"><b>Why this helps:</b> a new document is dropped in once and everyone sees it. Cursor always reads from the same place.</div>
+</section>
+
+<!-- C -->
+<section>
+  <h2>C. The flow</h2>
+  <p class="sub">Five steps. The blue tag shows which part of LSC Documents is used.</p>
+  <div class="flow">
+    <div class="step"><span class="n">1</span><b>Pick the document</b><p>Choose a file from LSC Documents, or upload one.</p><span class="chip hub">Workbook · Prerequisites</span></div>
+    <div class="step"><span class="n">2</span><b>Cursor reads it</b><p>Each item becomes Automated, Needs review or Manual.</p><span class="chip hub">Reference documents</span></div>
+    <div class="step"><span class="n">3</span><b>You review</b><p>Approve proposed checks, pick the org.</p></div>
+    <div class="step"><span class="n">4</span><b>Cursor validates</b><p>Read-only checks against the org.</p></div>
+    <div class="step"><span class="n">5</span><b>Done vs left</b><p>Fix, do manual steps, re-validate.</p></div>
+  </div>
+  <p class="small" style="margin-top:14px">After you fix or complete items, go back to step 4. Only the open items change.</p>
+</section>
+
+<!-- D -->
+<section>
+  <h2>D. Screens</h2>
+  <p class="sub">Four screens. Red numbers match the notes.</p>
+
+  <div class="screens">
+
+    <!-- 1 -->
+    <div>
+      <div class="stitle"><span class="n">1</span><h3>Set the LSC Documents folder (once)</h3></div>
+      <div class="screen">
+        <div class="bar-top">Settings › Connections</div>
+        <div class="body">
+          <div class="row"><span class="pin">1</span><span class="input grow">C:\Readiness\LSC Documents</span><span class="btn">Browse</span><span class="btn pri">Save</span></div>
+          <div class="wf hubline"><span class="pin">2</span><b>LSC Documents</b> <span class="chip ok">Connected</span>
+            <div class="file"><span class="grow">📁 Workbook</span><small>1 file</small></div>
+            <div class="file"><span class="grow">📁 Prerequisites</span><small>3 files</small></div>
+            <div class="file"><span class="grow">📁 Reference documents</span><small>5 files</small></div>
+          </div>
+        </div>
+      </div>
+      <ul class="notes">
+        <li><span class="pin">1</span>Point to the folder once. No sign-in needed.</li>
+        <li><span class="pin">2</span>Shows the three parts and how many files are in each.</li>
+      </ul>
+    </div>
+
+    <!-- 2 -->
+    <div>
+      <div class="stitle"><span class="n">2</span><h3>Pick the document</h3></div>
+      <div class="screen">
+        <div class="bar-top">Org readiness</div>
+        <div class="body">
+          <div class="wf hubline"><span class="pin">1</span><span class="t" style="display:inline">From LSC Documents · Prerequisites</span>
+            <div class="file"><span class="grow">LSC-prestep-v3.docx<br><small>changed 3 min ago</small></span><span class="chip ok">Ready</span><span class="btn">Use</span></div>
+            <div class="file"><span class="grow">LSC-prestep-v4.xlsx<br><small>still syncing</small></span><span class="chip rev">Syncing</span></div>
+          </div>
+          <div class="drop"><span class="pin">2</span>Or drop a file here <small>(it is saved into LSC Documents)</small></div>
+          <div class="row"><span class="pin">3</span><span class="btn pri">Read with Cursor</span></div>
+        </div>
+      </div>
+      <ul class="notes">
+        <li><span class="pin">1</span>Only files that are ready can be used.</li>
+        <li><span class="pin">2</span>An upload is copied in, so the whole team sees the same file.</li>
+        <li><span class="pin">3</span>Cursor reads the text and works out the requirements. Each file is its own version.</li>
+      </ul>
+    </div>
+
+    <!-- 3 -->
+    <div>
+      <div class="stitle"><span class="n">3</span><h3>Checklist: what can be automated</h3></div>
+      <div class="screen">
+        <div class="bar-top">Org readiness › LSC-prestep-v3</div>
+        <div class="body">
+          <div class="kpi"><div><b>61</b><small>items</small></div><div><b>38</b><small>automated</small></div><div><b>9</b><small>review</small></div><div><b>14</b><small>manual</small></div></div>
+          <div class="wf" style="padding:4px 10px"><span class="pin">1</span>
+            <table>
+              <tr><th>Item</th><th>Kind</th><th>Checked with</th></tr>
+              <tr><td>Email-to-Case on</td><td><span class="chip">Auto</span></td><td>Org setting</td></tr>
+              <tr><td>Data Cloud ready</td><td><span class="chip rev">Review</span></td><td>Cursor proposes · <span class="btn" style="padding:0 8px">Approve</span></td></tr>
+              <tr><td>Marketing Cloud link</td><td><span class="chip man">Manual</span></td><td>A person confirms</td></tr>
+            </table>
+          </div>
+          <div class="wf hubline"><span class="pin">2</span><small>Reference used: <b>LSC Documents › Reference documents › permission-sets.xlsx</b></small></div>
+          <div class="row"><span class="pin">3</span><span class="input grow">Target sandbox ▾</span><span class="btn pri">Run validation</span></div>
+        </div>
+      </div>
+      <ul class="notes">
+        <li><span class="pin">1</span>Cursor's sort, one row per item. A proposed check runs only after you approve it.</li>
+        <li><span class="pin">2</span>Each item shows which reference document it used.</li>
+        <li><span class="pin">3</span>Choose the org and run. Checks only read, so it is safe on any org.</li>
+      </ul>
+    </div>
+
+    <!-- 4 -->
+    <div>
+      <div class="stitle"><span class="n">4</span><h3>Result: done vs left</h3></div>
+      <div class="screen">
+        <div class="bar-top">Org readiness › Target sandbox</div>
+        <div class="body">
+          <div class="row"><span class="pin">1</span><div class="ring">72%</div><div class="grow"><b>Target sandbox is 72% ready</b><br><small>34 ready · 9 not ready · 4 blocked · 14 manual</small></div></div>
+          <div class="cols3">
+            <div class="wf"><div class="t"><span class="pin">2</span>Auto-fix (6)</div><small>Turn on Email-to-Case</small></div>
+            <div class="wf"><div class="t">Needs a person (19)</div><small>Connect Marketing Cloud</small></div>
+            <div class="wf"><div class="t">Waiting (4)</div><small>Case rules</small></div>
+          </div>
+          <div class="wf"><span class="pin">3</span><b>Cursor's summary:</b> <small>Turn on Email-to-Case first. It unblocks 4 items.</small></div>
+          <div class="row"><span class="pin">4</span><span class="btn pri">Fix what can be fixed</span><span class="btn">Re-validate</span><span class="btn">Export</span></div>
+        </div>
+      </div>
+      <ul class="notes">
+        <li><span class="pin">1</span>One score. Manual items are not counted.</li>
+        <li><span class="pin">2</span>Grouped by who acts next.</li>
+        <li><span class="pin">3</span>Plain-language summary and a suggested order. It explains, it never changes the org.</li>
+        <li><span class="pin">4</span>Fixes need your confirmation. Export the report as Word, Excel or CSV.</li>
+      </ul>
+    </div>
+
+  </div>
+</section>
+
+</div>
+
+</main>
+
+<script>
+(function () {
+  var t = { doc: ['tab-doc', 'p-doc'], design: ['tab-design', 'p-design'] };
+  function show(n) {
+    Object.keys(t).forEach(function (k) {
+      document.getElementById(t[k][0]).setAttribute('aria-selected', k === n ? 'true' : 'false');
+      document.getElementById(t[k][1]).hidden = k !== n;
+    });
+    window.scrollTo(0, 0);
+  }
+  document.getElementById('tab-doc').onclick = function () { show('doc'); history.replaceState(null, '', '#document'); };
+  document.getElementById('tab-design').onclick = function () { show('design'); history.replaceState(null, '', '#wireframe'); };
+  show(location.hash === '#wireframe' ? 'design' : 'doc');
+})();
+</script>
+</body>
+</html>

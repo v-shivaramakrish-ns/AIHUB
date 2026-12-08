@@ -1,0 +1,15 @@
+# Only the web page (client/) is needed on Vercel. Nothing from the server or from anyone's saved data is uploaded.
+/data
+/node_modules
+/server
+/scripts
+/docs
+/ai
+/clouds
+/insights
+/client/node_modules
+/client/dist
+*.pem
+*.log
+.env
+.env.*

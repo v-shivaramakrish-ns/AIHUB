@@ -1,0 +1,327 @@
+import { useEffect, useState } from 'react';
+
+const OFFLINE = 'Can\'t reach the Stratos server. Check that it is running and try again.';
+
+/**
+ * Where the Stratos server is. Empty means the same address as this page (Stratos opened from its own server).
+ * A web page hosted elsewhere, for example on Vercel, is built with VITE_HELPER_URL=http://127.0.0.1:4317 and talks to the
+ * Stratos running on the visitor's own computer. That Stratos must list this site in STRATOS_ALLOWED_ORIGINS.
+ */
+export const API_BASE = String(import.meta.env.VITE_HELPER_URL || '').replace(/\/+$/, '');
+const TOKEN_KEY = 'hub.token';
+const getToken = () => { try { return API_BASE ? localStorage.getItem(TOKEN_KEY) || '' : ''; } catch { return ''; } };
+const setToken = (t) => { try { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); } catch { /* storage blocked */ } };
+const apiUrl = (u) => (API_BASE && u.startsWith('/api/') ? API_BASE + u : u);
+const authHeaders = () => (getToken() ? { Authorization: `Bearer ${getToken()}` } : {});
+
+/** Tells "Stratos is not running on this computer" from "it is running but does not allow this website". */
+export async function probeHelper() {
+  if (!API_BASE) return { running: true, allowed: true };
+  try {
+    await fetch(`${API_BASE}/api/auth/session`, { headers: authHeaders() });
+    return { running: true, allowed: true };
+  } catch { /* either not running, or the browser refused the answer */ }
+  try {
+    await fetch(`${API_BASE}/healthz`, { mode: 'no-cors' });
+    return { running: true, allowed: false };
+  } catch {
+    return { running: false, allowed: false };
+  }
+}
+
+/** Opens a server page (such as the printable report) in a new tab. A hosted page has to fetch it with its sign-in first. */
+export async function openApiPage(path) {
+  if (!API_BASE) return window.open(path, '_blank');
+  const w = window.open('about:blank', '_blank');
+  if (!w) return null;
+  try {
+    const res = await send('GET', path);
+    if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    w.location.href = URL.createObjectURL(new Blob([await res.text()], { type: 'text/html' }));
+  } catch (e) { w.close(); throw e; }
+  return w;
+}
+
+// Quick reads that take this long point to a slow connection (Salesforce or internet), not to heavy work.
+const SLOW_MS = 8000;
+const QUICK = /^\/api\/(?!runs\/[^/]+\/retrieve\.zip)(orgs|connections|insights|registry|clouds|runs|usage|health|ai\/status|notifications|errors)/;
+const slow = new Set();
+const emitSlow = () => window.dispatchEvent(new CustomEvent('hub:slow', { detail: { count: slow.size } }));
+
+async function send(method, url, body, retry = method === 'GET') {
+  const token = {};
+  const timer = method === 'GET' && QUICK.test(url) && !/refresh=1/.test(url) ? setTimeout(() => { slow.add(token); emitSlow(); }, SLOW_MS) : null;
+  try {
+    return await fetch(apiUrl(url), {
+      method,
+      headers: { ...authHeaders(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    // Network-level failure (server restarting or stopped): retry reads once after a short pause.
+    if (retry) { await new Promise((r) => setTimeout(r, 1200)); return send(method, url, body, false); }
+    throw new Error(OFFLINE);
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (slow.delete(token)) emitSlow();
+  }
+}
+
+/** Sends unexpected browser errors to the server's error log (Reports > Logs). */
+export function reportError(message, detail, level = 'error') {
+  try {
+    const payload = JSON.stringify({ message: String(message).slice(0, 500), detail: String(detail || '').slice(0, 2000), level, route: window.location.hash });
+    if (API_BASE) fetch(`${API_BASE}/api/errors`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: payload }).catch(() => {});
+    else navigator.sendBeacon?.('/api/errors', new Blob([payload], { type: 'application/json' }));
+  } catch { /* logging must never throw */ }
+}
+if (typeof window !== 'undefined' && !window.__hubErrHooks) {
+  window.__hubErrHooks = true;
+  window.addEventListener('error', (e) => reportError(e.message || 'Script error', e.error && e.error.stack));
+  window.addEventListener('unhandledrejection', (e) => reportError((e.reason && e.reason.message) || String(e.reason), e.reason && e.reason.stack));
+}
+
+async function call(method, url, body) {
+  const res = await send(method, url, body);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    // The server forgot this sign-in (restart, expiry or sign-out in another tab): go back to the login screen.
+    if (res.status === 401 && data.code === 'auth') { setToken(''); window.dispatchEvent(new Event('hub:signedout')); }
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  // A sign-in from a hosted page returns its session as a token; signing out or an expired session forgets it.
+  if (API_BASE && url.startsWith('/api/auth/')) { if (data.token) setToken(data.token); else if (data.signedIn === false && !data.done) setToken(''); }
+  if (method !== 'GET' && !url.startsWith('/api/notifications')) window.dispatchEvent(new Event('hub:activity'));
+  return data;
+}
+
+export const api = {
+  get: (u) => call('GET', u),
+  post: (u, b) => call('POST', u, b || {}),
+  del: (u) => call('DELETE', u),
+};
+
+/** Downloads a server-generated file (Word / CSV) without leaving the page. */
+export async function downloadUrl(url) {
+  const res = await send('GET', url);
+  if (!res.ok) {
+    const d = await res.json().catch(() => ({}));
+    if (res.status === 401 && d.code === 'auth') window.dispatchEvent(new Event('hub:signedout'));
+    throw new Error(d.error || `Download failed (${res.status})`);
+  }
+  const name = (/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '') || [])[1] || 'report';
+  const blobUrl = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement('a'), { href: blobUrl, download: name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+}
+
+/** POSTs and reads an NDJSON stream, calling onEvent for each line. */
+export async function stream(url, body, onEvent) {
+  const res = await send('POST', url, body);
+  if (!res.ok || !res.body) {
+    const d = await res.json().catch(() => ({}));
+    if (res.status === 401 && d.code === 'auth') window.dispatchEvent(new Event('hub:signedout'));
+    throw new Error(d.error || `Request failed (${res.status})`);
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (line) onEvent(JSON.parse(line));
+    }
+  }
+  if (buf.trim()) onEvent(JSON.parse(buf));
+}
+
+export function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve({ name: file.name, size: file.size, content: String(r.result).split(',')[1] || '' });
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
+}
+
+export function useRoute() {
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => {
+    const f = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', f);
+    return () => window.removeEventListener('hashchange', f);
+  }, []);
+  const path = hash.replace(/^#/, '').split('?')[0] || '/';
+  return path.split('/').filter(Boolean);
+}
+
+export const navigate = (p) => { window.location.hash = p; };
+
+/** Closes a popover on outside click or Escape. */
+export function useDismiss(ref, open, close) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const down = (e) => { if (ref.current && !ref.current.contains(e.target)) close(); };
+    const esc = (e) => e.key === 'Escape' && close();
+    document.addEventListener('mousedown', down);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', esc); };
+  }, [ref, open, close]);
+}
+
+export function useStored(key, initial) {
+  const [v, setV] = useState(() => {
+    try { const s = localStorage.getItem(key); return s == null ? initial : JSON.parse(s); } catch { return initial; }
+  });
+  useEffect(() => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* quota */ } }, [key, v]);
+  return [v, setV];
+}
+
+export const fmtDate = (s) => (s ? new Date(s).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
+export const orgLabel = (o) => (o ? o.alias || o.username : '');
+export const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+
+export function download(filename, content, mime = 'text/plain') {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function toCsv(rows, columns) {
+  const esc = (v) => {
+    const s = v == null ? '' : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return [columns.map((c) => esc(c.label)).join(','), ...rows.map((r) => columns.map((c) => esc(c.get(r))).join(','))].join('\n');
+}
+
+export const ACTIVITY_LABEL = { readiness: 'Readiness check', deploy: 'Deployment', 'compare-orgs': 'Org comparison', 'compare-package': 'Post-deployment check', 'compare-files': 'File diff', pmd: 'PMD code scan', sizing: 'Story sizing', health: 'Org health scan', gate: 'Deployment gate', testcases: 'Test cases', uat: 'Feature validation' };
+export const ACTIVITY_ICON = { readiness: 'shield', deploy: 'rocket', 'compare-orgs': 'compare', 'compare-package': 'checkCircle', 'compare-files': 'file', document: 'file', catalog: 'file', fix: 'wrench', test: 'bell', pmd: 'code', sizing: 'ruler', health: 'activity', gate: 'checkCircle', testcases: 'file', uat: 'shield' };
+export const ACTIVITY_HUE = { readiness: 'blue', deploy: 'rose', 'compare-orgs': 'violet', 'compare-package': 'teal', 'compare-files': 'amber', document: 'amber', catalog: 'violet', fix: 'green', test: 'rose', pmd: 'violet', sizing: 'amber', health: 'green', gate: 'teal', testcases: 'blue', uat: 'green' };
+
+/**
+ * Follows a server-side job. The job lives on the server, so a refresh or restart picks up where it was.
+ * Returns the newest job of `kind` (or the one started here), and helpers to start, cancel and retry it.
+ */
+export function useJob(kind, ms = 2000) {
+  const [job, setJob] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState('');
+  const id = job && job.id;
+  const live = job && (job.status === 'running' || job.status === 'waiting');
+  useEffect(() => {
+    let off = false;
+    api.get(`/api/jobs?kind=${encodeURIComponent(kind)}`)
+      .then((r) => { if (!off) setJob((Array.isArray(r) ? r : [])[0] || null); })
+      .catch((e) => !off && setError(e.message))
+      .finally(() => !off && setLoaded(true));
+    return () => { off = true; };
+  }, [kind]);
+  useEffect(() => {
+    if (!id || !live) return undefined;
+    let off = false;
+    let t;
+    const tick = () => api.get(`/api/jobs/${id}`)
+      .then((r) => { if (!off) setJob(r); })
+      .catch(() => { /* keep polling through blips */ })
+      .finally(() => { if (!off) t = setTimeout(tick, ms); });
+    t = setTimeout(tick, ms);
+    return () => { off = true; clearTimeout(t); };
+  }, [id, live, ms]);
+  const act = (p) => p.then((r) => { setError(''); if (r && r.id && r.steps) setJob(r); return r; }).catch((e) => { setError(e.message); throw e; });
+  return {
+    job, loaded, error, live: !!live,
+    start: (url, body) => act(api.post(url, body)),
+    cancel: () => id && act(api.post(`/api/jobs/${id}/cancel`)),
+    retry: () => id && act(api.post(`/api/jobs/${id}/retry`)),
+    clear: () => setJob(null),
+    setError,
+  };
+}
+
+/** One-line result for any run kind, used in lists. */
+export function runHeadline(r) {
+  const s = r.summary || {};
+  if (r.kind === 'deploy') return `${s.deployed ?? 0} deployed · ${s.failed ?? 0} failed · ${s.score ?? 0}% ready after`;
+  if (r.kind === 'compare-orgs') return `${s.score ?? 0}% match · ${s.onlySource ?? 0} only in source · ${s.onlyTarget ?? 0} only in target${s.different ? ` · ${s.different} different` : ''}${s.missingBoth ? ` · ${s.missingBoth} in neither` : ''}`;
+  if (r.kind === 'pmd') return `${s.total ?? 0} findings · gate ${s.gate || '-'}`;
+  if (r.kind === 'sizing') return `${s.count ?? s.total ?? 0} stories · ${s.totalPoints ?? 0} pts`;
+  if (r.kind === 'health') return `${s.score ?? 0}% healthy · ${s.fail ?? 0} need action`;
+  if (r.kind === 'gate') return `${s.approved ? 'Approved' : 'Not approved'} · ${s.coverage ?? '-'}% coverage · ${s.components ?? 0} components`;
+  if (r.kind === 'testcases') return `${s.total ?? 0} test cases${s.jiraKey ? ` · ${s.jiraKey}` : ''}`;
+  if (r.kind === 'uat') return `${s.passed ?? 0}/${s.total ?? 0} passed · ${s.failed ?? 0} failed${s.blocked ? ` · ${s.blocked} blocked` : ''}`;
+  if (s.score != null) return `${s.score}%`;
+  return s.total != null ? `${s.total} items` : '';
+}
+
+/**
+ * Did this run go well? 'passed', 'failed' or 'warn' (finished, but something needs a look).
+ * Used by the dashboard and the logs so both agree.
+ */
+export function runOutcome(r) {
+  const s = r.summary || {};
+  switch (r.kind) {
+    case 'gate': return s.approved ? 'passed' : 'failed';
+    case 'uat': return (s.failed || 0) > 0 ? 'failed' : (s.blocked || 0) > 0 ? 'warn' : 'passed';
+    case 'readiness': return (s.notReady || 0) > 0 || (s.errors || 0) > 0 ? 'failed' : (s.review || 0) > 0 ? 'warn' : 'passed';
+    case 'deploy': return (s.failed || 0) > 0 ? 'failed' : 'passed';
+    case 'compare-orgs': return (s.onlySource || 0) + (s.onlyTarget || 0) + (s.different || 0) + (s.missingBoth || 0) > 0 ? 'warn' : 'passed';
+    case 'compare-package': return (s.missing || 0) > 0 ? 'failed' : 'passed';
+    case 'pmd': return s.gate === 'failed' ? 'failed' : 'passed';
+    case 'health': return (s.fail || 0) > 0 ? 'failed' : (s.warn || 0) > 0 ? 'warn' : 'passed';
+    default: return 'passed';
+  }
+}
+export const OUTCOME = { passed: { label: 'Passed', tone: 'ok', icon: 'checkCircle' }, failed: { label: 'Failed', tone: 'bad', icon: 'xCircle' }, warn: { label: 'Warning', tone: 'warn', icon: 'alert' } };
+
+export const initials = (name) => {
+  const parts = String(name || '').replace(/[^\p{L}\s._-]/gu, ' ').split(/[\s._-]+/).filter(Boolean);
+  if (!parts.length) return 'U';
+  return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2)).toUpperCase();
+};
+
+export const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+
+export function timeAgo(s) {
+  const sec = Math.max(0, (Date.now() - new Date(s).getTime()) / 1000);
+  if (sec < 60) return 'just now';
+  if (sec < 3600) return `${Math.floor(sec / 60)} min ago`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)} h ago`;
+  return `${Math.floor(sec / 86400)} d ago`;
+}
+
+export const slug = (s) => String(s || 'report').replace(/[^\w.-]+/g, '_').slice(0, 80);
+
+export const fmtMin = (m) => (m == null ? '-' : m > 0 && m < 1 ? '<1 min' : m >= 90 ? `${(m / 60).toFixed(m >= 600 ? 0 : 1)} h` : `${Math.round(m)} min`);
+
+/** Animates a number from 0 (or its previous value) to `target`. */
+export function useCountUp(target, ms = 900) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    const to = Number(target) || 0;
+    if (document.documentElement.dataset.motion === 'reduce') { setV(to); return undefined; }
+    let raf;
+    const from = 0;
+    const t0 = performance.now();
+    const tick = (t) => {
+      const k = Math.min(1, (t - t0) / ms);
+      const e = 1 - (1 - k) ** 3;
+      setV(from + (to - from) * e);
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return v;
+}

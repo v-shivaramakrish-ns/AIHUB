@@ -1,0 +1,11 @@
+{
+  "events": [
+    { "id": "release-readiness", "name": "Release Readiness Live", "kind": "Learning", "when": "A few weeks before each release", "description": "Product managers demo what is new in the upcoming release, by cloud. Recordings stay available on Salesforce+.", "url": "https://www.salesforce.com/plus/", "icon": "rocket", "hue": "violet" },
+    { "id": "dreamforce", "name": "Dreamforce", "kind": "Conference", "when": "Typically September/October, San Francisco", "description": "Salesforce's flagship conference: roadmap keynotes, product announcements and hands-on sessions.", "url": "https://www.salesforce.com/dreamforce/", "icon": "star", "hue": "blue" },
+    { "id": "tdx", "name": "TrailblazerDX (TDX)", "kind": "Conference", "when": "Typically spring", "description": "The developer and admin conference: deep technical sessions, workshops and certification.", "url": "https://www.salesforce.com/tdx/", "icon": "code", "hue": "teal" },
+    { "id": "world-tour", "name": "Salesforce World Tour", "kind": "Conference", "when": "Cities around the world through the year", "description": "Free one-day regional events with keynotes, demos and customer stories.", "url": "https://www.salesforce.com/events/", "icon": "globe", "hue": "green" },
+    { "id": "academy", "name": "Trailhead Academy", "kind": "Learning", "when": "Scheduled classes every week", "description": "Instructor-led courses and certification prep for admins, developers and architects.", "url": "https://trailheadacademy.salesforce.com/", "icon": "book", "hue": "amber" },
+    { "id": "community", "name": "Trailblazer Community Groups", "kind": "Learning", "when": "Local meetups monthly", "description": "Free local and virtual user groups: talks, release reviews and networking.", "url": "https://trailblazercommunitygroups.com/", "icon": "users", "hue": "rose" },
+    { "id": "trailhead", "name": "Release maintenance on Trailhead", "kind": "Learning", "when": "Each release (3 times a year)", "description": "Certified professionals complete release maintenance modules to keep credentials active.", "url": "https://trailhead.salesforce.com/", "icon": "award", "hue": "blue" }
+  ]
+}

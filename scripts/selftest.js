@@ -1,0 +1,444 @@
+'use strict';
+// Offline self-test: catalog integrity, input templating, XML/package parsing, document matching.
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+// Tests that touch storage use a throw-away folder, never the real data folder.
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'stratos-selftest-'));
+process.env.STRATOS_DATA_DIR = TMP;
+const { registry, loadCatalog, applyInputs } = require('../server/engine/catalog');
+const { TYPES } = require('../server/engine/checks');
+const { expand } = require('../server/engine/validate');
+const { parseXml, parseFile } = require('../server/lib/parsers');
+const { matchDocument } = require('../server/engine/docmatch');
+
+let failures = 0;
+const test = (name, fn) => { try { fn(); console.log(`  ok   ${name}`); } catch (e) { failures++; console.log(`  FAIL ${name}\n       ${e.message}`); } };
+
+const reg = registry();
+for (const cloud of reg.clouds.filter((c) => c.status === 'active')) {
+  const cat = loadCatalog(cloud.id);
+  const ids = new Set(cat.items.map((i) => i.id));
+  test(`${cloud.id}: unique item ids`, () => assert.strictEqual(ids.size, cat.items.length));
+  test(`${cloud.id}: dependencies resolve`, () => cat.items.forEach((i) => i.dependsOn.forEach((d) => assert(ids.has(d), `${i.id} -> ${d}`))));
+  test(`${cloud.id}: check types exist`, () => cat.items.forEach((i) => i.checks.forEach((c) => assert(TYPES[c.type], `${i.id}: ${c.type}`))));
+  test(`${cloud.id}: sections declared`, () => cat.items.forEach((i) => assert(cat.sections.some((s) => s.name === i.section), `${i.id}: ${i.section}`)));
+  test(`${cloud.id}: no dependency cycles`, () => cat.items.forEach((i) => assert(expand(cat, [i.id]).length <= cat.items.length, i.id)));
+  test(`${cloud.id}: metadata checks name a type`, () => cat.items.forEach((i) => i.checks.filter((c) => c.type === 'metadataSetting').forEach((c) => assert(c.metadataType && c.fullName, i.id))));
+}
+test('lsc: dependency expansion', () => assert(expand(loadCatalog('lsc'), ['sync-processor-settings']).length > 3));
+
+test('input templating', () => {
+  const item = { inputs: [{ key: 'p', default: 'A, B' }], checks: [{ names: '$p', q: "Name IN ({{p|list}}) AND X = '{{p}}'" }] };
+  const { checks } = applyInputs(item, { p: "O'Neil, C" });
+  assert.deepStrictEqual(checks[0].names, ["O'Neil", 'C']);
+  assert.strictEqual(checks[0].q, "Name IN ('O\\'Neil','C') AND X = 'O\\'Neil, C'");
+});
+
+test('package.xml parsing', () => {
+  const p = parseXml('<?xml version="1.0"?><Package xmlns="http://soap.sforce.com/2006/04/metadata"><types><members>A</members><members>B</members><name>ApexClass</name></types><version>62.0</version></Package>');
+  assert.strictEqual(p.kind, 'package');
+  assert.deepStrictEqual(p.types[0], { name: 'ApexClass', members: ['A', 'B'] });
+});
+
+test('metadata flatten keyed by identity', () => {
+  const p = parseXml('<PermissionSet><fieldPermissions><field>Account.X__c</field><editable>true</editable></fieldPermissions><fieldPermissions><field>Account.Y__c</field><editable>false</editable></fieldPermissions><label>T</label></PermissionSet>');
+  assert.strictEqual(p.entries['fieldPermissions[Account.X__c].editable'], 'true');
+  assert.strictEqual(p.entries.label, 'T');
+});
+
+test('document matching', () => {
+  const doc = parseFile('req.txt', Buffer.from('# Setup\nEnable Person Accounts\nTurn on Translation Workbench\n# Unrelated heading'));
+  const m = matchDocument(doc, loadCatalog('lsc'));
+  const ids = m.matches.map((x) => x.id);
+  assert(ids.includes('person-accounts') && ids.includes('translation-workbench'), ids.join(','));
+  assert(m.unmatchedHeadings.includes('Unrelated heading'));
+});
+
+test('release naming', () => {
+  const { release, apiForDate } = require('../server/lib/insights');
+  assert.strictEqual(release(62).name, "Winter '25");
+  assert.strictEqual(release(66).name, "Spring '26");
+  assert.strictEqual(release(68).name, "Winter '27");
+  assert(release(68).notesUrl.includes('release=264'));
+  assert.strictEqual(apiForDate(new Date(2026, 11, 4)), 68);
+  assert.strictEqual(apiForDate(new Date(2027, 2, 1)), 69);
+});
+
+test('word report round-trip', () => {
+  const { readZip } = require('../server/lib/zip');
+  const buf = require('../server/lib/docx').create({ title: 'T & <x>' }).heading('H').bullets(['a']).table([{ label: 'C', get: (r) => r }], ['v']).toBuffer();
+  const xml = readZip(buf).read('word/document.xml').toString('utf8');
+  assert(xml.includes('T &amp; &lt;x&gt;') && xml.includes('<w:tbl>'));
+});
+
+test('story sizing', () => {
+  const docx = require('../server/lib/docx');
+  const sizing = require('../server/tools/sizing');
+  const saved = [];
+  const ctx = { parsers: require('../server/lib/parsers'), store: { saveRun: (r) => { saved.push(r); return r; } } };
+  const text = [
+    'US-1 As a rep I want to add a new picklist field to Account',
+    'US-2 As an admin I want to integrate orders from SAP through a REST API callout with an Apex batch retry and an LWC status screen',
+    'Acceptance criteria', '- Given an order When it fails Then retry', '- Errors are logged',
+  ].join('\n');
+  const run = sizing.analyze(ctx, { text, velocity: 20 });
+  assert.strictEqual(run.stories.length, 2);
+  assert(run.stories[0].points <= 2, `config story ${run.stories[0].points}`);
+  assert(run.stories[1].points >= 8, `integration story ${run.stories[1].points}`);
+  assert.strictEqual(run.stories[1].acceptance.length, 2);
+  sizing.report({ ...run, createdAt: new Date().toISOString() }, docx).toBuffer();
+});
+
+test('report builders', () => {
+  const docx = require('../server/lib/docx');
+  const { builders } = require('../server/lib/reports');
+  const org = { alias: 'x', username: 'u@x', instanceUrl: 'https://x' };
+  builders.readiness({ cloudName: 'Sales Cloud', org, createdAt: new Date().toISOString(), apiCalls: 1, summary: { score: 50, ready: 1, notReady: 1, blocked: 0, review: 0, manual: 0, sections: [{ section: 'S', total: 2, ready: 1 }] }, results: [{ section: 'S', title: 'A', readiness: 'ready', checks: [] }, { section: 'S', title: 'B', readiness: 'notReady', setupPath: 'Setup', checks: [{ status: 'fail', detail: 'off' }] }] }, docx).toBuffer();
+  require('../server/tools/health').report({ org, apiVersion: '68.0', apiCalls: 3, createdAt: new Date().toISOString(), summary: { score: 70, ok: 1, warn: 1, fail: 0, error: 0 }, categories: [{ name: 'Security', score: 70, fail: 0, warn: 1 }], items: [{ title: 'A', status: 'warn', value: '1', detail: 'd', fix: 'f' }] }, docx).toBuffer();
+});
+
+test('registry: readiness only for Life Sciences', () => {
+  assert.deepStrictEqual(reg.clouds.filter((c) => c.readiness).map((c) => c.id), ['lsc']);
+  assert.deepStrictEqual(reg.integrations.map((i) => i.id), ['jira', 'sharepoint', 'github']);
+});
+
+test('donut png', () => {
+  const png = require('../server/lib/png').donut({ value: 75, segments: [{ value: 3, color: '16A34A' }, { value: 1, color: 'DC2626' }] });
+  assert.strictEqual(png.slice(1, 4).toString(), 'PNG');
+  assert(png.length > 500);
+});
+
+test('word report with summary card', () => {
+  const { readZip } = require('../server/lib/zip');
+  const card = { headline: 'H', score: 80, scoreLabel: 'ready', color: '16A34A', segments: [{ label: 'Ready', value: 4, color: '16A34A' }], stats: [['Checks', 5]] };
+  const zip = readZip(require('../server/lib/docx').create({ title: 'T', card }).heading('X').toBuffer());
+  assert(zip.read('word/media/image1.png'), 'donut image embedded');
+  assert(zip.read('word/_rels/document.xml.rels').toString().includes('media/image1.png'));
+  assert(zip.read('[Content_Types].xml').toString().includes('image/png'));
+});
+
+test('html / pdf report', () => {
+  const html = require('../server/lib/htmldoc').create({ title: 'T <b>', card: { score: 50, segments: [] } }).heading('H').kv([['a', 'b']]).table([{ label: 'C', get: (r) => r }], ['v']).toBuffer({ print: true }).toString();
+  assert(html.includes('T &lt;b&gt;') && html.includes('<svg') && html.includes('print()'));
+});
+
+test('all report builders accept a card', () => {
+  const { builders, cardOf, savingsOf } = require('../server/lib/reports');
+  const docx = require('../server/lib/docx');
+  const htmldoc = require('../server/lib/htmldoc');
+  const org = { alias: 'x', username: 'u@x', instanceUrl: 'https://x' };
+  const at = new Date().toISOString();
+  const runs = {
+    readiness: { kind: 'readiness', cloudName: 'LSC', catalogName: 'Doc', org, createdAt: at, apiCalls: 1, durationMs: 60000, summary: { total: 2, score: 50, ready: 1, notReady: 1, blocked: 0, review: 0, manual: 0, errors: 1, sections: [{ section: 'S', total: 2, ready: 1 }] }, errors: [{ item: 'B', check: 'c', message: 'boom' }], results: [{ section: 'S', title: 'A', readiness: 'ready', checks: [] }, { section: 'S', title: 'B', readiness: 'notReady', setupPath: 'Setup', checks: [{ status: 'error', detail: 'boom' }] }] },
+    deploy: { kind: 'deploy', cloudName: 'LSC', org, createdAt: at, partial: true, summary: { total: 2, deployed: 1, failed: 1, skipped: 1, nowReady: 1, score: 60 }, items: [{ id: 'a', title: 'A', section: 'S', ok: true, messages: [{ ok: true, text: 'done' }] }, { id: 'b', title: 'B', section: 'S', ok: false, messages: [{ ok: false, text: 'no' }] }], skipped: [{ id: 'c', title: 'C', readiness: 'blocked', reason: 'Blocked' }] },
+    'compare-orgs': { kind: 'compare-orgs', org, target: org, createdAt: at, types: ['ApexClass'], summary: { total: 3, onlyInSource: 1, onlyInTarget: 1, both: 1, missingBoth: 0, same: 0, different: 1, mismatches: 3, matchScore: 0, score: 33 }, byType: [{ type: 'ApexClass', source: 2, target: 2, onlyInSource: 1, onlyInTarget: 1, both: 1, different: 1, same: 0, missingBoth: 0 }], rows: [{ type: 'ApexClass', name: 'A', status: 'onlyInSource' }, { type: 'ApexClass', name: 'B', status: 'onlyInTarget' }, { type: 'ApexClass', name: 'C', status: 'both', content: 'different', changes: 2, files: [{ file: 'classes/C.cls', kind: 'text', added: 1, removed: 1, hunk: [{ t: '-', n: 1, s: 'a' }, { t: '+', n: 1, s: 'b' }] }] }] },
+  };
+  for (const [kind, run] of Object.entries(runs)) {
+    const card = cardOf(run);
+    assert(card && typeof card.score === 'number', `${kind} card`);
+    assert(savingsOf(run).pct >= 0, `${kind} savings`);
+    builders[kind](run, { create: (o) => docx.create({ ...o, card }) }).toBuffer();
+    builders[kind](run, { create: (o) => htmldoc.create({ ...o, card }) }).toBuffer();
+  }
+});
+
+test('readiness document upload builds a catalog', () => {
+  const { buildCatalog, TEMPLATE } = require('../server/engine/catalogBuilder');
+  const base = loadCatalog('lsc', 'built-in');
+  const csv = `${TEMPLATE}Org-wide features,Translation Workbench,Enable it,Setup > Translation Workbench,Turn on\r\n`;
+  const { catalog, stats } = buildCatalog({ cloudId: 'lsc', name: 'new-readiness.csv', content: Buffer.from(csv).toString('base64'), base });
+  assert.strictEqual(stats.found, 3);
+  assert(stats.matched >= 2, `matched ${stats.matched}`);
+  assert(catalog.items.find((i) => i.title === 'Translation Workbench').checks.some((c) => c.type !== 'manual'));
+});
+
+test('zip vs zip comparison', () => {
+  const { writeZip } = require('../server/lib/zip');
+  const store = require('../server/lib/store');
+  const { compareFiles } = require('../server/engine/compare');
+  const cls = (body) => `public class A {\n${body}\n}\n`;
+  const mk = (name, files) => ({ name, content: writeZip(files.map(([n, d]) => ({ name: n, data: d }))).toString('base64') });
+  const a = mk('before.zip', [['unpackaged/classes/A.cls', cls('x = 1;')], ['unpackaged/classes/Gone.cls', 'g'], ['unpackaged/objects/O.object', '<CustomObject><label>One</label></CustomObject>'], ['unpackaged/same.txt', 's']]);
+  const b = mk('after.zip', [['force-app/main/default/classes/A.cls', cls('x = 2;')], ['force-app/main/default/classes/New.cls', 'n'], ['force-app/main/default/objects/O.object', '<CustomObject><label>Two</label></CustomObject>'], ['force-app/main/default/same.txt', 's']]);
+  const saved = store.saveRun;
+  store.saveRun = (r) => r;
+  try {
+    const r = compareFiles({ a, b });
+    assert.strictEqual(r.mode, 'zip');
+    assert.deepStrictEqual([r.summary.same, r.summary.changed, r.summary.onlyA, r.summary.onlyB], [1, 2, 1, 1]);
+    assert.strictEqual(r.rows.find((x) => x.key === 'classes/A.cls').diff.kind, 'text');
+    assert.strictEqual(r.rows.find((x) => x.key === 'objects/O.object').diff.kind, 'xml');
+    assert.throws(() => compareFiles({ a, b: { name: 'x.xml', content: '' } }), /zip/i);
+  } finally { store.saveRun = saved; }
+});
+
+test('content line diff', () => {
+  const { lineDiff } = require('../server/engine/compare');
+  const d = lineDiff('a\nb\nc', 'a\nB\nc\nd');
+  assert.strictEqual(d.added, 2);
+  assert.strictEqual(d.removed, 1);
+});
+
+test('names come from the Cursor account', () => {
+  const { nameFromEmail, displayName } = require('../server/lib/auth');
+  assert.strictEqual(nameFromEmail('shiva.rama.krishnan@pwc.com'), 'Shiva Rama Krishnan');
+  assert.strictEqual(nameFromEmail('snagarajan029@pwc.com'), 'Snagarajan');
+  assert.strictEqual(nameFromEmail('a_b-c+tag@x.io'), 'A B C');
+  assert.strictEqual(displayName({ first: 'Shiva', last: 'N', email: 'x@y.com' }), 'Shiva N');
+  assert.strictEqual(displayName({ email: 'jane.doe@y.com' }), 'Jane Doe');
+  assert.strictEqual(displayName({}), 'Cursor user');
+});
+
+test('hosted access rules fail closed', () => {
+  const { buildConfig, isAllowed, orgVisible } = require('../server/lib/auth');
+  const local = buildConfig({});
+  assert.strictEqual(local.hosted, false);
+  assert.strictEqual(local.host, '127.0.0.1');
+  assert.strictEqual(isAllowed('anyone@x.com', local), true);
+  const open = buildConfig({ STRATOS_HOSTED: '1' });
+  assert.strictEqual(open.hosted, true);
+  assert.strictEqual(open.host, '0.0.0.0');
+  assert.strictEqual(open.accessConfigured, false);
+  assert.strictEqual(isAllowed('a@pwc.com', open), false);
+  assert.strictEqual(buildConfig({ HOST: '10.1.2.3' }).hosted, true);
+  assert.strictEqual(buildConfig({ HOST: 'localhost' }).hosted, false);
+  const team = buildConfig({ STRATOS_HOSTED: 'true', STRATOS_ALLOWED_DOMAINS: '@PwC.com', STRATOS_ALLOWED_EMAILS: 'guest@other.com', STRATOS_ORGS: 'lsc, qa@x.com' });
+  assert.strictEqual(team.accessConfigured, true);
+  assert.strictEqual(isAllowed('Shiva@pwc.com', team), true);
+  assert.strictEqual(isAllowed('guest@other.com', team), true);
+  assert.strictEqual(isAllowed('a@pwc.com.evil.com', team), false);
+  assert.strictEqual(isAllowed('a@evilpwc.com', team), false);
+  assert.strictEqual(isAllowed('', team), false);
+  assert.strictEqual(orgVisible({ alias: 'lsc', username: 'u@x.com' }, team), true);
+  assert.strictEqual(orgVisible({ alias: null, username: 'qa@x.com' }, team), true);
+  assert.strictEqual(orgVisible({ alias: 'prod', username: 'p@x.com' }, team), false);
+  assert.strictEqual(orgVisible({ alias: 'prod', username: 'p@x.com' }, local), true);
+});
+
+test('sessions keep the Cursor key private', () => {
+  const auth = require('../server/lib/auth');
+  const s = auth.create({ email: 'a@b.com', first: 'Ann', last: 'Lee' }, 'secret-key');
+  assert.strictEqual(auth.fromRequest({ headers: { cookie: `x=1; stratos_sid=${s.sid}` } }).email, 'a@b.com');
+  assert.strictEqual(auth.fromRequest({ headers: { cookie: 'stratos_sid=nope' } }), null);
+  assert.strictEqual(auth.fromRequest({ headers: {} }), null);
+  const pub = auth.publicUser(s);
+  assert.strictEqual(JSON.stringify(pub).includes('secret-key'), false);
+  assert.strictEqual(pub.name, 'Ann Lee');
+  assert(/HttpOnly/.test(auth.cookieFor({ headers: {}, socket: {} }, s.sid)));
+  assert(/Secure/.test(auth.cookieFor({ headers: { 'x-forwarded-proto': 'https' }, socket: {} }, s.sid)));
+  assert.strictEqual(auth.originOk({ headers: { host: 'a.com', origin: 'https://evil.com' } }), false);
+  assert.strictEqual(auth.originOk({ headers: { host: 'a.com', origin: 'https://a.com' } }), true);
+  assert.strictEqual(auth.userIdFor('A@B.com'), auth.userIdFor('a@b.com'));
+});
+
+test('a website hosted elsewhere can use this server only when its exact address is listed', () => {
+  const auth = require('../server/lib/auth');
+  const none = auth.buildConfig({});
+  assert.deepStrictEqual(none.origins, []);
+  const cfg = auth.buildConfig({ STRATOS_ALLOWED_ORIGINS: 'https://Stratos.vercel.app/, http://localhost:5173 nonsense ftp://x.com' });
+  assert.deepStrictEqual(cfg.origins, ['https://stratos.vercel.app', 'http://localhost:5173']);
+  const req = (origin, host = '127.0.0.1:4317') => ({ headers: { host, origin } });
+  assert.strictEqual(auth.corsOrigin(req('https://stratos.vercel.app'), cfg), 'https://stratos.vercel.app');
+  assert.strictEqual(auth.corsOrigin(req('https://evil.vercel.app'), cfg), null);
+  assert.strictEqual(auth.corsOrigin(req('https://stratos.vercel.app.evil.com'), cfg), null);
+  assert.strictEqual(auth.corsOrigin(req('https://stratos.vercel.app'), none), null);
+  assert.strictEqual(auth.corsOrigin({ headers: { host: '127.0.0.1:4317' } }, cfg), null);
+  assert.strictEqual(auth.originOk(req('https://stratos.vercel.app'), cfg), true);
+  assert.strictEqual(auth.originOk(req('https://evil.vercel.app'), cfg), false);
+  assert.strictEqual(auth.originOk(req('https://stratos.vercel.app'), none), false);
+  const s = auth.create({ email: 'web@b.com', first: 'Web' });
+  assert.strictEqual(auth.fromRequest({ headers: { authorization: `Bearer ${s.sid}` } }).email, 'web@b.com');
+  assert.strictEqual(auth.fromRequest({ headers: { authorization: 'Bearer nope' } }), null);
+});
+
+test('each person gets a private workspace', () => {
+  const ctx = require('../server/lib/context');
+  const store = require('../server/lib/store');
+  const a = { id: 'user-a', email: 'a@x.com', name: 'A' };
+  const b = { id: 'user-b', email: 'b@x.com', name: 'B' };
+  const run = ctx.run(a, () => store.saveRun({ kind: 'health', title: 'A run', summary: { score: 90 } }));
+  assert.strictEqual(ctx.run(a, () => store.listRuns()).length, 1);
+  assert.strictEqual(ctx.run(b, () => store.listRuns()).length, 0);
+  assert.throws(() => ctx.run(b, () => store.getRun(run.id)), /not found/i);
+  ctx.run(a, () => store.saveSettings({ connectedOrgs: ['a@org.com'] }));
+  assert.deepStrictEqual(ctx.run(b, () => store.getSettings().connectedOrgs), []);
+  assert.strictEqual(ctx.run(a, () => store.getSettings().connectedOrgs[0]), 'a@org.com');
+  assert.strictEqual(ctx.run(a, () => store.userId()), 'user-a');
+});
+
+test('data saved before sign-in moves to the first user', () => {
+  const store = require('../server/lib/store');
+  const legacy = fs.mkdtempSync(path.join(os.tmpdir(), 'stratos-legacy-'));
+  // adoptLegacyData only runs while no user folder exists, so exercise it on a fresh data dir in a child module scope.
+  const code = `process.env.STRATOS_DATA_DIR=${JSON.stringify(legacy)};const fs=require('fs'),path=require('path');
+    fs.mkdirSync(path.join(process.env.STRATOS_DATA_DIR,'runs'),{recursive:true});
+    fs.writeFileSync(path.join(process.env.STRATOS_DATA_DIR,'runs','r1.json'),'{}');
+    fs.writeFileSync(path.join(process.env.STRATOS_DATA_DIR,'settings.json'),'{"connectedOrgs":["x"]}');
+    const s=require(${JSON.stringify(path.join(__dirname, '..', 'server', 'lib', 'store.js'))});
+    const moved=s.adoptLegacyData('first');
+    const again=s.adoptLegacyData('second');
+    console.log(JSON.stringify({moved,again,run:fs.existsSync(path.join(process.env.STRATOS_DATA_DIR,'users','first','runs','r1.json')),old:fs.existsSync(path.join(process.env.STRATOS_DATA_DIR,'runs')),set:fs.existsSync(path.join(process.env.STRATOS_DATA_DIR,'users','first','settings.json'))}));`;
+  const out = JSON.parse(require('child_process').execFileSync(process.execPath, ['-e', code], { encoding: 'utf8' }));
+  fs.rmSync(legacy, { recursive: true, force: true });
+  assert.deepStrictEqual(out, { moved: true, again: false, run: true, old: false, set: true });
+  assert(store.DATA === TMP);
+});
+
+test('admin sign-in is off unless a password is configured', () => {
+  const auth = require('../server/lib/auth');
+  assert.strictEqual(auth.buildConfig({}).adminLogin, false);
+  assert.strictEqual(auth.buildConfig({ STRATOS_HOSTED: '1', STRATOS_ALLOWED_DOMAINS: 'x.com' }).adminLogin, false);
+  assert.strictEqual(auth.buildConfig({ STRATOS_ADMIN_PASSWORD: 'p' }).adminLogin, true);
+  assert.throws(() => auth.adminLogin('', '127.0.0.1'), /switched off/);
+});
+
+test('SharePoint folder must be an existing, writable, absolute folder', () => {
+  const sp = require('../server/lib/sharepoint');
+  assert.strictEqual(sp.checkFolder('').ok, false);
+  assert.strictEqual(sp.checkFolder('relative\\folder').ok, false);
+  assert.strictEqual(sp.checkFolder(path.join(TMP, 'no-such-folder')).ok, false);
+  assert.strictEqual(sp.checkFolder(TMP).ok, true);
+  assert.strictEqual(fs.existsSync(path.join(TMP, '.stratos-write-check')), false, 'probe file is removed');
+  assert.strictEqual(sp.safeName('Acme: Prod/Sandbox?'), 'Acme- Prod-Sandbox-');
+});
+
+test('SharePoint links map to synced folders, and a file is ready only once it has settled', () => {
+  const sp = require('../server/lib/sharepoint');
+  const root = path.join(TMP, 'OneDrive - Test');
+  const pmd = path.join(root, 'AI Hub', 'PMD');
+  const readiness = path.join(root, 'AI Hub', 'Readiness');
+  fs.mkdirSync(pmd, { recursive: true });
+  fs.mkdirSync(readiness, { recursive: true });
+  const roots = [{ name: 'OneDrive - Test', path: root, url: 'https://t-my.sharepoint.com/personal/me_t_com/Documents/' }];
+
+  // a plain address-bar link, and the long form that carries the folder in ?id=
+  const plain = sp.linkToLocal('https://t-my.sharepoint.com/personal/me_t_com/Documents/AI%20Hub/PMD', roots);
+  assert(plain.ok && plain.path === pmd, 'plain link');
+  const long = sp.linkToLocal('https://t-my.sharepoint.com/personal/me_t_com/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Fme_t_com%2FDocuments%2FAI%20Hub%2FPMD&view=0', roots);
+  assert(long.ok && long.path === pmd, 'link with id');
+  assert(!sp.linkToLocal('https://t-my.sharepoint.com/:f:/g/personal/me_t_com/abc123', roots).ok, 'sharing links hide the path');
+  assert(/not inside any library synced/.test(sp.linkToLocal('https://other.sharepoint.com/sites/x/Shared Documents/a', roots).reason), 'unsynced library');
+  assert(!sp.linkToLocal('https://t-my.sharepoint.com/personal/me_t_com/Documents/../elsewhere', roots).ok, 'no way out of the library');
+  assert(!sp.linkToLocal('not a link', roots).ok);
+
+  // which files Stratos may use
+  const old = new Date(Date.now() - 120000);
+  const put = (name, body, when) => { const f = path.join(readiness, name); fs.writeFileSync(f, body); if (when) fs.utimesSync(f, when, when); };
+  put('LSC readiness.xlsx', 'data', old);
+  put('notes.csv', 'a,b', old);
+  put('~$LSC readiness.xlsx', 'lock', old);
+  put('readme.txt', 'text', old);
+  put('draft.docx', 'being saved');
+  put('empty.csv', '', old);
+  const s = sp.scanFolder(readiness, 'readiness');
+  const by = (n) => s.files.find((f) => f.name === n).state;
+  assert.strictEqual(by('LSC readiness.xlsx'), 'ready');
+  assert.strictEqual(by('notes.csv'), 'ready');
+  assert.strictEqual(by('~$LSC readiness.xlsx'), 'skipped');
+  assert.strictEqual(by('readme.txt'), 'skipped');
+  assert.strictEqual(by('draft.docx'), 'syncing');
+  assert.strictEqual(by('empty.csv'), 'syncing');
+  assert.strictEqual(s.ready, 2);
+  assert.strictEqual(sp.scanFolder(readiness, 'pmd').ready, 0, 'a PMD folder only reads XML rulesets');
+
+  // story sizing is a purpose of its own, and reading from a folder that is not connected says so
+  assert.strictEqual(sp.scanFolder(readiness, 'sizing').ready, 2, 'story sizing reads the same document types');
+  assert.throws(() => sp.readFile('not-connected'), /no longer connected/);
+
+  // the folder picker never leaves the synced folders
+  assert.throws(() => sp.browse(path.parse(process.cwd()).root), /only inside/i);
+});
+
+test('a missing tool says what is wrong, what needs it and how to install it', () => {
+  const { fixFor } = require('../server/lib/connections');
+  for (const id of ['sfcli', 'java', 'pmd', 'ai']) {
+    const f = fixFor(id, { cli: null, java: null });
+    assert(f.problem && f.problem.length > 20, `${id} problem`);
+    assert(f.needsFor.length > 0, `${id} needsFor`);
+    assert(f.steps.length >= 2, `${id} steps`);
+    assert(f.commands.length >= 1, `${id} commands`);
+  }
+  // PMD tells the person what must come first.
+  assert(fixFor('pmd', { cli: null, java: null }).steps.some((s) => /Salesforce CLI first/.test(s)));
+  assert(fixFor('pmd', { cli: null, java: null }).steps.some((s) => /Java 11 or later first/.test(s)));
+  assert(!fixFor('pmd', { cli: '2.0.0', java: { version: '17' } }).steps.some((s) => /first/.test(s)));
+  assert.strictEqual(fixFor('unknown'), null);
+});
+
+test('company network certificate errors are explained', () => {
+  const { explain } = require('../server/lib/netca');
+  assert(/certificate/i.test(explain({ cause: { code: 'SELF_SIGNED_CERT_IN_CHAIN' } })));
+  assert(/ENOTFOUND/.test(explain({ cause: { code: 'ENOTFOUND' } })));
+  assert.strictEqual(explain(new Error('other')), null);
+});
+
+test('saved tokens are encrypted', () => {
+  const secret = require('../server/lib/secret');
+  const sealed = secret.seal('jira-token-123');
+  assert(!sealed.includes('jira-token-123'));
+  assert.strictEqual(secret.open(sealed), 'jira-token-123');
+  assert.strictEqual(secret.open('v1:broken'), null);
+});
+
+test('test cases round-trip through Excel and CSV', () => {
+  const qa = require('../server/tools/qa');
+  const run = { kind: 'testcases', story: { key: 'ABC-1', title: 'Story', description: 'd' }, coverage: 'c', testCases: [qa.cleanCase({ id: 'TC-001', title: 'Create a case', type: 'positive', priority: 'high', steps: ['Open', 'Save'], expected: 'Saved' }, 0)] };
+  const buf = qa.xlsx(run);
+  const back = parseFile('t.xlsx', buf);
+  assert.deepStrictEqual(back.sheets.map((s) => s.name), ['Test cases', 'Story']);
+  const cases = qa.readCases({ parseFile }, 't.xlsx', buf);
+  assert.strictEqual(cases.length, 1);
+  assert.strictEqual(cases[0].title, 'Create a case');
+  assert.strictEqual(cases[0].steps.length, 2);
+  assert.strictEqual(cases[0].type, 'Positive');
+  const csv = qa.readCases({ parseFile }, 'c.csv', Buffer.from('ID,Title,Steps,Expected result\nTC-1,"Login, then save",Open page,Works\n'));
+  assert.strictEqual(csv[0].title, 'Login, then save');
+  assert.deepStrictEqual(qa.parseJson('Sure:\n```json\n{"a":[1]}\n```'), { a: [1] });
+});
+
+test('deployment gate converts source format and refuses what it cannot convert', () => {
+  const gate = require('../server/tools/gate');
+  const { writeZip } = require('../server/lib/zip');
+  const n = gate.normalise(writeZip([
+    { name: 'force-app/main/default/classes/A.cls', data: 'public class A {}' }, { name: 'force-app/main/default/classes/A.cls-meta.xml', data: '<x/>' },
+    { name: 'force-app/main/default/flows/F.flow-meta.xml', data: '<Flow/>' }, { name: 'force-app/main/default/lwc/c/c.js', data: 'x' },
+  ]), '62.0');
+  assert.deepStrictEqual(n.files.map((f) => f.name).sort(), ['classes/A.cls', 'classes/A.cls-meta.xml', 'flows/F.flow', 'lwc/c/c.js', 'package.xml']);
+  assert.deepStrictEqual([...n.types.ApexClass], ['A']);
+  const md = gate.normalise(writeZip([{ name: 'unpackaged/package.xml', data: '<Package xmlns="http://soap.sforce.com/2006/04/metadata"><types><members>A</members><name>ApexClass</name></types><version>62.0</version></Package>' }, { name: 'unpackaged/classes/A.cls', data: 'x' }]), '62.0');
+  assert.deepStrictEqual(md.files.map((f) => f.name).sort(), ['classes/A.cls', 'package.xml']);
+  assert.throws(() => gate.normalise(writeZip([{ name: 'force-app/main/default/objects/Account/fields/X__c.field-meta.xml', data: '<x/>' }]), '62.0'), /convert/);
+});
+
+(async () => {
+  const atest = async (name, fn) => { try { await fn(); console.log(`  ok   ${name}`); } catch (e) { failures++; console.log(`  FAIL ${name}\n       ${e.message}`); } };
+  await atest('jobs save every step and stay private', async () => {
+    const jobs = require('../server/lib/jobs');
+    const ctx = require('../server/lib/context');
+    const store = require('../server/lib/store');
+    jobs.register('demo', {
+      steps: [
+        { id: 'one', label: 'One', run: async (job, step, h) => { h.progress(50, 'half'); h.keep({ seen: true }); return { status: 'passed', detail: 'done one' }; } },
+        { id: 'two', label: 'Two', stopOnFail: true, run: async () => ({ status: 'failed', detail: 'boom' }) },
+        { id: 'three', label: 'Three', run: async () => ({ status: 'passed' }) },
+      ],
+      finish: async (job) => ({ runId: store.saveRun({ kind: 'demo', title: 'demo', summary: { seen: job.state.seen } }).id, outcome: { label: 'ok' } }),
+    });
+    const a = { id: 'job-user-a', name: 'A' };
+    const job = ctx.run(a, () => jobs.create('demo', { title: 'Demo', input: { x: 1 }, files: { upload: Buffer.from('zip') } }));
+    let j;
+    for (let i = 0; i < 50; i++) { j = ctx.run(a, () => jobs.get(job.id)); if (j.status !== 'running') break; await new Promise((r) => setTimeout(r, 20)); }
+    assert.strictEqual(j.status, 'done');
+    assert.deepStrictEqual(j.steps.map((s) => s.status), ['passed', 'failed', 'skipped']);
+    assert.strictEqual(j.state.seen, true);
+    assert(j.runId);
+    assert.throws(() => ctx.run({ id: 'job-user-b' }, () => jobs.get(job.id)), /not found/i);
+    assert.strictEqual(ctx.run({ id: 'job-user-b' }, () => jobs.list()).length, 0);
+    assert(fs.existsSync(ctx.run(a, () => jobs.attachment(job.id, 'upload'))));
+  });
+  fs.rmSync(TMP, { recursive: true, force: true });
+  console.log(failures ? `\n${failures} test(s) failed` : '\nAll tests passed');
+  process.exit(failures ? 1 : 0);
+})();

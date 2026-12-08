@@ -1,16 +1,16 @@
-# Stratos · Salesforce command center
+﻿# Stratos · Salesforce command center
 
 Stratos is a local web app for Salesforce delivery teams. It helps developers, admins, architects, managers and directors get orgs ready, review code, size backlogs, check org health and keep up with releases. Everything runs on your machine.
 
 | Area | Module | What it does |
 | --- | --- | --- |
-| **Workspace** | Org readiness (Life Sciences) | Choose the readiness document version (built-in or uploaded), validate an org, fix items, then **deploy** what passed (blocked on issues unless *Partial deploy* is ticked) |
+| **Workspace** | Dashboard | The first page: KPIs with trends, run activity and outcomes, a quality trend, the latest deployment gate, what needs attention, time saved and an at-a-glance view of every org. Filter by org and by 7, 30 or 90 days. Links to the workflows below |
+| | Org readiness (Life Sciences) | Choose the readiness document version (built-in or uploaded), validate an org, fix items, then **deploy** what passed (blocked on issues unless *Partial deploy* is ticked) |
 | | Deployment gate | Path-style go or no-go: validate in the target org (check-only), PMD scan, Apex tests, coverage against a 90% bar, then **Approved for deployment**. Saved on the server after every step, so it continues after a refresh or restart |
-| | Documents | Upload Word / Excel / XML / text and map it to automated checks |
 | | Compare | Org vs org (presence **and content** diff, optional `package.xml` scope), post-deployment check on one org, file vs file |
 | | Reports | Every run is saved in `data/runs`; re-open it, delete it, or export it as **Word, PDF, image (PNG) or CSV** |
-| | Error log | Anything that failed (server or browser) with details; export as CSV |
-| **Quality** | Test Case Generator | Connect Jira, enter a story number, Cursor writes structured test cases, download them as **Excel** |
+| | Logs | Every run with its result plus every error and warning, in one list. Filter by passed, failed or warnings, type, time and text; export as CSV |
+| **Quality** (one *Overview* entry; the two tools open from it) | Test Case Generator | Connect Jira, enter a story number, Cursor writes structured test cases, download them as **Excel** |
 | | Validate feature | Upload test cases (Excel or CSV) or reuse Stratos ones. Cursor plans read-only checks, Stratos runs them in the org as a chosen user, Cursor judges each case and recommends fixes. Dashboard with passed, failed, missing and AI recommendations, export to Excel, Word, PDF, image or CSV |
 | **Best practices** | PMD code scan | Upload a ruleset and components (or pull code from an org), run PMD, download a Word report |
 | | Story sizing kit | Upload requirements and get Fibonacci points per story, with a justification (drivers, includes, excludes). Edit, save, export. Optional AI second opinion |
@@ -19,7 +19,7 @@ Stratos is a local web app for Salesforce delivery teams. It helps developers, a
 | | Activity | Everything you did, newest first: sign-ins, runs, jobs, Cursor requests and changes. Private to you |
 | | Roadmap | What is planned next, drawn as a road with no dates (GitHub feature-branch comparison first) |
 | **AI** | Ask AI (round button, bottom right) | Chat with Cursor from inside Stratos. ChatGPT and Claude appear as coming soon. Text-only (no tools), so token use stays small; tokens are shown per reply |
-| **Settings** | Connections | Salesforce CLI, Cursor plan, AI sign-in, Java and PMD. Jira (live), SharePoint and GitHub (coming soon) |
+| **Settings** | Connections | Salesforce CLI, Cursor plan, AI sign-in, Java and PMD, with the exact fix (steps, commands, link) for anything missing on this computer. Jira (live), SharePoint folders (live: link, path or Browse, one per purpose), GitHub (coming soon) |
 
 Checks, scans, gates and estimates are deterministic rules, so they cost **no AI tokens**. Tokens are spent only when Cursor writes or judges something: the AI assistant, *AI second opinion*, Test Case Generator and Validate feature.
 
@@ -37,7 +37,7 @@ Checks, scans, gates and estimates are deterministic rules, so they cost **no AI
 
 The server has one runtime npm dependency, `@cursor/sdk`, which does the Cursor sign-in and powers the AI assistant. Run `npm install` once. The React UI is pre-built into `client/dist`.
 
-Run `npm run doctor` to check everything in one go.
+Run `npm run doctor` to check everything in one go. You do not have to: when Stratos starts it looks for the Salesforce CLI, Java and PMD itself. Anything missing is named on the Dashboard banner and on **Settings > Connections**, with the steps and commands for your operating system (see *Connections* below).
 
 ## 2. Quick start
 
@@ -60,6 +60,30 @@ The first page shows one button, **Continue with Cursor**. It opens the Cursor s
 ### Sharing the folder
 Copy the folder **without** `data/` and `node_modules/`, then on the other computer run `npm install`, `sf org login web` for their orgs and `npm start`. They sign in with their own Cursor account. `data/` holds your reports and settings, so do not include it. Nothing in the project holds a password or token.
 
+### Hosting the web page (Vercel or any static host)
+The screens can be hosted as an ordinary website while everything that does the work (Cursor, the Salesforce CLI, PMD, your orgs) stays on each person's own computer. The hosted page talks to the Stratos running on the visitor's computer at `http://127.0.0.1:4317`. Next.js is not needed: the page is a plain Vite and React build.
+
+**Put the page on Vercel without Git** (the project folder has a `vercel.json` and a `.vercelignore`, so `data/`, the server and everything private are never uploaded):
+1. Once: `npx vercel login`. Sign in with the account you want to own the site.
+2. From the Stratos folder run `npm run deploy:web`. The first time it asks a few questions: accept the defaults and keep the project name. It prints the site address, for example `https://stratos-abc.vercel.app`.
+3. After every change, run `npm run deploy:web` again. The Vercel dashboard does not take a zip, so without Git each update is one command. Connecting a Git repository is the only way to publish automatically on every change.
+4. Vercel's site settings, if you prefer the dashboard: *Root Directory* `client`, or leave it empty. Either works because both folders have a config.
+
+**No Vercel account or no CLI access:** run `npm run build:web`, then upload or zip the folder `client/dist` to any static host (Netlify Drop, Azure Static Web Apps or a storage account's static website, an internal web server).
+
+**On each person's computer** start Stratos with the hosted address allowed. Nothing is allowed by default, and only exact addresses work:
+- Windows PowerShell: `$env:STRATOS_ALLOWED_ORIGINS = "https://stratos-abc.vercel.app"; npm run serve`
+- Mac or Linux: `STRATOS_ALLOWED_ORIGINS=https://stratos-abc.vercel.app npm run serve`
+
+The hosted page shows the exact command, with the right address filled in, when it cannot reach Stratos (*Start Stratos on this computer*), and a separate message when Stratos is running but was started without the address.
+
+How it works and what it does not do:
+- The page signs in through that local Stratos with Cursor, exactly as before. Because the page and Stratos are on different addresses, the session travels as a bearer token kept in the browser (`localStorage`, key `hub.token`) instead of a cookie. Stratos adds CORS headers only for the listed addresses. Any other website is refused, including its preflight request.
+- Stratos must be started by each person. The Cursor app window does not need to be open: Stratos uses the Cursor SDK and the Cursor sign-in, not the app. The terminal running Stratos has to stay open while the page is used.
+- Browsers allow a hosted `https` page to call `127.0.0.1`. Chrome and Edge may ask once to let the site reach other apps on the device: choose Allow. Safari is stricter and may block it. Use Chrome or Edge.
+- Anything saved (reports, settings) is on the person's own computer in `data/`, not on Vercel. Vercel's free Hobby plan is for non-commercial use. Check what your company allows before putting a work tool there.
+- `STRATOS_ALLOWED_ORIGINS` is separate from team hosting below. Do not list a site you do not control.
+
 ### Hosting for a team
 Set environment variables and start the server. It then listens on all addresses, and every request needs a Cursor sign-in.
 
@@ -72,6 +96,7 @@ Set environment variables and start the server. It then listens on all addresses
 | `STRATOS_SESSION_HOURS` | Sign-in lifetime, default 24 |
 | `STRATOS_DATA_DIR` | Where workspaces are stored, for example a mounted disk. Default is `./data` |
 | `PORT` / `HOST` | Port (default 4317) and address |
+| `STRATOS_ALLOWED_ORIGINS` | Comma list of exact website addresses (such as `https://stratos-abc.vercel.app`) that may use this Stratos from the browser, when the web page is hosted elsewhere. Empty by default, which allows none. See *Hosting the web page* |
 | `STRATOS_COOKIE_SECURE=1` | Force the `Secure` cookie flag. It is also set automatically behind an HTTPS proxy that sends `X-Forwarded-Proto` |
 | `STRATOS_ADMIN_PASSWORD` | Optional. Enables the hidden `POST /api/auth/admin` route for automation. The login page never shows it. Off when unset |
 | `STRATOS_SECRET` | Key used to encrypt saved Jira tokens. Default is a random key in `data/system/secret.key`. Set it when several servers share one data folder |
@@ -90,21 +115,27 @@ What a hosted server needs and how it behaves:
 
 ## 3. Using Stratos
 
-1. **Home**
-   - A greeting with a short description of what Stratos does, and chips: orgs live, **Cursor connected**, Cursor plan and AI tokens this month.
-   - Jobs running on the server (gates, test cases, validations) with their current step.
-   - *Start something* tiles, generic and not tied to an org.
-   - **Focus on an org**: nothing is selected by default. Pick a connected org from the dropdown to see its latest deployment gate, last feature validation (or readiness, for clouds that have a readiness document), drift since the last compare, activity, what needs attention and recent runs on that org.
-   - *Best practices & insights* tiles, your recent runs, *Try these* suggestions, *How Stratos works*, and **Effort saved**: a donut with a ring per activity. Saved time is an estimate. *By hand* is the midpoint of a per-item range plus fixed overhead (for example 2-5 min per automated readiness check + 10-20 min write-up; manual readiness items are not counted; 3-8 min per health check; 3-8 min per PMD file; 4-10 min per story). *With Stratos* is the measured run time plus review time, which grows with the number of findings to read. Each activity shows its basis; the ranges are in `MANUAL` in `server/lib/reports.js`.
+1. **Dashboard** (the first menu item, the page Stratos opens on)
+   - An insight page, not a launcher. Pick **All orgs** or one org, and a period of 7, 30 or 90 days. Everything below follows that choice.
+   - **Setup banner**: appears when the Salesforce CLI, Java or PMD is missing on this computer and links to *Connections*, which explains exactly what to install.
+   - **Five KPIs** with a trend line and a change against the previous period: runs, pass rate, items needing attention, time saved and orgs live.
+   - **Run activity**: stacked columns per day (per week for 90 days) split into passed, needs a look and failed. **Outcomes** is a donut of the same split.
+   - **Quality trend**: lines for org health, readiness, feature validation and gate test coverage over time, drawn from the scores each run already holds.
+   - **Deployment gate**: the latest go or no-go with its coverage, plus a strip of the last twelve gates.
+   - **Needs attention**: the latest result of each check that did not pass (failed gates, failed validations, health findings, drift, expired org sessions, errors this week, missing tools), failed items first.
+   - **Where time was saved** (an estimate, see below) and the AI tokens used this month, a **Salesforce release** reminder from Pulse, and **Orgs at a glance**: health, last gate, last validation and last activity for each connected org. Click a row to focus the dashboard on that org.
+   - **Recent activity** with a result badge, and **Launchpad** links to the deployment gate, org readiness (Life Sciences only), compare and the post-deployment check. Those four have no menu item of their own.
+   - Passed, failed and needs a look are decided the same way here and in the Logs, by `runOutcome` in `client/src/lib.js`: a gate fails when it is not approved, a validation when a case fails, a health scan when a check fails, a readiness check when items are not ready, a PMD scan when its quality gate fails, a post-deployment check when components are missing. An org comparison with differences, and a validation with only blocked cases, count as *needs a look*.
+   - *Saved time* is an estimate. *By hand* is the midpoint of a per-item range plus fixed overhead (for example 2-5 min per automated readiness check + 10-20 min write-up; manual readiness items are not counted; 3-8 min per health check; 3-8 min per PMD file; 4-10 min per story). *With Stratos* is the measured run time plus review time, which grows with the number of findings to read. Each activity shows its basis; the ranges are in `MANUAL` in `server/lib/reports.js`.
    - If no org is connected, a card links to Connected orgs.
-2. **Choosing a cloud**: on first use the top-bar pill shows **Select a cloud**. Readiness appears in the menu only for Life Sciences; other clouds use Compare and the scans.
+2. **Choosing a cloud**: on first use the top-bar pill shows **Select a cloud**. Readiness appears in the menu only for Life Sciences; other clouds use Compare and the scans. Org readiness, Compare and the Deployment gate open from *Launchpad* on the Dashboard.
 3. **Org readiness** (Life Sciences)
    - **Readiness document**: the bar at the top shows the document in use. Pick another version, or **Upload** a new prerequisites file (CSV / Excel / Word, see *Template*); it is matched to built-in checks and saved as a new version, so a new readiness standard does not overwrite the old one.
    - Tick prerequisites (dependencies are added automatically), set inputs, pick an org and click **Run validation**. **Score** = ready / (total - manual).
    - Errors are listed in a red panel and in every export. **Fix** applies an automated remediation after you confirm.
    - **Deploy**: after a validation, the deploy panel lists what would be applied. It is blocked while issues exist; tick **Partial deploy** to apply only what can be deployed. Each deployment is saved as its own report (applied, failed, held back, readiness after) and re-validates the org.
    - **Show last result** re-opens the latest run with all export options.
-4. **PMD code scan** (*Best practices > PMD code scan*)
+4. **PMD code scan** (*Best practices > Overview*, then the PMD tile)
    - **Ruleset**: tick built-in categories (the default is *Stratos recommended*), and/or upload your own PMD 7 ruleset XML.
    - **Code**:
      - Upload `.cls`, `.trigger`, `.page`, `.component`, `.js` or `.html` files, or a `.zip` of `force-app`.
@@ -148,11 +179,11 @@ What a hosted server needs and how it behaves:
     - Approved only when every step passed or was not needed. Nothing is deployed. The result is a report with steps, reasons, coverage per class, component errors and failed tests.
     - Every step is saved in `data/users/<id>/jobs/`, including the Salesforce deploy id, so a refresh shows the same job and a server restart picks up the running Salesforce job instead of starting again.
     - Not converted yet in source format: objects, fields and static resources. Use a Metadata API zip or the org option for those.
-11. **Test Case Generator** (*Quality*)
+11. **Test Case Generator** (*Quality > Overview*, then its tile)
     - **Connect Jira** once: Jira Cloud uses your email and an API token, Server or Data Center a personal access token. The token is tested, encrypted (AES-256-GCM) and saved in your own workspace only.
     - Enter a story number (or paste a story), optionally pick an org so Cursor sees the real custom object names, choose how many cases and a focus.
     - Cursor writes positive, negative, boundary and security cases with persona, preconditions, steps and expected result. Download the **Excel** workbook (Test cases sheet with empty Status and Notes columns, plus a Story sheet), Word, PDF or CSV, or click **Validate in an org**.
-12. **Validate feature** (*Quality*)
+12. **Validate feature** (*Quality > Overview*, then its tile)
     - Pick the org, optionally a username to run as, and upload the test cases (the Test cases Excel works as is, or any sheet with ID, Title, Steps and Expected result columns), or choose test cases written by Stratos.
     - Steps: read the cases, connect as the user (profile, role, permission sets), Cursor plans read-only checks per case, Stratos runs them, Cursor judges every case, then Cursor writes recommendations.
     - Checks: object and field exist, object and field access for that user, record types, active flows, triggers, validation rules and Apex classes, custom permissions, and SELECT queries (limit 20).
@@ -160,11 +191,12 @@ What a hosted server needs and how it behaves:
     - Stratos reads the org and never changes it. It does not click through the UI yet, so cases that can only be proven in the UI are marked as needing a manual run. UI end-to-end testing is on the roadmap.
 13. **Activity** (*Insights*): your own timeline of sign-ins, runs, jobs, Cursor requests (model, tokens and the start of the question) and every change you made, grouped by day. Stored in `logs/activity.log` in your workspace.
 14. **Roadmap** (*Insights*): planned work as a road, with no dates. At the end of the road, **More ideas welcome** opens a form. It shows who is sending it (name and email from the sign-in), a category (High Value, Good to Have, Nice to Have, Exploratory Idea, with its meaning shown underneath) and a box for the idea. Ideas from everyone are appended to `data/system/ideas.jsonl` (one JSON object per line: time, user, email, category, text) so the owner can read them, and each one is also noted in the sender's Activity.
-15. **Connections**: status of the Salesforce CLI, the Cursor plan, AI sign-in, Java and PMD. Orgs are managed only on *Connected orgs*. *PMD code analyzer* means Stratos found its own PMD 7 copy (from Salesforce Code Analyzer or `HUB_PMD_HOME`) and Java on the machine that runs Stratos. It is not read from Cursor. Results are cached and re-checked in the background, so the page opens instantly. **Integrations**: Jira shows whether you connected it on the Test cases page. SharePoint and GitHub are coming soon, and **Connect** only opens the service's login in a new browser tab.
+15. **Connections**: status of the Salesforce CLI, the Cursor plan, AI sign-in, Java and PMD. Orgs are managed only on *Connected orgs*. **When something is missing on this computer**, its card says what Stratos found (for example *PMD was not found on this computer, so code scans cannot run*), which features need it, the steps and the commands for this operating system (with a copy button), and a download link. Press **Connect** to look again once it is installed; the card then turns green, or says *Still not found*. Install the tool, then restart Stratos so it sees the new `PATH`. Until then the *PMD code scan* page shows *PMD is not connected on this computer* with a link to Connections, its tile on *Best practices* shows *Needs setup*, and the Dashboard shows the setup banner. The same checks run for every person on their own computer, so a copy of Stratos sent to a colleague tells them what they still need. *PMD code analyzer* means Stratos found its own PMD 7 copy (from Salesforce Code Analyzer or `HUB_PMD_HOME`) and Java on the machine that runs Stratos. It is not read from Cursor. Results are cached and re-checked in the background, so the page opens instantly. **Integrations**: Jira shows whether you connected it on the Test cases page. GitHub is coming soon, and **Connect** only opens the service's login in a new browser tab. **SharePoint folders** are described next.
+    - **SharePoint folders**: connect as many folders as you need, each with a purpose: *Readiness documents* (Excel, CSV, Word), *Story sizing* (Excel, CSV, Word), *PMD rulesets* (XML), *Reports* (Stratos copies each finished Word report to `Stratos/<org>/<kind>`) or *Other files*. A folder is given as a **SharePoint link** (the address from the browser bar, which Stratos turns into the matching folder on this computer using what the OneDrive app records about each synced library), a **path**, or with **Browse**, which lists only the folders OneDrive keeps on this computer. **Check** shows what Stratos found before you connect. Each connected folder lists its files as *Ready*, *Syncing* or *Skipped* with the reason. A file is *ready* only when it has a supported type, is not empty or temporary (`~$…`) and has not changed for 15 seconds. Sharing links that start with `/:f:/` hide the folder path and are refused with an explanation. The OneDrive app does the uploading and downloading, so no Microsoft sign-in is needed. Each person syncs the library once on their own computer, and hosted servers cannot use this. The panel stays hidden until you click the **SharePoint** card, and your connected folders are saved per person, so they are still there after you sign out and in. **Org readiness** reads from them: the **SharePoint** button next to *Upload new document* lists every connected folder alphabetically; pick one and Stratos shows *Fetching prerequisites…*, reads the newest ready file in that folder, turns it into the readiness document in use (the bar then names the SharePoint folder instead of *built-in*) and sends a notification when it is loaded. Choosing an unchanged file again reuses the version already loaded. Using Story sizing and PMD folder files comes next, once the real files exist.
 16. **Connected orgs** (left menu): Stratos only offers orgs you *connect*, a subset of your CLI logins. Status shows *Connected*, *Session expired* or *Not found in CLI*.
 17. **Plan & usage** (left menu): the Cursor plan (Enterprise gets a gold card), activities, API calls, AI tokens, **effort saved by activity**, a heat map and the activity log.
 18. **Reports**: filter by kind. Each row has **Export** (Word, PDF, image, CSV, plus Excel for test cases and validations) next to Delete.
-19. **Error log** (*Reports > Error log*): failed requests, server errors and browser errors with time, source, org and details. Export CSV or clear. Kept in `data/logs/errors.json` (newest 500, secrets scrubbed).
+19. **Logs** (*Workspace > Logs*, replaces the Error log): one list of everything Stratos did. Every run appears with its result, together with the errors and warnings that did not make a report (failed requests, server errors, browser errors). Filter by **All, Passed, Failed or Warnings** (each with a count), by type, by time (24 hours, 7 or 30 days) and by text. Click a run to open its report, or an error for its details. **Export CSV** saves what the filters show; **Clear errors** removes only the logged errors and warnings and keeps your runs. Errors are kept in `data/logs/errors.json` (newest 500, secrets scrubbed).
 20. **Top-right menu**: Appearance (Light / Dark / Dim / Auto, accents, density, text size, reduce motion) and Notifications. A banner appears when the internet or a Salesforce call is slow or offline.
 
 ## 4. Architecture
@@ -301,6 +333,8 @@ npm run dev        # terminal 2: Vite dev server on :5173 with hot reload
 | GET | `/api/connections?refresh=1`, `/api/insights?refresh=1` | |
 | GET / POST / DELETE | `/api/auth/session`, `/api/auth/login`, `/api/auth/login/:id`, `/api/auth/logout`, `/api/auth/admin` | public. Admin takes `{ password? }`. Every other `/api` route answers 401 `{ code: 'auth' }` without a sign-in |
 | POST | `/api/gate` | `{ target, source:'zip'\|'org', zip?{name,content}, sourceOrg?, manifest?{name,content}, tests?, threshold? }` starts a deployment gate job |
+| POST | `/api/clouds/:id/catalogs/sharepoint` | Read the newest ready file of a connected folder (`{folderId, file?}`) and make it the readiness document in use |
+| GET / POST / DELETE | `/api/sharepoint`, `/api/sharepoint/browse?path=`, `/api/sharepoint/check`, `/api/sharepoint/folders`, `/api/sharepoint/folders/:id` | SharePoint folders: status with the files in each, folder picker (synced folders only), try a link or path `{ input, purpose }`, connect `{ name?, purpose: 'readiness'\|'pmd'\|'reports'\|'other', input }`, disconnect |
 | GET / POST / DELETE | `/api/jira`, `/api/jira/issue/:key` | connect `{ base, authType:'cloud'\|'server', email?, token }`, read a story |
 | POST | `/api/qa/testcases`, `/api/qa/validate` | `{ jiraKey \| story{title,text}, org?, count?, focus? }` and `{ org, runAs?, cases?{name,content} \| fromRun }` start jobs |
 | GET / POST / DELETE | `/api/jobs?kind=`, `/api/jobs/:id`, `/api/jobs/:id/cancel`, `/api/jobs/:id/retry` | follow, cancel, re-run or delete a job |
@@ -315,7 +349,7 @@ npm run dev        # terminal 2: Vite dev server on :5173 with hot reload
 - **Sign-in**: sessions are random 256-bit tokens held in server memory. In hosted mode only emails on the allow list get in, and a Cursor account that shares no email is refused. The Cursor key is never sent to the browser.
 - **Data**: each person's folder is chosen by the server from their Cursor account, never from a request, so one person cannot read another's reports.
 - **Salesforce**: sessions come from the Salesforce CLI, and Stratos never stores passwords or tokens. Validation, scans, compares and health checks are read-only. Only **Fix** and **Deploy** write to an org, after you confirm, and both are saved as reports.
-- **Integrations**: the Jira token is encrypted with AES-256-GCM and saved in your own workspace (`data/`, never in the project files), only used to read issues and never sent to the browser. Hosted servers accept only `https` Jira addresses on public hosts unless listed in `STRATOS_JIRA_HOSTS`. SharePoint and GitHub only open the provider's login page.
+- **Integrations**: the Jira token is encrypted with AES-256-GCM and saved in your own workspace (`data/`, never in the project files), only used to read issues and never sent to the browser. Hosted servers accept only `https` Jira addresses on public hosts unless listed in `STRATOS_JIRA_HOSTS`. GitHub only opens the provider's login page. SharePoint uses no login: Stratos reads and writes the folders OneDrive syncs to this computer. The folder picker refuses any folder outside those synced folders, and a hosted server turns SharePoint folders off.
 - **Gate and validation**: the deployment gate only runs check-only deploys. Validate feature only reads (describe, permission queries and SELECT queries capped at 20 rows).
 - **Admin route**: off unless `STRATOS_ADMIN_PASSWORD` is set. When on, it is compared in constant time with a lock-out after 5 failures, and the login page does not link to it.
 - **Certificates**: Stratos adds the operating system's trusted certificates to Node and never turns certificate checks off.

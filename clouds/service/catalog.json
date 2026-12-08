@@ -1,0 +1,283 @@
+{
+  "id": "service",
+  "name": "Service Cloud",
+  "source": "Salesforce Service Cloud implementation guide (Salesforce Help) and common go-live checklists",
+  "version": "1.0.0",
+  "sections": [
+    { "id": "users", "name": "Users & licenses" },
+    { "id": "cases", "name": "Case management" },
+    { "id": "channels", "name": "Channels" },
+    { "id": "omni", "name": "Omni-Channel routing" },
+    { "id": "knowledge", "name": "Knowledge" },
+    { "id": "entitlements", "name": "Entitlements & SLAs" },
+    { "id": "console", "name": "Agent productivity" },
+    { "id": "security", "name": "Security & quality" }
+  ],
+  "items": [
+    {
+      "id": "service-users",
+      "section": "Users & licenses",
+      "title": "Service Cloud users",
+      "summary": "Agents need the Service Cloud User feature license to use the Service Console.",
+      "setupPath": "Setup > Users > [user] > Service Cloud User",
+      "steps": ["Tick Service Cloud User on every agent's user record.", "Assign a support profile or permission set group."],
+      "keywords": ["service cloud user", "agent", "feature license"],
+      "checks": [
+        { "label": "Users with the Service Cloud feature license", "type": "soqlCount", "query": "SELECT COUNT() FROM User WHERE IsActive = true AND UserPermissionsSupportUser = true", "min": 1,
+          "passMsg": "{n} active Service Cloud user(s)", "failMsg": "No active users have the Service Cloud User feature license" }
+      ]
+    },
+    {
+      "id": "support-queues",
+      "section": "Users & licenses",
+      "title": "Support queues",
+      "summary": "Queues hold unassigned cases for each team or tier.",
+      "setupPath": "Setup > Users > Queues",
+      "steps": ["Create a queue per support team (for example Tier 1, Tier 2, Billing).", "Add Case as a supported object and add members."],
+      "keywords": ["queue", "case queue", "support team"],
+      "checks": [
+        { "label": "Case queues exist", "type": "soqlCount", "query": "SELECT COUNT() FROM QueueSobject WHERE SobjectType = 'Case'", "min": 1, "passMsg": "{n} queue(s) accept cases", "failMsg": "No queues accept cases" }
+      ]
+    },
+    {
+      "id": "case-fields",
+      "section": "Case management",
+      "title": "Case fields & statuses",
+      "summary": "Origin, Priority, Status and Reason drive routing, SLAs and reporting.",
+      "setupPath": "Setup > Object Manager > Case > Fields & Relationships",
+      "steps": ["Agree the Status, Origin, Priority and Reason values.", "Mark the right statuses as Closed."],
+      "keywords": ["case status", "case origin", "case priority", "case reason"],
+      "checks": [
+        { "label": "Standard case fields available", "type": "fieldsExist", "object": { "name": "Case" }, "fields": ["Origin", "Priority", "Status", "Reason"] },
+        { "label": "Closed statuses defined", "type": "soqlCount", "query": "SELECT COUNT() FROM CaseStatus WHERE IsClosed = true", "min": 1, "passMsg": "{n} closed case status(es)", "failMsg": "No closed case status" }
+      ]
+    },
+    {
+      "id": "support-process",
+      "section": "Case management",
+      "title": "Support processes & record types",
+      "optional": true,
+      "summary": "Separate support processes when teams use different case lifecycles.",
+      "setupPath": "Setup > Feature Settings > Service > Support Processes",
+      "dependsOn": ["case-fields"],
+      "steps": ["Create a support process per team with its subset of statuses.", "Create case record types that use each process."],
+      "keywords": ["support process", "case record type"],
+      "checks": [
+        { "label": "Custom support process", "type": "soqlCount", "kind": "heuristic", "query": "SELECT COUNT() FROM BusinessProcess WHERE TableEnumOrId = 'Case' AND IsActive = true", "min": 1, "passMsg": "{n} active support process(es)", "failMsg": "No custom support process (the master process is used)" }
+      ]
+    },
+    {
+      "id": "case-assignment",
+      "section": "Case management",
+      "title": "Case assignment rule",
+      "summary": "Routes new cases to queues or agents when Omni-Channel is not used for routing.",
+      "setupPath": "Setup > Feature Settings > Service > Case Assignment Rules",
+      "dependsOn": ["support-queues"],
+      "steps": ["Create a case assignment rule with entries per origin, product or priority.", "Activate the rule."],
+      "keywords": ["case assignment", "assignment rule", "case routing"],
+      "checks": [
+        { "label": "Active case assignment rule", "type": "soqlCount", "query": "SELECT COUNT() FROM AssignmentRule WHERE SobjectType = 'Case' AND Active = true", "min": 1, "passMsg": "Case assignment rule is active", "failMsg": "No active case assignment rule" }
+      ]
+    },
+    {
+      "id": "escalation",
+      "section": "Case management",
+      "title": "Escalation & auto-response rules",
+      "summary": "Escalate aging cases and acknowledge customers automatically.",
+      "setupPath": "Setup > Feature Settings > Service > Escalation Rules / Auto-Response Rules",
+      "steps": ["Create and activate an escalation rule.", "Create an auto-response rule with branded email templates."],
+      "keywords": ["escalation rule", "auto-response", "case escalation"],
+      "checks": [
+        { "label": "Escalation and auto-response configured", "type": "manual", "detail": "Confirm an escalation rule and an auto-response rule are active and tested." }
+      ]
+    },
+    {
+      "id": "email-to-case",
+      "section": "Channels",
+      "title": "Email-to-Case",
+      "summary": "Turns support emails into cases and threads replies.",
+      "setupPath": "Setup > Feature Settings > Service > Email-to-Case",
+      "dependsOn": ["case-fields"],
+      "steps": ["Enable Email-to-Case and On-Demand Email-to-Case.", "Add routing addresses and verify them.", "Set up forwarding from the support mailbox."],
+      "keywords": ["email-to-case", "routing address", "support email"],
+      "checks": [
+        { "label": "Email-to-Case enabled", "type": "metadataSetting", "metadataType": "CaseSettings", "fullName": "Case", "expect": { "emailToCase.enableEmailToCase": "true" } },
+        { "label": "Routing address verified", "type": "manual", "detail": "Confirm each routing address is verified and mail forwarding works." }
+      ]
+    },
+    {
+      "id": "web-to-case",
+      "section": "Channels",
+      "title": "Web-to-Case",
+      "optional": true,
+      "summary": "Captures cases from a website support form.",
+      "setupPath": "Setup > Feature Settings > Service > Web-to-Case",
+      "dependsOn": ["case-fields"],
+      "steps": ["Enable Web-to-Case and choose the default case origin and owner.", "Generate the HTML form."],
+      "keywords": ["web-to-case", "web form", "support form"],
+      "checks": [
+        { "label": "Web-to-Case enabled", "type": "metadataSetting", "metadataType": "CaseSettings", "fullName": "Case", "expect": { "webToCase.enableWebToCase": "true" } }
+      ]
+    },
+    {
+      "id": "messaging",
+      "section": "Channels",
+      "title": "Messaging & chat",
+      "optional": true,
+      "summary": "Messaging for In-App and Web, WhatsApp or SMS channels.",
+      "setupPath": "Setup > Messaging Settings",
+      "dependsOn": ["omni-channel"],
+      "steps": ["Create a messaging channel.", "Deploy the embedded messaging snippet to the website."],
+      "keywords": ["messaging", "chat", "whatsapp", "sms", "embedded service"],
+      "checks": [
+        { "label": "Messaging channel exists", "type": "soqlCount", "query": "SELECT COUNT() FROM MessagingChannel", "min": 1, "unavailableMsg": "Messaging is not enabled in this org", "passMsg": "{n} messaging channel(s)", "failMsg": "No messaging channels" }
+      ]
+    },
+    {
+      "id": "omni-channel",
+      "section": "Omni-Channel routing",
+      "title": "Omni-Channel enabled",
+      "summary": "Pushes work to available agents based on capacity and skills.",
+      "setupPath": "Setup > Feature Settings > Service > Omni-Channel Settings",
+      "dependsOn": ["service-users"],
+      "steps": ["Enable Omni-Channel.", "Create a service channel for Case."],
+      "keywords": ["omni-channel", "omni channel", "service channel", "routing"],
+      "checks": [
+        { "label": "Omni-Channel enabled", "type": "metadataSetting", "metadataType": "OmniChannelSettings", "fullName": "OmniChannel", "expect": { "enableOmniChannel": "true" } },
+        { "label": "Service channel for cases", "type": "soqlCount", "query": "SELECT COUNT() FROM ServiceChannel WHERE RelatedEntity = 'Case'", "min": 1, "unavailableMsg": "Omni-Channel is not enabled in this org", "passMsg": "Case service channel exists", "failMsg": "No service channel for Case" }
+      ],
+      "fix": { "type": "updateSettings", "description": "Enable Omni-Channel.", "metadataType": "OmniChannelSettings", "fullName": "OmniChannel", "values": { "enableOmniChannel": "true" } }
+    },
+    {
+      "id": "omni-routing",
+      "section": "Omni-Channel routing",
+      "title": "Routing configurations & presence",
+      "summary": "Routing configs, presence statuses and presence configurations control who gets what work.",
+      "setupPath": "Setup > Routing Configurations / Presence Statuses / Presence Configurations",
+      "dependsOn": ["omni-channel", "support-queues"],
+      "steps": ["Create a routing configuration and link it to each support queue.", "Create presence statuses (Available, Busy) and a presence configuration with capacity.", "Give agents access to the presence statuses."],
+      "keywords": ["routing configuration", "presence status", "capacity", "skills-based routing"],
+      "checks": [
+        { "label": "Routing configuration", "type": "soqlCount", "query": "SELECT COUNT() FROM QueueRoutingConfig", "min": 1, "unavailableMsg": "Omni-Channel is not enabled in this org", "passMsg": "{n} routing configuration(s)", "failMsg": "No routing configuration" },
+        { "label": "Presence statuses", "type": "soqlCount", "query": "SELECT COUNT() FROM ServicePresenceStatus", "min": 1, "unavailableMsg": "Omni-Channel is not enabled in this org", "passMsg": "{n} presence status(es)", "failMsg": "No presence statuses" }
+      ]
+    },
+    {
+      "id": "knowledge",
+      "section": "Knowledge",
+      "title": "Lightning Knowledge",
+      "summary": "Agents and customers find answers from articles. Enabling Knowledge cannot be undone.",
+      "setupPath": "Setup > Feature Settings > Service > Knowledge > Knowledge Settings",
+      "steps": ["Give an admin the Knowledge User feature license.", "Enable Lightning Knowledge (irreversible).", "Configure record types, data categories and article actions."],
+      "keywords": ["knowledge", "lightning knowledge", "article", "data category"],
+      "checks": [
+        { "label": "Knowledge enabled", "type": "metadataSetting", "metadataType": "KnowledgeSettings", "fullName": "Knowledge", "expect": { "enableKnowledge": "true" } },
+        { "label": "Knowledge users", "type": "soqlCount", "query": "SELECT COUNT() FROM User WHERE IsActive = true AND UserPermissionsKnowledgeUser = true", "min": 1, "passMsg": "{n} Knowledge user(s)", "failMsg": "No users have the Knowledge User license" }
+      ]
+    },
+    {
+      "id": "knowledge-content",
+      "section": "Knowledge",
+      "title": "Published articles",
+      "dependsOn": ["knowledge"],
+      "summary": "A starter set of published articles should exist before go-live.",
+      "setupPath": "App Launcher > Knowledge",
+      "steps": ["Import or author the top articles for the most common case reasons.", "Publish them to the right channels."],
+      "keywords": ["published article", "knowledge content"],
+      "checks": [
+        { "label": "Published articles", "type": "soqlCount", "kind": "heuristic", "query": "SELECT COUNT() FROM Knowledge__kav WHERE PublishStatus = 'Online' AND IsLatestVersion = true", "min": 1, "unavailableMsg": "Lightning Knowledge is not enabled", "passMsg": "{n} published article(s)", "failMsg": "No published articles" }
+      ]
+    },
+    {
+      "id": "entitlements",
+      "section": "Entitlements & SLAs",
+      "title": "Entitlement management",
+      "summary": "Tracks support levels and milestone timers for SLAs.",
+      "setupPath": "Setup > Feature Settings > Service > Entitlement Management > Entitlement Settings",
+      "steps": ["Enable Entitlement Management.", "Add the Entitlements related list to account and case layouts."],
+      "keywords": ["entitlement", "sla", "service level"],
+      "checks": [
+        { "label": "Entitlement Management enabled", "type": "metadataSetting", "metadataType": "EntitlementSettings", "fullName": "Entitlement", "expect": { "enableEntitlements": "true" } }
+      ]
+    },
+    {
+      "id": "milestones",
+      "section": "Entitlements & SLAs",
+      "title": "Entitlement processes & milestones",
+      "dependsOn": ["entitlements"],
+      "summary": "Milestones (first response, resolution) measure SLA compliance.",
+      "setupPath": "Setup > Entitlement Management > Entitlement Processes",
+      "steps": ["Create milestones such as First Response and Resolution.", "Create and activate an entitlement process using them."],
+      "keywords": ["milestone", "entitlement process", "first response", "resolution time"],
+      "checks": [
+        { "label": "Active entitlement process", "type": "soqlCount", "query": "SELECT COUNT() FROM SlaProcess WHERE IsActive = true", "min": 1, "unavailableMsg": "Entitlement Management is not enabled", "passMsg": "{n} active entitlement process(es)", "failMsg": "No active entitlement process" }
+      ]
+    },
+    {
+      "id": "service-console",
+      "section": "Agent productivity",
+      "title": "Service Console app",
+      "summary": "A console app with split view, utility bar and case highlights.",
+      "setupPath": "Setup > Apps > App Manager > Service Console",
+      "dependsOn": ["service-users"],
+      "steps": ["Customise the Service Console navigation and utility bar (Omni-Channel, History, Macros).", "Assign the app to support profiles."],
+      "keywords": ["service console", "console app", "utility bar"],
+      "checks": [
+        { "label": "Service Console available", "type": "soqlCount", "kind": "heuristic", "query": "SELECT COUNT() FROM AppMenuItem WHERE Name = 'LightningService'", "min": 1, "passMsg": "Service Console app is available", "failMsg": "Service Console app not found" }
+      ]
+    },
+    {
+      "id": "macros",
+      "section": "Agent productivity",
+      "title": "Macros & quick text",
+      "optional": true,
+      "summary": "Automates repetitive agent steps and standard replies.",
+      "setupPath": "Service Console > Utility bar > Macros",
+      "dependsOn": ["service-console"],
+      "steps": ["Create macros for the most common case actions.", "Create quick text for standard replies."],
+      "keywords": ["macro", "quick text", "canned response"],
+      "checks": [
+        { "label": "Macros exist", "type": "soqlCount", "kind": "heuristic", "query": "SELECT COUNT() FROM Macro", "min": 1, "passMsg": "{n} macro(s)", "failMsg": "No macros yet" },
+        { "label": "Quick text exists", "type": "soqlCount", "kind": "heuristic", "query": "SELECT COUNT() FROM QuickText", "min": 1, "passMsg": "{n} quick text record(s)", "failMsg": "No quick text yet" }
+      ]
+    },
+    {
+      "id": "case-owd",
+      "section": "Security & quality",
+      "title": "Case sharing model",
+      "summary": "Cases are usually private, with access through queues, roles and sharing rules.",
+      "setupPath": "Setup > Security > Sharing Settings",
+      "steps": ["Set the Case org-wide default to Private.", "Add sharing rules for teams that collaborate across queues."],
+      "keywords": ["case sharing", "org-wide default", "private"],
+      "checks": [
+        { "label": "Case org-wide default is Private", "type": "sharingModel", "objects": [{ "name": "Case", "internal": "Private" }] }
+      ]
+    },
+    {
+      "id": "csat",
+      "section": "Security & quality",
+      "title": "Customer satisfaction surveys",
+      "optional": true,
+      "summary": "Send a survey when a case closes to measure CSAT.",
+      "setupPath": "Setup > Feature Settings > Survey > Survey Settings",
+      "steps": ["Enable Surveys.", "Build a CSAT survey and send it from a flow when a case closes."],
+      "keywords": ["survey", "csat", "customer satisfaction"],
+      "checks": [
+        { "label": "Surveys enabled", "type": "metadataSetting", "metadataType": "SurveySettings", "fullName": "Survey", "expect": { "enableSurvey": "true" } }
+      ],
+      "fix": { "type": "updateSettings", "description": "Enable Surveys.", "metadataType": "SurveySettings", "fullName": "Survey", "values": { "enableSurvey": "true" } }
+    },
+    {
+      "id": "service-dashboards",
+      "section": "Security & quality",
+      "title": "Service reports & dashboards",
+      "summary": "Backlog, first-response and SLA dashboards for supervisors.",
+      "setupPath": "App Launcher > Reports / Dashboards",
+      "steps": ["Build backlog by queue, cases by origin and SLA compliance reports.", "Create a supervisor dashboard."],
+      "keywords": ["service dashboard", "backlog", "supervisor"],
+      "checks": [
+        { "label": "Dashboards exist", "type": "soqlCount", "kind": "heuristic", "query": "SELECT COUNT() FROM Dashboard", "min": 1, "passMsg": "{n} dashboard(s)", "failMsg": "No dashboards yet" }
+      ]
+    }
+  ]
+}

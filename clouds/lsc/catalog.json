@@ -1,0 +1,570 @@
+{
+  "id": "lsc",
+  "name": "Life Sciences Cloud",
+  "source": "Pre_Requisites_Life_Sciences_cloud_org.pdf",
+  "version": "1.0.0",
+  "sections": [
+    { "id": "users", "name": "Users & permissions" },
+    { "id": "ce-setup", "name": "Customer Engagement setup" },
+    { "id": "org-features", "name": "Org-wide features" },
+    { "id": "person-accounts", "name": "Person accounts" },
+    { "id": "profiles", "name": "Profiles & territories" },
+    { "id": "app", "name": "Data model & Lightning app" },
+    { "id": "package", "name": "Managed package" },
+    { "id": "mobile", "name": "Mobile app (Admin Console)" }
+  ],
+  "items": [
+    {
+      "id": "admin-permsets",
+      "section": "Users & permissions",
+      "title": "Admin user permission sets",
+      "summary": "Assign Life Sciences Commercial Admin and Health Cloud Starter to the admin user.",
+      "setupPath": "Setup > Users > [admin] > Permission Set Assignments",
+      "steps": [
+        "From Setup, search for and select Users, then select your admin user.",
+        "Scroll to Permission Set Assignments and click Edit Assignments.",
+        "Move Health Cloud Starter and Life Sciences Commercial Admin to Enabled Permission Sets and save."
+      ],
+      "keywords": ["life sciences commercial admin", "health cloud starter", "admin user permission set"],
+      "checks": [
+        { "label": "Permission sets exist", "type": "permissionSetsExist", "permissionSets": [
+          { "name": "LifeSciencesCommercialAdmin", "label": "Life Sciences Commercial Admin" },
+          { "name": "HealthCloudStarter", "label": "Health Cloud Starter" } ] },
+        { "label": "Assigned to the connected admin user", "type": "userHasPermissionSets", "permissionSets": [
+          { "name": "LifeSciencesCommercialAdmin", "label": "Life Sciences Commercial Admin" },
+          { "name": "HealthCloudStarter", "label": "Health Cloud Starter" } ] }
+      ],
+      "fix": { "type": "assignPermissionSets", "description": "Assign both permission sets to the connected user.", "permissionSets": [
+        { "name": "LifeSciencesCommercialAdmin", "label": "Life Sciences Commercial Admin" },
+        { "name": "HealthCloudStarter", "label": "Health Cloud Starter" } ] }
+    },
+    {
+      "id": "admin-psl",
+      "section": "Users & permissions",
+      "title": "Admin permission set licenses",
+      "summary": "Health Cloud Starter and Life Sciences Commercial licenses are added automatically when the permission sets are assigned.",
+      "setupPath": "Setup > Users > [admin] > Permission Set License Assignments",
+      "dependsOn": ["admin-permsets"],
+      "steps": ["Scroll to Permission Set License Assignments on the admin user and verify Health Cloud Starter and Life Sciences Commercial are listed."],
+      "keywords": ["permission set license", "life sciences commercial"],
+      "checks": [
+        { "label": "Licenses assigned to admin user", "type": "userHasPermissionSetLicenses", "labels": ["Health Cloud Starter", "Life Sciences Commercial"] }
+      ]
+    },
+    {
+      "id": "user-permsets",
+      "section": "Users & permissions",
+      "title": "Core & persona permission sets",
+      "summary": "Every Life Sciences user needs Life Sciences Core plus a persona permission set.",
+      "setupPath": "Setup > Permission Sets",
+      "steps": [
+        "Assign Life Sciences Core to every Life Sciences user (admins, field sales, KAMs, field medical).",
+        "Assign the persona permission set: Field Sales Representative, Field Medical, Key Account Management or Commercial Admin.",
+        "Add more permission sets depending on the features each user needs, then save."
+      ],
+      "keywords": ["life sciences core", "field sales representative", "field medical", "key account management", "persona"],
+      "checks": [
+        { "label": "Core & persona permission sets exist", "type": "permissionSetsExist", "permissionSets": [
+          { "name": "LifeSciencesCore", "label": "Life Sciences Core" },
+          { "name": "LifeSciencesFieldSalesRepresentative", "label": "Life Sciences Field Sales Representative" },
+          { "name": "LifeSciencesFieldMedical", "label": "Life Sciences Field Medical" },
+          { "name": "LifeSciencesKeyAccountManagement", "label": "Life Sciences Key Account Management" },
+          { "name": "LifeSciencesCommercialAdmin", "label": "Life Sciences Commercial Admin" } ] },
+        { "label": "Life Sciences Core is assigned to users", "type": "soqlCount", "kind": "heuristic",
+          "query": "SELECT COUNT() FROM PermissionSetAssignment WHERE PermissionSet.Name = 'LifeSciencesCore' AND Assignee.IsActive = true",
+          "passMsg": "Life Sciences Core assigned to {n} active user(s)", "failMsg": "Life Sciences Core is not assigned to any active user" },
+        { "label": "Each user has the right persona set", "type": "manual", "detail": "Confirm each user has exactly one persona permission set matching their role." }
+      ],
+      "fix": { "type": "assignPermissionSets", "description": "Assign Life Sciences Core to the connected user.", "permissionSets": [
+        { "name": "LifeSciencesCore", "label": "Life Sciences Core" } ] }
+    },
+    {
+      "id": "digital-exp-permsets",
+      "section": "Users & permissions",
+      "title": "Digital Experience permission sets",
+      "optional": true,
+      "summary": "Optional sets for the presentation player and remote engagement in Digital Experiences.",
+      "setupPath": "Setup > Permission Sets",
+      "steps": ["Assign Access Presentation Player for Digital Experiences and/or Access Remote Engagement for Digital Experiences to the relevant users."],
+      "keywords": ["presentation player", "remote engagement", "digital experience"],
+      "checks": [
+        { "label": "Digital Experience permission sets exist", "type": "permissionSetsExist", "permissionSets": [
+          { "name": "AccessPresentationPlayerDigitalExperience", "label": "Access Presentation Player for Digital Experiences" },
+          { "name": "AccessRemoteEngagementDigitalExperience", "label": "Access Remote Engagement for Digital Experiences" } ] }
+      ]
+    },
+    {
+      "id": "lsce-setup",
+      "section": "Customer Engagement setup",
+      "title": "Life Sciences Customer Engagement turned on",
+      "summary": "Activates foundational Customer Engagement features and unlocks further setup settings.",
+      "setupPath": "Setup > Life Sciences for Customer Engagement Setup",
+      "dependsOn": ["admin-permsets"],
+      "steps": [
+        "From Setup, search for and select Life Sciences for Customer Engagement Setup.",
+        "Turn on Life Sciences Customer Engagement. More settings appear on the page."
+      ],
+      "keywords": ["life sciences for customer engagement setup", "life sciences customer engagement"],
+      "checks": [
+        { "label": "Customer Engagement objects available", "type": "objectsExist", "kind": "heuristic", "objects": [
+          { "name": "ProviderAffiliation", "label": "Provider Affiliation" } ] },
+        { "label": "Setup toggle is on", "type": "manual", "detail": "Confirm the Life Sciences Customer Engagement toggle is on in Setup." }
+      ]
+    },
+    {
+      "id": "rsvp-email",
+      "section": "Customer Engagement setup",
+      "title": "RSVP Email Address",
+      "summary": "Creates the email address that receives iCalendar invitation responses. Required for email administration.",
+      "setupPath": "Setup > Life Sciences for Customer Engagement Setup",
+      "dependsOn": ["lsce-setup"],
+      "steps": ["On the Life Sciences for Customer Engagement Setup page, turn on RSVP Email Address."],
+      "keywords": ["rsvp", "icalendar"],
+      "checks": [{ "label": "RSVP Email Address is on", "type": "manual" }]
+    },
+    {
+      "id": "surveys",
+      "section": "Customer Engagement setup",
+      "title": "Surveys",
+      "summary": "Survey Invitation and Survey Subject objects are used to track customer feedback.",
+      "setupPath": "Setup > Survey Settings",
+      "steps": [
+        "Expand 'Get Your Org Ready to Use Life Sciences Cloud for Customer Engagement' and click Configure Surveys.",
+        "Turn on Surveys.",
+        "Turn on Survey Owners Can Manage Responses. Leave other settings blank."
+      ],
+      "keywords": ["survey", "survey invitation", "survey subject"],
+      "checks": [
+        { "label": "Survey settings", "type": "metadataSetting", "metadataType": "SurveySettings", "fullName": "Survey",
+          "expect": { "enableSurvey": true, "enableSurveyOwnerCanManageResponse": true } },
+        { "label": "Survey objects available", "type": "objectsExist", "objects": [{ "name": "SurveyInvitation" }, { "name": "SurveySubject" }] }
+      ],
+      "fix": { "type": "updateSettings", "description": "Turn on Surveys and Survey Owners Can Manage Responses.", "metadataType": "SurveySettings", "fullName": "Survey",
+        "values": { "enableSurvey": true, "enableSurveyOwnerCanManageResponse": true } }
+    },
+    {
+      "id": "owd-sharing",
+      "section": "Customer Engagement setup",
+      "title": "Organization-wide default sharing",
+      "summary": "The package requires specific sharing defaults to function and keep data secure.",
+      "setupPath": "Setup > Sharing Settings",
+      "dependsOn": ["lsce-setup"],
+      "steps": [
+        "From the Get Your Org Ready section, click Configure Sharing, then Edit.",
+        "Account and Contract: default internal and external access must be Private.",
+        "Case and Opportunity: default internal and external access must be Private.",
+        "Provider Affiliation and Provider Affiliation Product: default internal access Public Read/Write.",
+        "Save and acknowledge the UI messages."
+      ],
+      "keywords": ["organization-wide default", "sharing settings", "configure sharing", "provider affiliation"],
+      "checks": [
+        { "label": "Account, Contract, Case, Opportunity are Private", "type": "sharingModel", "objects": [
+          { "name": "Account", "internal": "Private", "external": "Private" },
+          { "name": "Contract", "internal": "Private", "external": "Private" },
+          { "name": "Case", "internal": "Private", "external": "Private" },
+          { "name": "Opportunity", "internal": "Private", "external": "Private" } ] },
+        { "label": "Provider Affiliation objects are Public Read/Write", "type": "sharingModel", "objects": [
+          { "name": "ProviderAffiliation", "label": "Provider Affiliation", "internal": "ReadWrite" },
+          { "name": "ProviderAffiliationProduct", "label": "Provider Affiliation Product", "internal": "ReadWrite" } ] }
+      ]
+    },
+    {
+      "id": "lsce-features",
+      "section": "Customer Engagement setup",
+      "title": "Customer Engagement sharing features",
+      "summary": "Automatic record sharing based on a user's access to an account or territory.",
+      "setupPath": "Setup > Life Sciences for Customer Engagement Setup > Features",
+      "dependsOn": ["lsce-setup"],
+      "steps": [
+        "Expand the Life Sciences Cloud for Customer Engagement Features section.",
+        "Turn on Account-Based Sharing, Best Contact Time Custom Sharing, Contact Point Social Custom Sharing, Territory-Based Derived Sharing, Parent Territory Product Alignment and Product Hierarchy Business Group Filter."
+      ],
+      "keywords": ["account-based sharing", "territory-based derived sharing", "best contact time", "product hierarchy"],
+      "checks": [{ "label": "All six feature toggles are on", "type": "manual" }]
+    },
+    {
+      "id": "package-settings",
+      "section": "Customer Engagement setup",
+      "title": "Settings for package installation",
+      "summary": "Enables every setting the managed package needs before installation.",
+      "setupPath": "Setup > Life Sciences for Customer Engagement Setup > Verify and Enable Settings",
+      "dependsOn": ["lsce-setup"],
+      "steps": ["From the Get Your Org Ready section, click Verify and Enable Settings.", "Click Enable All, then Close once all settings are on."],
+      "keywords": ["verify and enable settings", "enable all", "package installation"],
+      "checks": [{ "label": "All package settings enabled", "type": "manual" }]
+    },
+    {
+      "id": "inventory-count",
+      "section": "Org-wide features",
+      "title": "Inventory Count",
+      "summary": "Required to track product samples or medical devices with inventory management.",
+      "setupPath": "Setup > Inventory Count Settings",
+      "steps": ["From Setup, search for Inventory Count Settings and turn on Inventory Count."],
+      "keywords": ["inventory count", "samples", "inventory management"],
+      "checks": [
+        { "label": "Inventory Count object available", "type": "objectsExist", "kind": "heuristic", "objects": [{ "name": "InventoryCount", "label": "Inventory Count" }] }
+      ]
+    },
+    {
+      "id": "account-plans",
+      "section": "Org-wide features",
+      "title": "Sales Account Plans",
+      "summary": "Account planning for Key Account Managers.",
+      "setupPath": "Setup > Sales Account Plans",
+      "steps": ["From Setup, search for Sales Account Plans and turn it on."],
+      "keywords": ["sales account plans", "account plan"],
+      "checks": [
+        { "label": "Account Plan object available", "type": "objectsExist", "kind": "heuristic", "objects": [{ "name": "AccountPlan", "label": "Account Plan" }] }
+      ]
+    },
+    {
+      "id": "care-plans",
+      "section": "Org-wide features",
+      "title": "Care Plans",
+      "summary": "Care Plan settings used by Health Cloud components.",
+      "setupPath": "Setup > Care Plan Settings",
+      "steps": ["From Setup, search for Care Plan Settings and turn on Care Plans."],
+      "keywords": ["care plan"],
+      "checks": [
+        { "label": "Care Plan object available", "type": "objectsExist", "kind": "heuristic", "objects": [{ "name": "CarePlan", "label": "Care Plan" }] }
+      ]
+    },
+    {
+      "id": "chatter",
+      "section": "Org-wide features",
+      "title": "Chatter",
+      "summary": "Collaboration network required by the package.",
+      "setupPath": "Setup > Chatter Settings",
+      "steps": ["From Setup, open Chatter Settings. If Enable isn't selected, click Edit, select Enable and save."],
+      "keywords": ["chatter"],
+      "checks": [{ "label": "Chatter enabled", "type": "metadataSetting", "metadataType": "ChatterSettings", "fullName": "Chatter", "expect": { "enableChatter": true } }],
+      "fix": { "type": "updateSettings", "description": "Enable Chatter.", "metadataType": "ChatterSettings", "fullName": "Chatter", "values": { "enableChatter": true } }
+    },
+    {
+      "id": "data-protection",
+      "section": "Org-wide features",
+      "title": "Data protection details in records",
+      "summary": "Compliance features for managing sensitive healthcare data.",
+      "setupPath": "Setup > Data Protection and Privacy",
+      "steps": ["From Setup, open Data Protection and Privacy. If 'Make data protection details available in records' isn't selected, click Edit, select it and save."],
+      "keywords": ["data protection", "privacy", "individual"],
+      "checks": [
+        { "label": "Individual lookup available on Contact", "type": "fieldsExist", "kind": "heuristic", "object": { "name": "Contact" }, "fields": ["IndividualId"] }
+      ]
+    },
+    {
+      "id": "translation-workbench",
+      "section": "Org-wide features",
+      "title": "Translation Workbench",
+      "summary": "Required to support multiple languages. English must be set up with the admin as translator.",
+      "setupPath": "Setup > Translation Language Settings",
+      "steps": [
+        "From Setup, open Translation Language Settings. If Translation Workbench isn't on, click Enable.",
+        "For Language: Edit English if listed, otherwise Add and select English.",
+        "Move the admin user to the selected translators for English and save."
+      ],
+      "keywords": ["translation workbench", "translation language", "translator"],
+      "checks": [
+        { "label": "Translation Workbench enabled", "type": "metadataSetting", "metadataType": "LanguageSettings", "fullName": "Language", "expect": { "enableTranslationWorkbench": true } },
+        { "label": "English configured with admin as translator", "type": "manual" }
+      ],
+      "fix": { "type": "updateSettings", "description": "Enable Translation Workbench.", "metadataType": "LanguageSettings", "fullName": "Language", "values": { "enableTranslationWorkbench": true } }
+    },
+    {
+      "id": "multi-currency",
+      "section": "Org-wide features",
+      "title": "Multi-Currency",
+      "summary": "Required when operating in multiple countries with different currencies. Cannot be turned off once enabled.",
+      "setupPath": "Setup > Company Information",
+      "steps": ["In Setup, open Company Information and click Edit.", "Make sure the currency locale is the default currency you want for current and future records, then enable multiple currencies."],
+      "keywords": ["multi-currency", "multiple currencies", "currency"],
+      "checks": [{ "label": "Multi-Currency enabled", "type": "fieldsExist", "object": { "name": "Account" }, "fields": ["CurrencyIsoCode"] }]
+    },
+    {
+      "id": "state-country",
+      "section": "Org-wide features",
+      "title": "State and Country/Territory Picklists",
+      "summary": "Standardised address data. Existing data must be converted first.",
+      "setupPath": "Setup > State and Country/Territory Picklists",
+      "steps": ["Follow Convert State and Country/Territory Data.", "Follow Enable and Disable State and Country/Territory Picklists."],
+      "keywords": ["state and country", "territory picklists", "country picklist"],
+      "checks": [{ "label": "Picklists enabled", "type": "fieldsExist", "object": { "name": "Account" }, "fields": ["BillingCountryCode", "BillingStateCode"] }]
+    },
+    {
+      "id": "contacts-multi-accounts",
+      "section": "Person accounts",
+      "title": "Contacts to Multiple Accounts",
+      "summary": "Lets a contact relate to multiple accounts. Required for person accounts in Life Sciences Cloud.",
+      "setupPath": "Setup > Account Settings",
+      "steps": ["From Setup, open Account Settings and click Edit.", "Select 'Allow users to relate a contact to multiple accounts' and save."],
+      "keywords": ["contacts to multiple accounts", "relate a contact to multiple accounts"],
+      "checks": [{ "label": "Account Contact Relationship available", "type": "objectsExist", "objects": [{ "name": "AccountContactRelation" }] }]
+    },
+    {
+      "id": "person-accounts",
+      "section": "Person accounts",
+      "title": "Person Accounts",
+      "summary": "Represents Healthcare Professionals (HCPs) as individual people. Cannot be disabled once enabled.",
+      "setupPath": "Setup > Person Accounts",
+      "dependsOn": ["contacts-multi-accounts"],
+      "steps": [
+        "From Setup, open Person Accounts and complete the listed steps.",
+        "Click Check Readiness to confirm prerequisites.",
+        "Click Enable Person Accounts, then Enable on the warning."
+      ],
+      "keywords": ["person account", "healthcare professional", "hcp"],
+      "checks": [
+        { "label": "Person Accounts enabled", "type": "fieldsExist", "object": { "name": "Account" }, "fields": ["IsPersonAccount"] },
+        { "label": "Person account record type exists", "type": "soqlCount", "query": "SELECT COUNT() FROM RecordType WHERE SobjectType = 'Account' AND IsPersonType = true AND IsActive = true", "failMsg": "No active person account record type" }
+      ]
+    },
+    {
+      "id": "admin-profiles",
+      "section": "Profiles & territories",
+      "title": "Custom admin profiles",
+      "summary": "Business Admin and Mobile Admin profiles cloned from System Administrator, assigned to users.",
+      "setupPath": "Setup > Profiles",
+      "inputs": [{ "key": "profiles", "label": "Admin profile names (comma separated)", "default": "Business Admin, Mobile Admin" }],
+      "steps": [
+        "From Setup, open Profiles and click Clone next to System Administrator.",
+        "Name it e.g. Business Admin (no underscores) and save.",
+        "Repeat for Mobile Admin, then assign the profiles to users."
+      ],
+      "keywords": ["business admin", "mobile admin", "admin profile"],
+      "checks": [{ "label": "Profiles exist and have users", "type": "profilesExist", "names": "$profiles", "requireUsers": true }]
+    },
+    {
+      "id": "user-profiles",
+      "section": "Profiles & territories",
+      "title": "Custom user profiles",
+      "summary": "Persona profiles (e.g. Field Sales Representative, Medical Science Liaison) cloned from Standard User, without View Setup.",
+      "setupPath": "Setup > Profiles",
+      "inputs": [{ "key": "profiles", "label": "User profile names (comma separated)", "default": "Field Sales Representative, Medical Science Liaison" }],
+      "steps": [
+        "From Setup, open Profiles and click Clone next to Standard User.",
+        "Name the profile per your naming conventions (no underscores).",
+        "Turn off View Setup and Configuration and save.",
+        "Repeat for each persona and assign the profiles to users."
+      ],
+      "keywords": ["field sales representative", "medical science liaison", "standard user", "user profile"],
+      "checks": [{ "label": "Profiles exist without View Setup", "type": "profilesExist", "names": "$profiles", "expect": { "PermissionsViewSetup": false }, "requireUsers": true }]
+    },
+    {
+      "id": "territories",
+      "section": "Profiles & territories",
+      "title": "Sales territories",
+      "summary": "Territory types, an active territory model, a territory hierarchy and user assignments.",
+      "setupPath": "Setup > Territory Settings",
+      "steps": [
+        "From Setup, open Territory Settings. If Sales Territories isn't on, click Enable Sales Territories.",
+        "Create a territory type, a territory model and a hierarchy of territories.",
+        "Activate the territory model.",
+        "After creating users, assign them to territories."
+      ],
+      "keywords": ["territory", "territory model", "sales territories"],
+      "checks": [
+        { "label": "Territory types", "type": "soqlCount", "query": "SELECT COUNT() FROM Territory2Type", "unavailableMsg": "Sales Territories is not enabled", "failMsg": "No territory types defined" },
+        { "label": "Active territory model", "type": "soqlCount", "query": "SELECT COUNT() FROM Territory2Model WHERE State = 'Active'", "unavailableMsg": "Sales Territories is not enabled", "failMsg": "No active territory model" },
+        { "label": "Territories in the active model", "type": "soqlCount", "query": "SELECT COUNT() FROM Territory2 WHERE Territory2Model.State = 'Active'", "unavailableMsg": "Sales Territories is not enabled", "failMsg": "Active model has no territories", "passMsg": "{n} territories in the active model" },
+        { "label": "Users assigned to territories", "type": "soqlCount", "kind": "heuristic", "query": "SELECT COUNT() FROM UserTerritory2Association WHERE Territory2.Territory2Model.State = 'Active'", "unavailableMsg": "Sales Territories is not enabled", "failMsg": "No users assigned to territories yet", "passMsg": "{n} user-territory assignments" }
+      ]
+    },
+    {
+      "id": "account-rt-layouts",
+      "section": "Data model & Lightning app",
+      "title": "Account record types & page layouts",
+      "optional": true,
+      "summary": "Business account record type (e.g. Healthcare Organization) with a layout showing Contact Point and Business License related lists.",
+      "setupPath": "Setup > Object Manager > Account",
+      "inputs": [{ "key": "recordType", "label": "Business record type name", "default": "Healthcare Organization" }],
+      "steps": [
+        "Object Manager > Account > Page Layouts > New, based on Account Layout. Add Contact Point Addresses, Emails, Phones and Business Licenses related lists.",
+        "Account > Record Types > New: Business record type, e.g. Healthcare Organization, Active, available to the right profiles.",
+        "Assign the new page layout to the profiles and save."
+      ],
+      "keywords": ["record type", "page layout", "healthcare organization", "contact point"],
+      "checks": [
+        { "label": "Business record type active", "type": "soqlCount", "query": "SELECT COUNT() FROM RecordType WHERE SobjectType = 'Account' AND IsPersonType = false AND IsActive = true AND Name = '{{recordType}}'", "failMsg": "Record type '{{recordType}}' not found or inactive", "passMsg": "Record type '{{recordType}}' is active" },
+        { "label": "Custom Account page layout", "type": "soqlCount", "kind": "heuristic", "tooling": true, "query": "SELECT Id FROM Layout WHERE TableEnumOrId = 'Account'", "min": 2, "failMsg": "Only the default Account layout exists", "passMsg": "{n} Account page layouts" },
+        { "label": "Related lists on layout", "type": "manual", "detail": "Confirm Contact Point Addresses/Emails/Phones and Business Licenses related lists are on the layout." }
+      ]
+    },
+    {
+      "id": "lightning-app",
+      "section": "Data model & Lightning app",
+      "title": "Life Sciences Lightning app",
+      "summary": "Lightning app with Territory Switcher utility, Customer Engagement navigation items and profile access.",
+      "setupPath": "Setup > App Manager",
+      "dependsOn": ["lsce-setup", "territories"],
+      "inputs": [{ "key": "appName", "label": "App name", "default": "Life Sciences Commercial" }],
+      "steps": [
+        "App Manager > New Lightning App. Name it, add branding, Standard navigation, form factors.",
+        "Utility Items: add Territory Switcher.",
+        "Navigation Items: LSC4CE Accounts (mandatory for Territory Switcher), LSC4CE Calendar, Intelligent Content, Visits, plus persona items (e.g. Account Plans for KAMs).",
+        "Select the user profiles that can access the app and save.",
+        "For each selected profile, set the tab settings of the selected tabs to Default On."
+      ],
+      "keywords": ["lightning app", "app manager", "territory switcher", "navigation items", "life sciences commercial"],
+      "checks": [
+        { "label": "App exists", "type": "soqlCount", "query": "SELECT COUNT() FROM AppMenuItem WHERE Label = '{{appName}}'", "failMsg": "App '{{appName}}' not found", "passMsg": "App '{{appName}}' exists" },
+        { "label": "Utility bar, navigation & tab visibility", "type": "manual", "detail": "Confirm Territory Switcher utility, LSC4CE Accounts tab, profile assignment and Default On tab settings." }
+      ]
+    },
+    {
+      "id": "metadata-sharing-rules",
+      "section": "Data model & Lightning app",
+      "title": "Life Science Metadata sharing rules",
+      "summary": "Read-only sharing for All Internal Users on Life Science Metadata Categories and Records.",
+      "setupPath": "Setup > Sharing Settings",
+      "dependsOn": ["owd-sharing"],
+      "steps": [
+        "Sharing Settings > Manage sharing settings for: Life Science Metadata Categories > New sharing rule.",
+        "Rule type Based on record owner; owned by Public Groups: All Internal Users; share with Public Groups: All Internal Users; Read Only.",
+        "Repeat for Life Science Metadata Records."
+      ],
+      "keywords": ["life science metadata", "sharing rule"],
+      "checks": [
+        { "label": "Sharing rules exist", "type": "sharingRulesExist", "kind": "heuristic", "objects": [
+          { "name": "LifeSciMetadataCategory", "label": "Life Science Metadata Category" },
+          { "name": "LifeSciMetadataRecord", "label": "Life Science Metadata Record" } ] }
+      ]
+    },
+    {
+      "id": "managed-package",
+      "section": "Managed package",
+      "title": "Customer Engagement managed package",
+      "summary": "The lsc4ce managed package, installed after the org-wide prerequisites.",
+      "setupPath": "Setup > Installed Packages",
+      "dependsOn": ["package-settings", "chatter", "translation-workbench", "person-accounts", "surveys"],
+      "steps": ["Complete the prerequisites, then install the Life Sciences Cloud for Customer Engagement managed package."],
+      "keywords": ["managed package", "lsc4ce", "install the managed package"],
+      "checks": [{ "label": "lsc4ce package installed", "type": "packageInstalled", "namespace": "lsc4ce" }]
+    },
+    {
+      "id": "sync-processor-flow",
+      "section": "Mobile app (Admin Console)",
+      "title": "Sync Processor Scheduler flow",
+      "summary": "Clone and activate the Sync Processor Scheduler flow template. The user needs Manage Flows.",
+      "setupPath": "Setup > Flows",
+      "dependsOn": ["managed-package"],
+      "steps": ["From Setup, open Flows and open the Sync Processor Scheduler template.", "In Flow Builder, Save as New Flow with a label and description.", "Save and activate the flow."],
+      "keywords": ["sync processor scheduler", "flow"],
+      "checks": [{ "label": "Cloned flow is active", "type": "flowActive", "labelContains": "Sync Processor" }]
+    },
+    {
+      "id": "mobile-cache-config",
+      "section": "Mobile app (Admin Console)",
+      "title": "Object metadata cache configuration",
+      "summary": "Configure which objects sync to the mobile app, validate them and assign profiles.",
+      "setupPath": "Life Sciences Commercial > Admin Console > Mobile > Object Metadata Cache Configuration",
+      "dependsOn": ["managed-package", "lightning-app"],
+      "steps": [
+        "Click New: unique name, Is Active, object type (Data / Configuration / Data Model Object), object, profiles, delta sync field, one-way sync, attachment download method (Background or Cache), SOQL filter.",
+        "Select records and click Validate. Track lsc4ce.DbSchemaValidatorTestSuite in Application Test Execution until status is Valid.",
+        "Select records, click Assign, choose Profile and submit. Verify with View Assignments."
+      ],
+      "keywords": ["object metadata cache", "metadata cache configuration", "delta sync"],
+      "checks": [{ "label": "Configurations created, validated and assigned", "type": "manual" }]
+    },
+    {
+      "id": "mobile-generate-cache",
+      "section": "Mobile app (Admin Console)",
+      "title": "Generate metadata cache",
+      "summary": "Generate the metadata cache per profile so mobile users receive configuration and translations.",
+      "setupPath": "Life Sciences Commercial > Admin Console > Mobile > Metadata Cache",
+      "dependsOn": ["mobile-cache-config"],
+      "steps": [
+        "Enable Read access for the Metadata Generated platform event and activate the Metadata Active trigger handler.",
+        "Admin Console > Mobile > Metadata Cache > Create New Cache. Select profiles (blank = all), mandatory update date and notification date.",
+        "Refresh until status goes Validating > Published > In Progress > Active."
+      ],
+      "keywords": ["generate metadata cache", "metadata cache", "create new cache"],
+      "checks": [{ "label": "Cache is Active", "type": "manual" }]
+    },
+    {
+      "id": "mobile-app-settings",
+      "section": "Mobile app (Admin Console)",
+      "title": "Mobile application settings",
+      "summary": "Default browser, password type, dashboard refresh limit, App Store URL and feature flags.",
+      "setupPath": "Life Sciences Commercial > Admin Console > Mobile > Application Settings",
+      "dependsOn": ["managed-package"],
+      "steps": [
+        "Select default browser (Chrome, Safari, Edge) and password type (Numeric, Alpha Numeric, Complex Numeric).",
+        "Set dashboard refreshes per hour and the App Store / MDM download URL (https:// or ftp://).",
+        "Choose options: View Online, view reports, background notifications, advanced search, dynamic actions, platform events, hide upgrade prompts, persistent help text, survey branching single page, survey confirmation."
+      ],
+      "keywords": ["application settings", "password type", "view online", "advanced search"],
+      "checks": [{ "label": "Application settings saved", "type": "manual" }]
+    },
+    {
+      "id": "mobile-profile-settings",
+      "section": "Mobile app (Admin Console)",
+      "title": "Profile-based app settings",
+      "summary": "Per-profile (or org default) mobile behaviour: kanban, batch jobs, datetime interval, default app, bulk edit.",
+      "setupPath": "Life Sciences Commercial > Admin Console > Mobile > Profile Based App Settings",
+      "dependsOn": ["managed-package", "lightning-app"],
+      "steps": [
+        "Apply settings to Org Default or a specific Profile (re-do if a profile API name changes).",
+        "Options: kanban view for assessment tasks, block batch jobs during maintenance, datetime interval in minutes, default Lightning app, bulk edit."
+      ],
+      "keywords": ["profile based app settings", "kanban", "bulk edit"],
+      "checks": [{ "label": "Profile settings saved", "type": "manual" }]
+    },
+    {
+      "id": "mobile-ui-settings",
+      "section": "Mobile app (Admin Console)",
+      "title": "Mobile UI settings",
+      "optional": true,
+      "summary": "Custom tabs and static resource components shown in the mobile app, assigned to profiles.",
+      "setupPath": "Life Sciences Commercial > Admin Console > Mobile > UI Settings",
+      "dependsOn": ["managed-package"],
+      "steps": [
+        "New > Mobile UI Type Tab: display name, API name, tab order, profile, Is Active.",
+        "New > Mobile UI Type Static Resource: select or create a static resource, profile, Is Active.",
+        "Select components > Assign > choose profile > Submit."
+      ],
+      "keywords": ["ui settings", "custom tab", "static resource"],
+      "checks": [{ "label": "UI components configured", "type": "manual" }]
+    },
+    {
+      "id": "mobile-translations",
+      "section": "Mobile app (Admin Console)",
+      "title": "Mobile app translations",
+      "optional": true,
+      "summary": "Generate the standard label translations document and include it in a new cache.",
+      "setupPath": "Life Sciences Commercial > Admin Console > Mobile > Metadata Cache",
+      "dependsOn": ["mobile-generate-cache", "translation-workbench"],
+      "steps": ["In Standard Label Translations click Create Standard Label Translations Document and wait for the success notification.", "Generate a new metadata cache for the required profiles."],
+      "keywords": ["standard label translations", "translations"],
+      "checks": [{ "label": "Translations document generated", "type": "manual" }]
+    },
+    {
+      "id": "mobile-sync-settings",
+      "section": "Mobile app (Admin Console)",
+      "title": "Mobile sync settings",
+      "summary": "Org default or per-profile sync limits. Push changes by creating a new metadata cache.",
+      "setupPath": "Life Sciences Commercial > Admin Console > Synchronization > Mobile Sync Settings",
+      "dependsOn": ["managed-package"],
+      "steps": ["Select Org Default or a profile, enter values (see recommended values), save, then create a metadata cache."],
+      "reference": { "columns": ["Setting", "Recommended"], "rows": [
+        ["Related Record Retrieve", "Selected"], ["Mobile Non Wifi Data Limit (MB)", "25"], ["Mobile Offline Days Limit", "30"],
+        ["Mobile Timeout Period (minutes)", "60"], ["Number of Items per Transaction", "10"] ] },
+      "keywords": ["mobile sync settings", "offline days", "non wifi"],
+      "checks": [{ "label": "Values match recommendations", "type": "manual" }]
+    },
+    {
+      "id": "sync-processor-settings",
+      "section": "Mobile app (Admin Console)",
+      "title": "Sync processor settings",
+      "summary": "Grouping, cancellation and retry behaviour for sync transactions.",
+      "setupPath": "Life Sciences Commercial > Admin Console > Synchronization > Sync Processor Settings",
+      "dependsOn": ["managed-package", "sync-processor-flow"],
+      "steps": ["Select processing options and retry attempts (see recommended values), save, then create a metadata cache."],
+      "reference": { "columns": ["Setting", "Recommended"], "rows": [
+        ["Optimize performance by grouping items", "Selected"], ["Cancel sync for deleted records", "Selected"], ["Cancel sync when record isn't found", "Selected"],
+        ["Retry sync for locked rows", "Selected"], ["Number of Retry Attempts", "3"] ] },
+      "keywords": ["sync processor settings", "retry attempts", "locked rows"],
+      "checks": [{ "label": "Values match recommendations", "type": "manual" }]
+    }
+  ]
+}

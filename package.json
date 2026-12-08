@@ -11,6 +11,8 @@
     "start": "node server/index.js --open",
     "serve": "node server/index.js",
     "build": "npm --prefix client install && npm --prefix client run build",
+    "build:web": "node scripts/build-web.js",
+    "deploy:web": "npx vercel deploy --prod",
     "dev": "npm --prefix client run dev",
     "check": "node scripts/selftest.js",
     "doctor": "node scripts/doctor.js"

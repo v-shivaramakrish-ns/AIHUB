@@ -1,0 +1,34 @@
+{
+  "clouds": [
+    { "id": "sales", "name": "Sales Cloud", "tagline": "Leads, opportunities & forecasting", "description": "Lead routing, pipeline, forecasts, products and quotes, data quality and sales analytics.", "status": "active", "icon": "trending", "hue": "blue",
+      "focus": ["Lead assignment & conversion", "Opportunity stages & paths", "Forecasting", "Products, price books & quotes", "Duplicate & matching rules", "Sales dashboards"] },
+    { "id": "service", "name": "Service Cloud", "tagline": "Cases, omni-channel & knowledge", "description": "Case management, Email-to-Case, Omni-Channel routing, Knowledge, entitlements and the Service Console.", "status": "active", "icon": "headset", "hue": "teal",
+      "focus": ["Case assignment & escalation", "Email-to-Case & Web-to-Case", "Omni-Channel routing", "Knowledge", "Entitlements & milestones", "Service Console"] },
+    { "id": "lsc", "name": "Life Sciences Cloud", "tagline": "Customer Engagement org readiness", "description": "Customer Engagement setup, person accounts, territories, the lsc4ce package and the mobile Admin Console.", "status": "active", "icon": "flask", "hue": "violet", "readiness": true,
+      "focus": ["Customer Engagement setup", "Person accounts", "Territories & profiles", "lsc4ce managed package", "Mobile Admin Console"] },
+    { "id": "health", "name": "Health Cloud", "tagline": "Care management & patient data", "description": "Care plans, patient timelines and provider networks.", "status": "soon", "icon": "heart", "hue": "rose" },
+    { "id": "fsc", "name": "Financial Services Cloud", "tagline": "Banking, wealth & insurance", "description": "Households, financial accounts and relationship groups.", "status": "soon", "icon": "bank", "hue": "amber" },
+    { "id": "experience", "name": "Experience Cloud", "tagline": "Portals & digital experiences", "description": "Customer and partner portals, guest access and sharing sets.", "status": "soon", "icon": "globe", "hue": "green" },
+    { "id": "datacloud", "name": "Data Cloud", "tagline": "Unified profiles & activation", "description": "Data streams, identity resolution and activation targets.", "status": "soon", "icon": "layers", "hue": "blue" },
+    { "id": "manufacturing", "name": "Manufacturing Cloud", "tagline": "Sales agreements & forecasting", "description": "Sales agreements, account forecasts and rebates.", "status": "soon", "icon": "grid", "hue": "violet" }
+  ],
+  "jobs": [
+    { "id": "readiness", "name": "Org readiness", "description": "Pick the prerequisites you need and validate a target org against them.", "route": "readiness", "status": "active", "needsCatalog": true },
+    { "id": "compare", "name": "Compare two orgs", "description": "See which components exist in one org but not the other (e.g. DEV vs QA), and whether their content matches.", "route": "compare", "status": "active" },
+    { "id": "post-deploy", "name": "Post-deployment validation", "description": "Upload a package.xml and confirm every component landed in the target org.", "route": "compare/package", "status": "active" },
+    { "id": "files", "name": "Compare metadata files", "description": "Diff two metadata XML files (profiles, permission sets, package.xml).", "route": "compare/files", "status": "active" }
+  ],
+  "bestPractices": [
+    { "id": "pmd", "name": "PMD code scan", "description": "Scan Apex, triggers, Visualforce and LWC with your PMD ruleset. Upload files, pull code from an org or scope it with a package.xml, then download a Word report.", "route": "practices/pmd", "status": "active", "icon": "code", "hue": "violet", "audience": ["Developer", "Architect"] },
+    { "id": "sizing", "name": "Story sizing kit", "description": "Upload requirements and get story points with the reasoning behind each estimate. Edit, total and export for sprint planning.", "route": "practices/sizing", "status": "active", "icon": "ruler", "hue": "amber", "audience": ["Manager", "Architect"] },
+    { "id": "health", "name": "Org health scan", "description": "Architect-level review: test coverage, API versions, legacy automation, trigger patterns, unused code and security posture.", "route": "practices/health", "status": "active", "icon": "activity", "hue": "green", "audience": ["Architect", "Director"] },
+    { "id": "naming", "name": "Naming conventions", "description": "Check API names, labels and descriptions of custom metadata against your standards.", "status": "soon", "icon": "type", "hue": "blue", "audience": ["Developer", "Architect"] },
+    { "id": "access", "name": "Access & permission audit", "description": "Who can modify all data, view setup or export reports. Find profiles that should be permission sets.", "status": "soon", "icon": "lock", "hue": "rose", "audience": ["Architect", "Director"] },
+    { "id": "release", "name": "Release readiness checklist", "description": "Pre-deployment checklist with sign-offs, generated from a package.xml and the target org.", "status": "soon", "icon": "rocket", "hue": "teal", "audience": ["Manager", "Director"] }
+  ],
+  "integrations": [
+    { "id": "jira", "name": "Jira", "category": "Work management", "description": "Create issues for failed checks and push story sizes to backlog items.", "status": "soon", "icon": "grid", "hue": "blue", "loginUrl": "https://id.atlassian.com/login" },
+    { "id": "sharepoint", "name": "SharePoint", "category": "Documentation", "description": "Keep readiness documents and reports in sync across machines from a shared site.", "status": "soon", "icon": "file", "hue": "teal", "loginUrl": "https://login.microsoftonline.com" },
+    { "id": "github", "name": "GitHub", "category": "Source control", "description": "Compare org metadata against a branch and scan pull requests with PMD.", "status": "soon", "icon": "code", "hue": "violet", "loginUrl": "https://github.com/login" }
+  ]
+}

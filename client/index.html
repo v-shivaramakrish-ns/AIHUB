@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Stratos · Salesforce command center</title>
+    <script>
+      try {
+        var p = JSON.parse(localStorage.getItem('hub.prefs') || '{}'), d = document.documentElement.dataset;
+        var t = p.theme || 'system';
+        if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        d.theme = t; d.accent = p.accent || 'blue'; d.density = p.density || 'comfortable'; d.font = p.fontSize || 'default'; d.motion = p.reduceMotion ? 'reduce' : 'full';
+      } catch (e) { document.documentElement.dataset.theme = 'light'; }
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

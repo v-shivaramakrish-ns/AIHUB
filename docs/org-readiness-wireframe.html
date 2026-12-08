@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stratos · Org readiness · Wireframe</title>
+<style>
+  :root {
+    --bg: #eef0f4; --paper: #ffffff; --ink: #1f2430; --mute: #5d6678; --faint: #98a1b3;
+    --line: #3b4252; --soft: #d7dce6; --soft2: #f4f6fa;
+    --ok: #1f8a5b; --bad: #c0392b; --warn: #b8700b; --info: #3a5bd9; --man: #6b7280; --ai: #7a45d6;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
+  p { margin: 0; }
+
+  /* ---------- page chrome ---------- */
+  header.top { position: sticky; top: 0; z-index: 20; background: #fff; border-bottom: 1.5px solid var(--line); }
+  .top-in { max-width: 1480px; margin: 0 auto; padding: 14px 24px 0; }
+  .top-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .eyebrow { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); font-weight: 700; }
+  header h1 { font-size: 22px; letter-spacing: -.02em; }
+  .stamp { font-size: 12px; color: var(--mute); border: 1.5px dashed var(--faint); padding: 4px 10px; border-radius: 6px; margin-bottom: 8px; }
+  .tabs { display: flex; gap: 4px; margin-top: 12px; }
+  .tab { appearance: none; border: 1.5px solid var(--line); border-bottom: 0; background: var(--soft2); padding: 9px 18px; border-radius: 9px 9px 0 0; font: inherit; font-weight: 650; color: var(--mute); cursor: pointer; }
+  .tab[aria-selected="true"] { background: var(--bg); color: var(--ink); position: relative; top: 1.5px; }
+  main { max-width: 1480px; margin: 0 auto; padding: 22px 24px 70px; }
+  .panel[hidden] { display: none; }
+
+  .sec { margin: 0 0 14px; }
+  .sec h2 { font-size: 19px; letter-spacing: -.015em; }
+  .sec p { color: var(--mute); margin-top: 3px; }
+  .block { margin-bottom: 34px; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 14px; background: var(--paper); border: 1.5px solid var(--soft); border-radius: 10px; margin-bottom: 22px; font-size: 12.5px; color: var(--mute); }
+  .legend b { color: var(--ink); }
+
+  /* ---------- chips ---------- */
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 99px; border: 1.5px solid currentColor; white-space: nowrap; background: #fff; }
+  .c-auto { color: var(--info); } .c-man { color: var(--man); border-style: dashed; } .c-rev { color: var(--warn); }
+  .c-ok { color: var(--ok); } .c-bad { color: var(--bad); } .c-blk { color: #7a4fd6; } .c-ai { color: var(--ai); }
+  .tag { display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: .05em; padding: 1px 7px; border-radius: 5px; margin-right: 6px; vertical-align: 1px; }
+  .t-have { background: #dff3e8; color: #166a46; } .t-ext { background: #fff0d1; color: #8a5200; } .t-new { background: #e7defa; color: #5b30b0; }
+
+  /* ---------- swimlane diagram ---------- */
+  .lane-scroll { overflow-x: auto; background: var(--paper); border: 1.5px solid var(--line); border-radius: 12px; padding: 14px; }
+  .lanes { position: relative; display: grid; grid-template-columns: 104px repeat(8, 142px); grid-template-rows: repeat(4, 126px); column-gap: 14px; width: max-content; }
+  .lane-bg { grid-column: 1 / -1; border-radius: 9px; background: var(--soft2); border: 1.5px solid var(--soft); }
+  .lane-bg.l2 { background: #fff; } .lane-bg.l4 { background: #fff; }
+  .lane-name { grid-column: 1; align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding: 0 12px; font-weight: 800; z-index: 1; }
+  .lane-name small { font-weight: 500; color: var(--mute); font-size: 11.5px; }
+  .step { z-index: 1; align-self: center; margin: 8px 0; background: #fff; border: 2px solid var(--line); border-radius: 10px; padding: 9px 11px 10px; min-height: 92px; box-shadow: 3px 3px 0 var(--soft); }
+  .step .n { display: inline-grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 11.5px; font-weight: 800; margin-right: 6px; }
+  .step b { font-size: 13px; }
+  .step p { font-size: 11.8px; color: var(--mute); margin-top: 4px; line-height: 1.4; }
+  .step.ai { border-color: var(--ai); box-shadow: 3px 3px 0 #e1d6f6; } .step.ai .n { background: var(--ai); }
+  .step.org { border-style: dashed; }
+  svg.arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 2; }
+  .arrow-label { font-size: 10.5px; fill: var(--mute); font-family: inherit; }
+  .lane-note { margin-top: 10px; font-size: 12.5px; color: var(--mute); }
+
+  /* ---------- outcome strip ---------- */
+  .outcomes { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .oc { background: var(--paper); border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px; box-shadow: 3px 3px 0 var(--soft); }
+  .oc h4 { font-size: 13.5px; margin: 6px 0 3px; }
+  .oc p { font-size: 12.5px; color: var(--mute); }
+
+  /* ---------- wireframe screens ---------- */
+  .screens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 24px; }
+  .screen-wrap { min-width: 0; }
+  .screen-title { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+  .screen-title .n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 800; font-size: 13px; }
+  .screen-title h3 { font-size: 16px; }
+  .screen-title span.sub { color: var(--mute); font-size: 12.5px; }
+  .screen { position: relative; background: #fff; border: 2px solid var(--line); border-radius: 12px; box-shadow: 5px 5px 0 var(--soft); overflow: hidden; }
+  .win-bar { display: flex; align-items: center; gap: 6px; padding: 7px 12px; background: var(--soft2); border-bottom: 1.5px solid var(--line); }
+  .win-bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); display: block; }
+  .win-bar span { margin-left: 8px; font-size: 11.5px; color: var(--mute); font-family: var(--mono); }
+  .s-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .s-head h4 { font-size: 15px; } .s-head p { font-size: 12px; color: var(--mute); }
+
+  .wf { border: 1.5px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #fff; position: relative; }
+  .wf.dash { border-style: dashed; border-color: var(--faint); background: var(--soft2); }
+  .wf.soft { background: var(--soft2); border-color: var(--soft); }
+  .wf-t { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); font-weight: 750; margin-bottom: 6px; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--line); background: #fff; border-radius: 7px; padding: 4px 11px; font-size: 12px; font-weight: 650; }
+  .btn.pri { background: var(--ink); color: #fff; }
+  .btn.dis { color: var(--faint); border-color: var(--soft); border-style: dashed; }
+  .btn.sm { padding: 2px 8px; font-size: 11px; }
+  .input { border: 1.5px solid var(--soft); border-radius: 7px; padding: 5px 9px; font-size: 12px; color: var(--faint); background: #fff; min-width: 0; }
+  .bar { height: 9px; border-radius: 9px; background: var(--soft); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: repeating-linear-gradient(45deg, var(--line) 0 6px, #656c7d 6px 12px); }
+  .ph { background: repeating-linear-gradient(135deg, var(--soft2) 0 7px, #e8ecf3 7px 14px); border: 1.5px dashed var(--faint); border-radius: 8px; display: grid; place-items: center; text-align: center; color: var(--mute); font-size: 12px; padding: 16px 10px; }
+  .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .kpis div { border: 1.5px solid var(--line); border-radius: 8px; padding: 6px 8px; text-align: center; background: #fff; }
+  .kpis b { display: block; font-size: 18px; line-height: 1.1; }
+  .kpis small { font-size: 10.5px; color: var(--mute); }
+  .ring { width: 66px; height: 66px; border-radius: 50%; border: 7px solid var(--soft); border-top-color: var(--ok); border-right-color: var(--ok); display: grid; place-items: center; font-weight: 800; font-size: 14px; flex: none; }
+
+  table.wt { width: 100%; border-collapse: collapse; font-size: 11.8px; }
+  table.wt th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--mute); padding: 5px 7px; border-bottom: 1.5px solid var(--line); }
+  table.wt td { padding: 6px 7px; border-bottom: 1px solid var(--soft); vertical-align: top; }
+  .box { display: inline-block; width: 13px; height: 13px; border: 1.5px solid var(--line); border-radius: 3px; vertical-align: -2px; }
+  .box.on { background: var(--ink); box-shadow: inset 0 0 0 2px #fff; }
+  .cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .cols2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .list { display: flex; flex-direction: column; gap: 6px; font-size: 11.8px; }
+  .list > div { border: 1.5px solid var(--soft); border-radius: 7px; padding: 6px 8px; background: #fff; }
+  .list small { color: var(--mute); display: block; }
+  .ai-box { border: 1.5px solid var(--ai); border-radius: 8px; padding: 9px 12px; background: #f6f1fe; font-size: 12px; }
+  .ai-box b { color: var(--ai); }
+  .ai-box ul { margin: 5px 0 0; padding-left: 17px; }
+
+  /* numbered callouts */
+  .pin { position: absolute; z-index: 3; width: 21px; height: 21px; border-radius: 50%; background: #e0452f; color: #fff; font-weight: 800; font-size: 11.5px; display: grid; place-items: center; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  .pin.tl { top: -9px; left: -9px; } .pin.tr { top: -9px; right: -9px; }
+  .notes { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: 12.8px; }
+  .notes li { display: flex; gap: 8px; align-items: flex-start; }
+  .notes li span.pn { flex: none; width: 19px; height: 19px; border-radius: 50%; background: #e0452f; color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; margin-top: 1px; }
+
+  /* ---------- state table (diagram tab) ---------- */
+  .state-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+
+  /* ---------- technical tab ---------- */
+  .tech { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; align-items: start; }
+  .toc { position: sticky; top: 118px; background: var(--paper); border: 1.5px solid var(--line); border-radius: 10px; padding: 12px; font-size: 13px; }
+  .toc b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--mute); margin-bottom: 6px; }
+  .toc a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+  .toc a:hover { background: var(--soft2); }
+  .doc section { background: var(--paper); border: 1.5px solid var(--soft); border-radius: 12px; padding: 18px 22px 20px; margin-bottom: 18px; scroll-margin-top: 118px; }
+  .doc h2 { font-size: 18px; margin-bottom: 4px; letter-spacing: -.015em; }
+  .doc h2 em { font-style: normal; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 13px; margin-right: 8px; vertical-align: 1px; }
+  .doc h3 { font-size: 13.5px; margin: 16px 0 6px; color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
+  .doc .lead { color: var(--mute); margin-bottom: 8px; }
+  .doc ul, .doc ol { margin: 4px 0 4px; padding-left: 20px; }
+  .doc li { margin: 4px 0; }
+  .doc code { font-family: var(--mono); font-size: 12px; background: var(--soft2); border: 1px solid var(--soft); border-radius: 4px; padding: 0 5px; }
+  .doc pre { margin: 8px 0; padding: 12px 14px; background: #1f2430; color: #e6e9f2; border-radius: 9px; overflow-x: auto; font: 12px/1.55 var(--mono); }
+  .doc table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+  .doc th { text-align: left; padding: 7px 10px; background: var(--soft2); border: 1px solid var(--soft); font-size: 12px; }
+  .doc td { padding: 7px 10px; border: 1px solid var(--soft); vertical-align: top; }
+  .callout { margin: 10px 0; padding: 10px 14px; border-left: 4px solid var(--warn); background: #fff6e6; border-radius: 0 8px 8px 0; font-size: 13px; }
+  .callout.ai { border-color: var(--ai); background: #f6f1fe; } .callout.ok { border-color: var(--ok); background: #e9f6ef; }
+
+  @media (max-width: 1100px) { .screens { grid-template-columns: minmax(0, 1fr); } .tech { grid-template-columns: minmax(0, 1fr); } .toc { position: static; } }
+  @media print { header.top { position: static; } .panel[hidden] { display: block; } .tabs { display: none; } body { background: #fff; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <div class="top-row">
+      <div>
+        <div class="eyebrow">Stratos · Life Sciences Cloud</div>
+        <h1>Org readiness · wireframe</h1>
+      </div>
+      <div class="stamp">Low-fidelity wireframe · sample data only · v1 for review</div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-diagram" aria-controls="p-diagram" aria-selected="true">1 · Diagram &amp; screens</button>
+      <button class="tab" role="tab" id="tab-tech" aria-controls="p-tech" aria-selected="false">2 · Technical details</button>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ======================================================= TAB 1 ======================================================= -->
+<div class="panel" id="p-diagram" role="tabpanel" aria-labelledby="tab-diagram">
+
+  <div class="legend">
+    <b>Key:</b>
+    <span><span class="chip c-auto">Automated</span> Stratos can check it in the org</span>
+    <span><span class="chip c-rev">Needs review</span> Cursor proposed a check, a person approves it</span>
+    <span><span class="chip c-man">Manual</span> a person must do or confirm it</span>
+    <span><span class="chip c-ai">Cursor</span> a step done by Cursor</span>
+    <span><span class="tag t-have">TODAY</span>already in Stratos <span class="tag t-ext">EXTEND</span>exists, needs more <span class="tag t-new">NEW</span>to build</span>
+  </div>
+
+  <!-- ---- A. journey ---- -->
+  <div class="block">
+    <div class="sec">
+      <h2>A. The journey, end to end</h2>
+      <p>Who does what, from the pre-steps document to a list of what is done and what is left.</p>
+    </div>
+    <div class="lane-scroll">
+      <div class="lanes" id="lanes">
+        <div class="lane-bg l1" style="grid-row:1"></div>
+        <div class="lane-bg l2" style="grid-row:2"></div>
+        <div class="lane-bg l3" style="grid-row:3"></div>
+        <div class="lane-bg l4" style="grid-row:4"></div>
+        <div class="lane-name" style="grid-row:1">You<small>consultant / admin</small></div>
+        <div class="lane-name" style="grid-row:2">Stratos<small>the app, on your computer</small></div>
+        <div class="lane-name" style="grid-row:3">Cursor<small>AI, reads and explains</small></div>
+        <div class="lane-name" style="grid-row:4">Target org<small>Salesforce, read-only</small></div>
+
+        <div class="step" id="s1" style="grid-column:2;grid-row:1"><span class="n">1</span><b>Upload the pre-steps</b><p>Word, Excel or CSV. Or drop it in the SharePoint <i>Readiness</i> folder.</p></div>
+        <div class="step" id="s2" style="grid-column:3;grid-row:2"><span class="n">2</span><b>Read the file</b><p>Pull out each item: section, title, steps, setup path.</p></div>
+        <div class="step ai" id="s3" style="grid-column:4;grid-row:3"><span class="n">3</span><b>Sort into a checklist</b><p>Per item: can it be checked automatically, does it need review, or is it manual?</p></div>
+        <div class="step" id="s4" style="grid-column:5;grid-row:1"><span class="n">4</span><b>Review and choose the org</b><p>Untick items, fill inputs, approve proposed checks, pick the target org.</p></div>
+        <div class="step" id="s5" style="grid-column:6;grid-row:2"><span class="n">5</span><b>Run the validation</b><p>Runs each automated check, 4 at a time, in dependency order.</p></div>
+        <div class="step org" id="s6" style="grid-column:7;grid-row:4"><span class="n">6</span><b>Answer the checks</b><p>Read-only questions: metadata, settings, permission sets, record counts.</p></div>
+        <div class="step ai" id="s7" style="grid-column:8;grid-row:3"><span class="n">7</span><b>Explain the result</b><p>What is done, what is left, why each item failed, what to do next.</p></div>
+        <div class="step" id="s8" style="grid-column:9;grid-row:1"><span class="n">8</span><b>Act on what is left</b><p>Apply fixes, do the manual steps, re-validate, save the report.</p></div>
+        <svg class="arrows" id="arrows" aria-hidden="true"></svg>
+      </div>
+    </div>
+    <div class="lane-note">Dashed arrow: after you fix or complete items, step 5 runs again and only the open items change. Cursor never writes to the org. Fixes are applied by Stratos, and only after you confirm.</div>
+  </div>
+
+  <!-- ---- B. outcomes ---- -->
+  <div class="block">
+    <div class="sec">
+      <h2>B. What every item ends up as</h2>
+      <p>Each item gets exactly one of these results after a validation.</p>
+    </div>
+    <div class="outcomes">
+      <div class="oc"><span class="chip c-ok">Ready</span><h4>Done</h4><p>Every automated check passed and nothing it depends on is failing.</p></div>
+      <div class="oc"><span class="chip c-bad">Not ready</span><h4>To do, Stratos can often fix it</h4><p>A check failed. If a fix exists, Stratos offers it. Otherwise it shows the setup path.</p></div>
+      <div class="oc"><span class="chip c-blk">Blocked</span><h4>Waiting on another item</h4><p>Passed on its own, but something it depends on is not ready yet. Fix that first.</p></div>
+      <div class="oc"><span class="chip c-rev">Needs review</span><h4>Not conclusive</h4><p>A check was only a hint, or it could not run (permission, missing object). A person decides.</p></div>
+      <div class="oc"><span class="chip c-man">Manual</span><h4>Needs a person</h4><p>No automatic check is possible. Listed with steps, a place to confirm and note it.</p></div>
+    </div>
+  </div>
+
+  <!-- ---- C. screens ---- -->
+  <div class="block">
+    <div class="sec">
+      <h2>C. Screens</h2>
+      <p>Five screens, in the order you meet them. Red numbers match the notes under each screen.</p>
+    </div>
+
+    <div class="screens">
+
+      <!-- Screen 1 -->
+      <div class="screen-wrap">
+        <div class="screen-title"><span class="n">1</span><div><h3>Upload and read</h3><span class="sub">Org readiness › Readiness document</span></div></div>
+        <div class="screen">
+          <div class="win-bar"><i></i><i></i><i></i><span>#/readiness</span></div>
+          <div class="s-body">
+            <div class="s-head"><h4>Org readiness</h4><p>Start from your pre-steps document.</p></div>
+            <div class="wf dash" style="position:relative"><span class="pin tl">1</span>
+              <div class="ph" style="padding:20px">Drop a Word, Excel or CSV file here<br><small>or press Browse</small></div>
+            </div>
+            <div class="wf" style="position:relative"><span class="pin tl">2</span>
+              <div class="wf-t">Or pick a file from a connected SharePoint folder</div>
+              <div class="list">
+                <div class="row"><span class="grow">LSC-prestep-v3.docx<small>Readiness folder · changed 3 min ago</small></span><span class="chip c-ok">Ready</span><span class="btn sm">Use</span></div>
+                <div class="row"><span class="grow">LSC-prestep-v4.xlsx<small>Readiness folder · still syncing</small></span><span class="chip c-rev">Syncing</span><span class="btn sm dis">Use</span></div>
+              </div>
+            </div>
+            <div class="row" style="position:relative"><span class="pin tl">3</span>
+              <span class="input grow">Version name, e.g. "LSC Winter ’27 pre-steps"</span>
+              <span class="btn pri">Read with Cursor</span>
+            </div>
+            <div class="wf soft" style="position:relative"><span class="pin tl">4</span>
+              <div class="row"><span class="grow"><b>Cursor is reading…</b> 24 of 61 items</span><span class="chip c-ai">Cursor</span></div>
+              <div class="bar" style="margin-top:7px"><i style="width:40%"></i></div>
+            </div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li><span class="pn">1</span><span>Upload by drag and drop. Supported: Word, Excel, CSV (the same as today).</span></li>
+          <li><span class="pn">2</span><span>Files from a connected SharePoint <i>Readiness</i> folder are listed. Only files that finished syncing can be used.</span></li>
+          <li><span class="pn">3</span><span>Each upload is saved as a new version, so a new standard never overwrites the old one.</span></li>
+          <li><span class="pn">4</span><span>Progress while Cursor reads. The page can be left, and the job keeps running.</span></li>
+        </ul>
+      </div>
+
+      <!-- Screen 2 -->
+      <div class="screen-wrap">
+        <div class="screen-title"><span class="n">2</span><div><h3>Checklist: what can be automated</h3><span class="sub">Cursor’s sort, for you to review</span></div></div>
+        <div class="screen">
+          <div class="win-bar"><i></i><i></i><i></i><span>#/readiness · LSC Winter ’27 pre-steps</span></div>
+          <div class="s-body">
+            <div class="kpis" style="position:relative"><span class="pin tl">1</span>
+              <div><b>61</b><small>items</small></div><div><b style="color:var(--info)">38</b><small>automated</small></div><div><b style="color:var(--warn)">9</b><small>needs review</small></div><div><b style="color:var(--man)">14</b><small>manual</small></div><div><b>5</b><small>sections</small></div>
+            </div>
+            <div class="row" style="position:relative"><span class="pin tl">2</span>
+              <span class="chip c-auto">All</span><span class="chip c-auto" style="opacity:.55">Automated</span><span class="chip c-rev" style="opacity:.55">Needs review</span><span class="chip c-man" style="opacity:.55">Manual</span>
+              <span class="input grow" style="min-width:90px">Search items</span>
+            </div>
+            <div class="wf" style="padding:4px 6px;position:relative"><span class="pin tl">3</span>
+              <table class="wt">
+                <thead><tr><th></th><th>Item</th><th>Result</th><th>How Stratos checks it</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="box on"></span></td><td><b>Permission set assigned</b><br><small>Access</small></td><td><span class="chip c-auto">Automated</span></td><td>User has permission set <code>…Base</code></td></tr>
+                  <tr><td><span class="box on"></span></td><td><b>Email-to-Case enabled</b><br><small>Service</small></td><td><span class="chip c-auto">Automated</span></td><td>Org setting <code>emailToCase</code> is on</td></tr>
+                  <tr><td><span class="box on"></span></td><td><b>Data Cloud provisioned</b><br><small>Data</small></td><td><span class="chip c-rev">Needs review</span></td><td><span class="chip c-ai">Cursor</span> proposes: SOQL count on a Data Cloud object &nbsp;<span class="btn sm">Approve</span></td></tr>
+                  <tr><td><span class="box on"></span></td><td><b>Connect Marketing Cloud</b><br><small>Integrations</small></td><td><span class="chip c-man">Manual</span></td><td>Needs a person: external system</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="row" style="position:relative"><span class="pin tl">4</span>
+              <div class="wf soft grow"><div class="wf-t">Inputs needed for the checks</div><div class="row"><span class="input">Admin username</span><span class="input">Community name</span></div></div>
+            </div>
+            <div class="row" style="position:relative"><span class="pin tl">5</span>
+              <span class="input grow">Target org: ▾ UAT sandbox</span><span class="btn">Save version</span><span class="btn pri">Run validation</span>
+            </div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li><span class="pn">1</span><span>Counts by kind. Manual items are not counted in the score.</span></li>
+          <li><span class="pn">2</span><span>Filter by kind. Everything is ticked by default. Items that others depend on are added automatically.</span></li>
+          <li><span class="pn">3</span><span>One row per item with the check Stratos will run. Needs review rows show Cursor’s proposed check and must be approved first, otherwise they stay manual.</span></li>
+          <li><span class="pn">4</span><span>Values the document does not give (names, limits) are asked once and reused.</span></li>
+          <li><span class="pn">5</span><span>Choose the target org, then run. The checklist can be saved before running.</span></li>
+        </ul>
+      </div>
+
+      <!-- Screen 3 -->
+      <div class="screen-wrap">
+        <div class="screen-title"><span class="n">3</span><div><h3>Validating against the target org</h3><span class="sub">Live progress</span></div></div>
+        <div class="screen">
+          <div class="win-bar"><i></i><i></i><i></i><span>#/readiness · running</span></div>
+          <div class="s-body">
+            <div class="row" style="position:relative"><span class="pin tl">1</span>
+              <div class="grow"><b>Checking UAT sandbox</b><div class="small" style="font-size:12px;color:var(--mute)">47 of 52 automated checks done · 1 min 12 s</div></div>
+              <span class="btn dis">Cancel</span>
+            </div>
+            <div class="bar"><i style="width:90%"></i></div>
+            <div class="wf" style="padding:4px 6px;position:relative"><span class="pin tl">2</span>
+              <table class="wt">
+                <thead><tr><th>Item</th><th>Status</th><th>Detail</th></tr></thead>
+                <tbody>
+                  <tr><td>Permission set assigned</td><td><span class="chip c-ok">Ready</span></td><td>Found, assigned to admin</td></tr>
+                  <tr><td>Email-to-Case enabled</td><td><span class="chip c-bad">Not ready</span></td><td>Setting is off</td></tr>
+                  <tr><td>Case assignment rules</td><td><span class="chip c-blk">Blocked</span></td><td>Waiting on Email-to-Case</td></tr>
+                  <tr><td>Data Cloud provisioned</td><td><span class="chip c-rev">Needs review</span></td><td>Could not read, no permission</td></tr>
+                  <tr><td>Next item…</td><td><span class="chip c-auto">Running</span></td><td>…</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="wf soft" style="position:relative"><span class="pin tl">3</span><small>Checks only <b>read</b> from the org. Nothing is changed during validation.</small></div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li><span class="pn">1</span><span>Runs in the background. You can leave and come back, and it shows in the running strip on the Dashboard.</span></li>
+          <li><span class="pn">2</span><span>Results stream in as each check finishes. A check that cannot run is marked <i>Needs review</i> with the reason, not hidden.</span></li>
+          <li><span class="pn">3</span><span>Read-only by design, so it is safe to run on any org, including production.</span></li>
+        </ul>
+      </div>
+
+      <!-- Screen 4 -->
+      <div class="screen-wrap">
+        <div class="screen-title"><span class="n">4</span><div><h3>Result: what is done and what is left</h3><span class="sub">The main page after a validation</span></div></div>
+        <div class="screen">
+          <div class="win-bar"><i></i><i></i><i></i><span>#/readiness · result</span></div>
+          <div class="s-body">
+            <div class="row" style="position:relative"><span class="pin tl">1</span>
+              <div class="ring">72%</div>
+              <div class="grow"><b>UAT sandbox is 72% ready</b><div style="font-size:12px;color:var(--mute)">Score = ready ÷ (all items − manual) · checked 4 min ago</div></div>
+              <span class="btn">Re-validate</span>
+            </div>
+            <div class="kpis">
+              <div><b style="color:var(--ok)">34</b><small>ready</small></div><div><b style="color:var(--bad)">9</b><small>not ready</small></div><div><b style="color:#7a4fd6">4</b><small>blocked</small></div><div><b style="color:var(--warn)">5</b><small>review</small></div><div><b style="color:var(--man)">14</b><small>manual</small></div>
+            </div>
+            <div class="cols3" style="position:relative"><span class="pin tl">2</span>
+              <div class="wf soft"><div class="wf-t">Stratos can fix (6)</div>
+                <div class="list"><div>Email-to-Case off<small>Turn on setting</small><span class="btn sm" style="margin-top:4px">Fix</span></div><div>Permission set missing<small>Assign to admin</small></div></div></div>
+              <div class="wf soft"><div class="wf-t" style="position:relative">Needs you (14 + 5)<span class="pin tr" style="top:-18px;right:-14px">3</span></div>
+                <div class="list"><div>Connect Marketing Cloud<small>Manual · Setup › Integrations</small></div><div>Data Cloud provisioned<small>Review · no permission</small></div></div></div>
+              <div class="wf soft"><div class="wf-t">Blocked (4)</div>
+                <div class="list"><div>Case assignment rules<small>Waiting on Email-to-Case</small></div></div></div>
+            </div>
+            <div class="ai-box" style="position:relative"><span class="pin tl">4</span>
+              <b>Cursor’s summary</b>
+              <ul><li>34 of 52 automated items are in place.</li><li>Turn on Email-to-Case first. It unblocks 4 items.</li><li>14 items need a person. The longest is the Marketing Cloud connection.</li></ul>
+            </div>
+            <div class="row" style="position:relative"><span class="pin tl">5</span>
+              <span class="btn pri">Fix what Stratos can</span><span class="btn">Partial deploy</span><span class="btn">Export</span><span class="btn">Save to SharePoint</span>
+            </div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li><span class="pn">1</span><span>One score and the five counts. The same rules as today.</span></li>
+          <li><span class="pn">2</span><span>Items grouped by who acts next: Stratos fixes them, a person does them, or they wait on something else.</span></li>
+          <li><span class="pn">3</span><span>Manual and review items stay on the list with their steps. A person can mark one done with a short note and their name.</span></li>
+          <li><span class="pn">4</span><span>Cursor writes a short plain-language summary and suggests the order. It explains, it does not change anything.</span></li>
+          <li><span class="pn">5</span><span>Fixes are shown first and applied only after you confirm. Export as Word, Excel, CSV or a printable page, or copy to SharePoint.</span></li>
+        </ul>
+      </div>
+
+      <!-- Screen 5 -->
+      <div class="screen-wrap" style="grid-column:1 / -1">
+        <div class="screen-title"><span class="n">5</span><div><h3>Item detail</h3><span class="sub">Opens when you click an item on the result page</span></div></div>
+        <div class="screen" style="max-width:860px">
+          <div class="win-bar"><i></i><i></i><i></i><span>#/readiness · Email-to-Case enabled</span></div>
+          <div class="s-body">
+            <div class="row"><b style="font-size:15px">Email-to-Case enabled</b><span class="chip c-bad">Not ready</span><span class="chip c-auto">Automated</span><span class="grow"></span><span class="btn">Mark as done</span><span class="btn pri">Fix</span></div>
+            <div class="cols2">
+              <div class="wf" style="position:relative"><span class="pin tl">1</span><div class="wf-t">Checks that ran</div>
+                <div class="list"><div class="row"><span class="grow">Setting <code>emailToCase.enableEmailToCase</code><small>Expected: true · Found: false</small></span><span class="chip c-bad">Fail</span></div><div class="row"><span class="grow">Routing address exists<small>0 found</small></span><span class="chip c-bad">Fail</span></div></div></div>
+              <div class="wf" style="position:relative"><span class="pin tl">2</span><div class="wf-t">How to do it by hand</div>
+                <div class="list"><div>Setup path<small>Setup › Email-to-Case</small></div><div>1. Open the path above<br>2. Select Enable Email-to-Case<br>3. Save</div></div></div>
+            </div>
+            <div class="cols2">
+              <div class="ai-box" style="position:relative"><span class="pin tl">3</span><b>Why Cursor sorted it this way</b><br>The document says "Enable Email-to-Case". This matches the built-in setting check, so it is automated. A fix exists.</div>
+              <div class="wf soft" style="position:relative"><span class="pin tl">4</span><div class="wf-t">Depends on / unblocks</div><div class="list"><div>Unblocks: Case assignment rules, Escalation rules</div></div></div>
+            </div>
+            <div class="wf dash" style="position:relative"><span class="pin tl">5</span><div class="wf-t">Notes and history</div><small>Marked done by A. Kumar · 7 Dec · "Confirmed with the client admin" · evidence link</small></div>
+          </div>
+        </div>
+        <ul class="notes" style="max-width:860px">
+          <li><span class="pn">1</span><span>Every check with what was expected and what was found, so a failure is never a mystery.</span></li>
+          <li><span class="pn">2</span><span>The setup path and steps from the document, for doing it by hand.</span></li>
+          <li><span class="pn">3</span><span>Why the item is automated, review or manual, in plain words, so the sort can be questioned.</span></li>
+          <li><span class="pn">4</span><span>What this item depends on and what waits on it.</span></li>
+          <li><span class="pn">5</span><span>Who marked a manual item done, when, and with what evidence. This goes into the report.</span></li>
+        </ul>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ---- D. summary of manual vs automated ---- -->
+  <div class="block">
+    <div class="sec"><h2>D. How Cursor decides: automated, review or manual</h2><p>The same three-way sort is applied to every item in the document.</p></div>
+    <div class="state-grid">
+      <div class="oc"><span class="chip c-auto">Automated</span><h4>It matches a known check</h4><p>The item is about something Stratos already knows how to verify (for example a permission set, an org setting, an object, a field, a sharing model, a flow, a record count). The check and fix are reused as they are.</p></div>
+      <div class="oc"><span class="chip c-rev">Needs review</span><h4>Cursor proposes a check</h4><p>The item is verifiable but there is no ready-made check. Cursor proposes one from the fixed list of read-only check types. Nothing runs until a person approves it.</p></div>
+      <div class="oc"><span class="chip c-man">Manual</span><h4>Only a person can confirm</h4><p>Contracts, external systems, UI-only setup, approvals, or anything the org cannot answer. Shown with the steps and a confirm-with-note action.</p></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ======================================================= TAB 2 ======================================================= -->
+<div class="panel" id="p-tech" role="tabpanel" aria-labelledby="tab-tech" hidden>
+  <div class="tech">
+    <nav class="toc" aria-label="Sections">
+      <b>On this page</b>
+      <a href="#t1">1 · Goal and scope</a>
+      <a href="#t2">2 · Upload and intake</a>
+      <a href="#t3">3 · Cursor reads and sorts</a>
+      <a href="#t4">4 · The checklist</a>
+      <a href="#t5">5 · Validate against the org</a>
+      <a href="#t6">6 · Results and what is left</a>
+      <a href="#t7">7 · Fixes and re-validation</a>
+      <a href="#t8">8 · Data and APIs</a>
+      <a href="#t9">9 · Safety and limits</a>
+      <a href="#t10">10 · Today vs to build</a>
+      <a href="#t11">11 · Open questions</a>
+    </nav>
+
+    <div class="doc">
+
+      <section id="t1">
+        <h2><em>1</em>Goal and scope</h2>
+        <p class="lead">Give Cursor the Life Sciences pre-steps document, get a checklist, validate the target org against it, and always know what is done, what is left and what needs a person.</p>
+        <ul>
+          <li><b>Input:</b> one pre-steps document (Word, Excel or CSV) per standard or release.</li>
+          <li><b>Output 1:</b> a checklist where every item is Automated, Needs review or Manual.</li>
+          <li><b>Output 2:</b> a validation result per target org: Ready, Not ready, Blocked, Needs review or Manual, with a score.</li>
+          <li><b>Output 3:</b> a short written summary and a report (Word, Excel, CSV or a printable page), optionally copied to SharePoint.</li>
+          <li><b>Scope:</b> Life Sciences Cloud first. The same flow works for any cloud that has a catalog.</li>
+          <li><b>Not in scope:</b> Cursor changing the org. Validation is read-only. Only Stratos fixes, and only on confirmation.</li>
+        </ul>
+      </section>
+
+      <section id="t2">
+        <h2><em>2</em>Upload and intake</h2>
+        <p class="lead"><span class="tag t-have">TODAY</span> Upload and versioning exist. <span class="tag t-ext">EXTEND</span> Picking files from SharePoint folders.</p>
+        <ul>
+          <li><b>Formats:</b> <code>.docx</code>, <code>.xlsx</code>, <code>.xls</code>, <code>.csv</code>, or a catalog <code>.json</code>.</li>
+          <li><b>Ways in:</b> drag and drop on the Org readiness page, or choose a file from a connected SharePoint folder with the purpose <i>Readiness documents</i>.</li>
+          <li><b>SharePoint files:</b> only files that have finished syncing are offered (supported type, not empty, not a temp file, unchanged for 15 seconds).</li>
+          <li><b>Parsing:</b> Word documents are read as headings, paragraphs and tables. Tables use column names to find title, section, summary, setup path and steps.</li>
+          <li><b>Versions:</b> every upload is saved as its own version in the user’s private store. A new version never overwrites an old one. One version is active per cloud, and a run records which version it used.</li>
+          <li><b>Limits:</b> file size and item count are capped, with a clear message when exceeded.</li>
+        </ul>
+      </section>
+
+      <section id="t3">
+        <h2><em>3</em>Cursor reads and sorts</h2>
+        <p class="lead"><span class="tag t-ext">EXTEND</span> Today items are matched to built-in checks by keywords and anything unmatched becomes manual. Cursor adds understanding on top of that.</p>
+        <h3>Steps</h3>
+        <ol>
+          <li><b>Parse</b> the file into a list of items (done by Stratos, no AI).</li>
+          <li><b>Match</b> each item to the built-in checks first, as today. A match is Automated.</li>
+          <li><b>Ask Cursor</b> about every item that did not match. Cursor gets the item text and the list of allowed check types, and answers with a sort and, where possible, a proposed check.</li>
+          <li><b>Validate the answer.</b> A proposed check must use an allowed type and valid parameters, or it is dropped and the item stays Manual.</li>
+          <li><b>Show the result</b> as the checklist. Proposed checks are marked <i>Needs review</i> and run only after approval.</li>
+        </ol>
+        <h3>What Cursor returns for each item</h3>
+<pre>{
+  "itemId": "email-to-case",
+  "sort": "automated | review | manual",
+  "reason": "Document says 'Enable Email-to-Case'; matches the setting check.",
+  "proposedCheck": {                // only for sort = review
+    "type": "metadataSetting",
+    "params": { "metadataType": "EmailToCaseSettings", "expect": { "enableEmailToCase": true } }
+  },
+  "dependsOn": ["case-queues"],     // suggested, confirmed by the user
+  "inputsNeeded": ["adminUsername"]
+}</pre>
+        <h3>Rules for Cursor</h3>
+        <ul>
+          <li>Cursor chooses only from the fixed list of check types. It cannot invent code or run queries of its own.</li>
+          <li>If it is unsure, the answer is <i>manual</i>. A wrong “automated” is worse than a “manual”.</li>
+          <li>Every item keeps Cursor’s <i>reason</i>, shown on the item detail screen, so the sort can be questioned.</li>
+          <li>Runs through the same local Cursor connection the assistant already uses (see Connections). If Cursor is not connected, the upload still works with today’s matching and unmatched items are Manual.</li>
+        </ul>
+        <div class="callout ai"><b>Data note.</b> The text of the document is sent to Cursor to be read. Confirm that this is acceptable for the client’s documents before using real files.</div>
+      </section>
+
+      <section id="t4">
+        <h2><em>4</em>The checklist</h2>
+        <p class="lead"><span class="tag t-have">TODAY</span> Items, sections, dependencies and inputs exist. <span class="tag t-ext">EXTEND</span> The three-way sort, the reason, and approving proposed checks.</p>
+        <h3>An item holds</h3>
+        <ul>
+          <li><code>id</code>, <code>section</code>, <code>title</code>, <code>summary</code>, <code>setupPath</code>, <code>steps[]</code></li>
+          <li><code>checks[]</code>: the automated checks, each with a <code>type</code> and parameters</li>
+          <li><code>dependsOn[]</code>: other items that must be ready first (added automatically when you tick an item)</li>
+          <li><code>fixable</code> and the fix to apply, if one exists</li>
+          <li>new: <code>sort</code>, <code>reason</code>, <code>proposed</code> (true until approved)</li>
+        </ul>
+        <h3>Check types available today</h3>
+        <table>
+          <tr><th>Type</th><th>Verifies</th></tr>
+          <tr><td><code>permissionSetsExist</code>, <code>userHasPermissionSets</code>, <code>userHasPermissionSetLicenses</code></td><td>Permission sets exist, and the connected user has them or the licenses</td></tr>
+          <tr><td><code>objectsExist</code>, <code>fieldsExist</code></td><td>Objects and fields are available</td></tr>
+          <tr><td><code>sharingModel</code>, <code>sharingRulesExist</code></td><td>Org-wide defaults and sharing rules</td></tr>
+          <tr><td><code>metadataSetting</code></td><td>Org settings read through the Metadata API</td></tr>
+          <tr><td><code>soqlCount</code>, <code>recordsExist</code></td><td>Record counts and existence</td></tr>
+          <tr><td><code>packageInstalled</code>, <code>profilesExist</code>, <code>flowActive</code></td><td>Managed package, profiles and their permissions, active flows</td></tr>
+          <tr><td><code>manual</code></td><td>A person confirms</td></tr>
+        </table>
+        <ul><li>A check is a function returning <code>pass</code>, <code>fail</code>, <code>warn</code> or <code>manual</code> with a detail line. New types are added in one place (<code>server/engine/checks.js</code>) and become available to both the catalog and to Cursor’s proposals.</li></ul>
+      </section>
+
+      <section id="t5">
+        <h2><em>5</em>Validate against the org</h2>
+        <p class="lead"><span class="tag t-have">TODAY</span> Validation, dependency order, scoring and errors all exist.</p>
+        <ul>
+          <li><b>Target org:</b> any org connected with the Salesforce CLI (the same list as Connected orgs). The session is the one the CLI already holds. Stratos stores no passwords.</li>
+          <li><b>Selection:</b> the ticked items, plus anything they depend on, in dependency order.</li>
+          <li><b>Run:</b> up to 4 items at a time. Each item runs its checks in order. Results are cached within the run to save API calls.</li>
+          <li><b>Item status</b> comes from its checks, worst first: error, fail, warn, pass. An item with only manual checks is Manual.</li>
+          <li><b>Blocked</b> means the item passed but something it depends on failed.</li>
+          <li><b>Errors</b> (an API failure, a missing object, no permission) are shown in a red panel and in every export. They count as Needs review, never as a silent pass.</li>
+          <li><b>Recorded per run:</b> org, document version, inputs, duration, API calls used, every check result.</li>
+          <li><b>Read-only:</b> checks use queries and metadata reads only.</li>
+        </ul>
+        <h3>Status rules</h3>
+        <table>
+          <tr><th>Item result</th><th>When</th></tr>
+          <tr><td>Ready</td><td>All automated checks passed and no dependency has failed</td></tr>
+          <tr><td>Not ready</td><td>At least one check failed</td></tr>
+          <tr><td>Blocked</td><td>Passed, but a dependency failed (the failing dependency is named)</td></tr>
+          <tr><td>Needs review</td><td>A check warned, was only a hint, or could not run</td></tr>
+          <tr><td>Manual</td><td>No automatic check exists</td></tr>
+        </table>
+        <ul><li><b>Score</b> = ready ÷ (total items − manual items), rounded to a whole percent.</li></ul>
+      </section>
+
+      <section id="t6">
+        <h2><em>6</em>Results and what is left</h2>
+        <p class="lead"><span class="tag t-have">TODAY</span> Result, score and exports exist. <span class="tag t-ext">EXTEND</span> Grouping by who acts, marking manual items done, Cursor’s summary.</p>
+        <ul>
+          <li><b>Grouped by who acts next:</b> Stratos can fix, needs a person (manual and review), blocked, ready.</li>
+          <li><b>Manual items:</b> shown with steps and the setup path. A person marks one done with a note and optional evidence link. Their name and the time are stored with it.</li>
+          <li><b>Manual confirmations carry over:</b> when the same org is validated again, an item confirmed earlier shows as <i>Confirmed by name on date</i> instead of reverting to open. A person can reopen it.</li>
+          <li><b>Cursor’s summary:</b> a few plain sentences: how many items are in place, what to do first and why, what takes the longest. It is built only from the run’s results and is labelled as a summary.</li>
+          <li><b>Exports:</b> Word, Excel, CSV and a printable page (save as PDF from the browser), each listing errors, counts, per-item checks and manual confirmations.</li>
+          <li><b>Where it appears:</b> Reports (history), Logs (passed, failed, needs a look), and the Dashboard.</li>
+          <li><b>SharePoint:</b> with a Reports folder connected, the Word report is copied to <code>Stratos/&lt;org&gt;/readiness/</code> once the run finishes.</li>
+        </ul>
+      </section>
+
+      <section id="t7">
+        <h2><em>7</em>Fixes and re-validation</h2>
+        <p class="lead"><span class="tag t-have">TODAY</span> Fix, deploy, partial deploy and re-validation exist.</p>
+        <ul>
+          <li><b>Fixable items:</b> only those marked fixable (a known, safe remediation). Cursor never decides to change something.</li>
+          <li><b>Confirm first:</b> the list of what will change is shown before anything is applied.</li>
+          <li><b>Deploy:</b> applies the fixes for Not ready items that are fixable. It is blocked if other items have issues, unless <i>Partial deploy</i> is chosen, which applies only what can be done.</li>
+          <li><b>Held back:</b> items that are blocked, in review, or whose check errored are never deployed. The reason is listed.</li>
+          <li><b>Re-validate:</b> after a deploy the org is checked again. The report shows each item before and after.</li>
+          <li><b>Idempotent:</b> re-running validation changes nothing in the org.</li>
+        </ul>
+      </section>
+
+      <section id="t8">
+        <h2><em>8</em>Data and APIs</h2>
+        <h3>Where things are stored (per user)</h3>
+        <ul>
+          <li>Uploaded document versions and the active version: the user’s private folder under <code>data/users/&lt;id&gt;/</code>.</li>
+          <li>Every validation, deploy and fix as a run, with its results.</li>
+          <li>new: manual confirmations (<code>itemId</code>, org, name, time, note, evidence link).</li>
+          <li>Nothing is stored in the application folder. Nothing leaves the computer except the document text sent to Cursor in step 3, and the report copied to a SharePoint folder you connected.</li>
+        </ul>
+        <h3>Interfaces</h3>
+        <table>
+          <tr><th>Call</th><th>Purpose</th><th></th></tr>
+          <tr><td><code>GET/POST/DELETE /api/clouds/:id/catalogs</code></td><td>List, upload, delete document versions</td><td><span class="tag t-have">TODAY</span></td></tr>
+          <tr><td><code>POST /api/clouds/:id/catalogs/active</code></td><td>Choose the active version</td><td><span class="tag t-have">TODAY</span></td></tr>
+          <tr><td><code>POST /api/validate</code></td><td>Run a validation on an org</td><td><span class="tag t-have">TODAY</span></td></tr>
+          <tr><td><code>POST /api/fix</code>, <code>POST /api/deploy</code></td><td>Apply one fix, or deploy a run’s fixes</td><td><span class="tag t-have">TODAY</span></td></tr>
+          <tr><td><code>GET /api/sharepoint</code></td><td>List files in the connected Readiness folders</td><td><span class="tag t-have">TODAY</span></td></tr>
+          <tr><td><code>POST /api/clouds/:id/catalogs/analyze</code></td><td>Cursor reads and sorts an uploaded document (background job)</td><td><span class="tag t-new">NEW</span></td></tr>
+          <tr><td><code>POST /api/catalog-items/:id/approve</code></td><td>Approve a proposed check</td><td><span class="tag t-new">NEW</span></td></tr>
+          <tr><td><code>POST /api/readiness/:runId/confirm</code></td><td>Mark a manual or review item done, with a note</td><td><span class="tag t-new">NEW</span></td></tr>
+          <tr><td><code>POST /api/readiness/:runId/summary</code></td><td>Cursor’s written summary of a run</td><td><span class="tag t-new">NEW</span></td></tr>
+        </table>
+      </section>
+
+      <section id="t9">
+        <h2><em>9</em>Safety and limits</h2>
+        <ul>
+          <li><b>Read-only validation.</b> Only queries and metadata reads. Safe on production.</li>
+          <li><b>Cursor is constrained.</b> It picks from a fixed list of check types and cannot write to the org. Its output is checked against a schema before use, and anything that does not fit becomes Manual.</li>
+          <li><b>A person approves proposed checks</b> before they run, and approves fixes before they are applied.</li>
+          <li><b>Honest results.</b> A check that cannot run is Needs review with the reason. It is never a pass.</li>
+          <li><b>Explainable.</b> Each item keeps the reason it was sorted the way it was.</li>
+          <li><b>Audit trail.</b> Each run records the document version, org, inputs and results. Each manual confirmation records who and when.</li>
+          <li><b>Org access:</b> the connected user’s own permissions apply. A check may be unable to read something the user cannot see.</li>
+          <li><b>Not guaranteed:</b> Cursor’s sort is a first pass to be reviewed, not an audit. Keep the review step.</li>
+        </ul>
+      </section>
+
+      <section id="t10">
+        <h2><em>10</em>Today vs to build</h2>
+        <table>
+          <tr><th>Capability</th><th>State</th><th>Notes</th></tr>
+          <tr><td>Upload Word, Excel, CSV; versions</td><td><span class="tag t-have">TODAY</span></td><td>Matches items to built-in checks; the rest become manual</td></tr>
+          <tr><td>Validate against an org, score, errors</td><td><span class="tag t-have">TODAY</span></td><td>Dependencies, 4 at a time, read-only</td></tr>
+          <tr><td>Fix, partial deploy, re-validate</td><td><span class="tag t-have">TODAY</span></td><td>Only for fixable items, after confirmation</td></tr>
+          <tr><td>Exports and SharePoint report copy</td><td><span class="tag t-have">TODAY</span></td><td>Word, Excel, CSV, printable page</td></tr>
+          <tr><td>Pick the document from a SharePoint folder</td><td><span class="tag t-ext">EXTEND</span></td><td>Folders and file readiness exist; the picker on this page is missing</td></tr>
+          <tr><td>Cursor sorts unmatched items, gives a reason</td><td><span class="tag t-new">NEW</span></td><td>Uses the existing Cursor connection</td></tr>
+          <tr><td>Proposed checks and approval</td><td><span class="tag t-new">NEW</span></td><td>Restricted to existing check types</td></tr>
+          <tr><td>Result grouped by who acts</td><td><span class="tag t-ext">EXTEND</span></td><td>Data exists, layout changes</td></tr>
+          <tr><td>Mark manual items done, carried over</td><td><span class="tag t-new">NEW</span></td><td>Name, time, note, evidence link</td></tr>
+          <tr><td>Cursor’s written summary</td><td><span class="tag t-new">NEW</span></td><td>From run results only</td></tr>
+        </table>
+        <h3>Suggested build order</h3>
+        <ol>
+          <li><b>Phase 1:</b> the result page grouped by who acts, item detail, manual confirmations that carry over. No AI needed.</li>
+          <li><b>Phase 2:</b> pick the document from SharePoint folders on the upload step.</li>
+          <li><b>Phase 3:</b> Cursor sorts and explains unmatched items, with approval.</li>
+          <li><b>Phase 4:</b> Cursor’s summary on the result page.</li>
+        </ol>
+      </section>
+
+      <section id="t11">
+        <h2><em>11</em>Open questions</h2>
+        <ol>
+          <li>Is it acceptable to send the pre-steps document text to Cursor for the client’s documents?</li>
+          <li>Should a manual item confirmed on one org carry over to another org, or stay per org? (Proposed: per org.)</li>
+          <li>Who may approve a proposed check or confirm a manual item? Everyone, or a lead only?</li>
+          <li>Is evidence a link only, or should files be attachable (stored in SharePoint)?</li>
+          <li>Should a new document version show what changed against the previous one?</li>
+          <li>Are there Life Sciences items that must never be automated, even if a check is possible?</li>
+          <li>What is the real document like? The sort and the column mapping should be tuned on the first real file.</li>
+        </ol>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+(function () {
+  var tabs = { diagram: ['tab-diagram', 'p-diagram'], tech: ['tab-tech', 'p-tech'] };
+  function show(name) {
+    if (!tabs[name]) name = 'diagram';
+    Object.keys(tabs).forEach(function (k) {
+      var on = k === name;
+      document.getElementById(tabs[k][0]).setAttribute('aria-selected', on ? 'true' : 'false');
+      document.getElementById(tabs[k][1]).hidden = !on;
+    });
+    if (name === 'diagram') requestAnimationFrame(drawArrows);
+    window.scrollTo(0, 0);
+  }
+  document.getElementById('tab-diagram').onclick = function () { show('diagram'); history.replaceState(null, '', '#diagram'); };
+  document.getElementById('tab-tech').onclick = function () { show('tech'); history.replaceState(null, '', '#technical'); };
+
+  var NS = 'http://www.w3.org/2000/svg';
+  function pt(el, side, box) {
+    var r = el.getBoundingClientRect();
+    var x = side === 'r' ? r.right : side === 'l' ? r.left : r.left + r.width / 2;
+    var y = side === 't' ? r.top : side === 'b' ? r.bottom : r.top + r.height / 2;
+    return { x: x - box.left, y: y - box.top };
+  }
+  function path(svg, a, b, dashed, label) {
+    var d = 'M' + a.x + ',' + a.y + ' C' + (a.x + 38) + ',' + a.y + ' ' + (b.x - 38) + ',' + b.y + ' ' + b.x + ',' + b.y;
+    var p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#3b4252'); p.setAttribute('stroke-width', '2');
+    if (dashed) p.setAttribute('stroke-dasharray', '6 5');
+    p.setAttribute('marker-end', 'url(#ah)');
+    svg.appendChild(p);
+    if (label) { var t = document.createElementNS(NS, 'text'); t.setAttribute('class', 'arrow-label'); t.setAttribute('x', (a.x + b.x) / 2); t.setAttribute('y', Math.min(a.y, b.y) - 8); t.setAttribute('text-anchor', 'middle'); t.textContent = label; svg.appendChild(t); }
+  }
+  function drawArrows() {
+    var wrap = document.getElementById('lanes'), svg = document.getElementById('arrows');
+    if (!wrap || !svg || wrap.offsetWidth === 0) return;
+    var box = wrap.getBoundingClientRect();
+    svg.setAttribute('viewBox', '0 0 ' + box.width + ' ' + box.height);
+    svg.innerHTML = '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3b4252"/></marker></defs>';
+    var s = {}; for (var i = 1; i <= 8; i++) s[i] = document.getElementById('s' + i);
+    for (var n = 1; n < 8; n++) path(svg, pt(s[n], 'r', box), pt(s[n + 1], 'l', box), false);
+    // re-validate loop: from step 8 back to step 5
+    var a = pt(s[8], 't', box), b = pt(s[5], 't', box);
+    var top = Math.max(6, Math.min(a.y, b.y) - 18);
+    var p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', 'M' + a.x + ',' + a.y + ' C' + a.x + ',' + top + ' ' + b.x + ',' + top + ' ' + b.x + ',' + b.y);
+    p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#3b4252'); p.setAttribute('stroke-width', '2'); p.setAttribute('stroke-dasharray', '6 5'); p.setAttribute('marker-end', 'url(#ah)');
+    svg.appendChild(p);
+    var t = document.createElementNS(NS, 'text'); t.setAttribute('class', 'arrow-label'); t.setAttribute('x', (a.x + b.x) / 2); t.setAttribute('y', top + 4); t.setAttribute('text-anchor', 'middle'); t.textContent = 'fix, then re-validate'; svg.appendChild(t);
+  }
+  window.addEventListener('resize', drawArrows);
+  show(location.hash === '#technical' ? 'tech' : 'diagram');
+  setTimeout(drawArrows, 60);
+})();
+</script>
+</body>
+</html>

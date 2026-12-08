@@ -1,0 +1,336 @@
+{
+  "id": "sales",
+  "name": "Sales Cloud",
+  "source": "Salesforce Sales Cloud implementation guide (Salesforce Help) and common go-live checklists",
+  "version": "1.0.0",
+  "sections": [
+    { "id": "users", "name": "Users & licenses" },
+    { "id": "leads", "name": "Lead management" },
+    { "id": "opps", "name": "Opportunities & forecasting" },
+    { "id": "products", "name": "Products, pricing & quotes" },
+    { "id": "productivity", "name": "Activities & productivity" },
+    { "id": "quality", "name": "Data quality" },
+    { "id": "security", "name": "Security & sharing" },
+    { "id": "analytics", "name": "Apps & analytics" }
+  ],
+  "items": [
+    {
+      "id": "sales-users",
+      "section": "Users & licenses",
+      "title": "Active Salesforce users",
+      "summary": "Sales reps and managers need active users on a full Salesforce license.",
+      "setupPath": "Setup > Users > Users",
+      "steps": ["Create or activate users for every sales rep and manager.", "Assign the Salesforce user license and a sales profile (for example Standard User or a cloned Sales profile)."],
+      "keywords": ["sales users", "salesforce license", "sales rep", "sales manager"],
+      "checks": [
+        { "label": "Users on the Salesforce license", "type": "soqlCount", "query": "SELECT COUNT() FROM User WHERE IsActive = true AND Profile.UserLicense.Name = 'Salesforce'", "min": 1,
+          "passMsg": "{n} active user(s) on the Salesforce license", "failMsg": "No active users on the Salesforce license" }
+      ]
+    },
+    {
+      "id": "role-hierarchy",
+      "section": "Users & licenses",
+      "title": "Role hierarchy",
+      "summary": "Roles drive record visibility, forecast roll-ups and reporting by team.",
+      "setupPath": "Setup > Users > Roles",
+      "steps": ["Model the sales organisation (for example VP Sales > Regional Manager > Rep).", "Assign each sales user to a role."],
+      "keywords": ["role hierarchy", "roles", "sales manager role"],
+      "checks": [
+        { "label": "Roles defined", "type": "soqlCount", "query": "SELECT COUNT() FROM UserRole", "min": 2, "passMsg": "{n} roles defined", "failMsg": "Fewer than 2 roles defined" },
+        { "label": "Sales users have a role", "type": "soqlCount", "kind": "heuristic", "query": "SELECT COUNT() FROM User WHERE IsActive = true AND UserRoleId = null AND Profile.UserLicense.Name = 'Salesforce'", "min": 0, "max": 0,
+          "passMsg": "Every active Salesforce-licensed user has a role", "failMsg": "{n} active user(s) have no role" }
+      ]
+    },
+    {
+      "id": "lead-fields",
+      "section": "Lead management",
+      "title": "Lead capture fields",
+      "summary": "Lead Source, Status and Rating must be available to qualify and report on leads.",
+      "setupPath": "Setup > Object Manager > Lead > Fields & Relationships",
+      "steps": ["Review the Lead Source, Lead Status and Rating picklist values with the business.", "Mark one Lead Status value as Converted."],
+      "keywords": ["lead source", "lead status", "rating", "lead qualification"],
+      "checks": [
+        { "label": "Standard lead fields available", "type": "fieldsExist", "object": { "name": "Lead" }, "fields": ["LeadSource", "Status", "Rating"] },
+        { "label": "Picklist values agreed with the business", "type": "manual", "detail": "Confirm Lead Source and Lead Status values match the agreed lead process." }
+      ]
+    },
+    {
+      "id": "lead-assignment",
+      "section": "Lead management",
+      "title": "Lead assignment rule",
+      "summary": "Routes new leads to the right rep or queue automatically.",
+      "setupPath": "Setup > Feature Settings > Marketing > Lead Assignment Rules",
+      "steps": ["Create a lead assignment rule with entries for each territory or segment.", "Activate the rule."],
+      "keywords": ["lead assignment", "assignment rule", "lead routing", "lead queue"],
+      "checks": [
+        { "label": "Active lead assignment rule", "type": "soqlCount", "query": "SELECT COUNT() FROM AssignmentRule WHERE SobjectType = 'Lead' AND Active = true", "min": 1,
+          "passMsg": "Lead assignment rule is active", "failMsg": "No active lead assignment rule" }
+      ]
+    },
+    {
+      "id": "lead-conversion",
+      "section": "Lead management",
+      "title": "Lead conversion mapping",
+      "summary": "Custom lead fields must map to account, contact and opportunity fields on conversion.",
+      "setupPath": "Setup > Object Manager > Lead > Fields & Relationships > Map Lead Fields",
+      "dependsOn": ["lead-fields"],
+      "steps": ["Map every custom lead field to the matching account, contact or opportunity field.", "Test a conversion end to end."],
+      "keywords": ["lead conversion", "map lead fields", "convert lead"],
+      "checks": [
+        { "label": "Custom field mapping reviewed", "type": "manual", "detail": "Open Map Lead Fields and confirm each custom lead field is mapped." }
+      ]
+    },
+    {
+      "id": "web-to-lead",
+      "section": "Lead management",
+      "title": "Web-to-Lead",
+      "optional": true,
+      "summary": "Captures leads from the website form.",
+      "setupPath": "Setup > Feature Settings > Marketing > Web-to-Lead",
+      "steps": ["Enable Web-to-Lead and choose the default lead creator.", "Generate the HTML form and hand it to the web team."],
+      "keywords": ["web-to-lead", "web form", "website leads"],
+      "checks": [
+        { "label": "Web-to-Lead enabled", "type": "manual", "detail": "Confirm Web-to-Lead is enabled and the default creator is set." }
+      ]
+    },
+    {
+      "id": "opp-stages",
+      "section": "Opportunities & forecasting",
+      "title": "Opportunity stages",
+      "summary": "Stages with probabilities and forecast categories drive the pipeline.",
+      "setupPath": "Setup > Object Manager > Opportunity > Fields > Stage",
+      "steps": ["Agree the stage names, probability and forecast category for each stage.", "Deactivate stages that are not used."],
+      "keywords": ["opportunity stage", "pipeline", "probability", "forecast category"],
+      "checks": [
+        { "label": "Active stages", "type": "soqlCount", "query": "SELECT COUNT() FROM OpportunityStage WHERE IsActive = true", "min": 3, "passMsg": "{n} active opportunity stages", "failMsg": "Fewer than 3 active opportunity stages" },
+        { "label": "Won and lost stages exist", "type": "soqlCount", "query": "SELECT COUNT() FROM OpportunityStage WHERE IsActive = true AND IsClosed = true", "min": 2, "passMsg": "Closed won and closed lost stages present", "failMsg": "Missing a closed won or closed lost stage" }
+      ]
+    },
+    {
+      "id": "sales-process",
+      "section": "Opportunities & forecasting",
+      "title": "Sales process & record types",
+      "optional": true,
+      "summary": "Separate sales processes when business units sell differently.",
+      "setupPath": "Setup > Feature Settings > Sales > Sales Processes",
+      "dependsOn": ["opp-stages"],
+      "steps": ["Create a sales process per business unit with its subset of stages.", "Create opportunity record types that use each process."],
+      "keywords": ["sales process", "record type", "business unit"],
+      "checks": [
+        { "label": "Custom sales process", "type": "soqlCount", "kind": "heuristic", "query": "SELECT COUNT() FROM BusinessProcess WHERE TableEnumOrId = 'Opportunity' AND IsActive = true", "min": 1,
+          "passMsg": "{n} active sales process(es)", "failMsg": "No custom sales process (the master process is used)" }
+      ]
+    },
+    {
+      "id": "path",
+      "section": "Opportunities & forecasting",
+      "title": "Path for opportunities",
+      "summary": "Guides reps through each stage with key fields and guidance.",
+      "setupPath": "Setup > User Interface > Path Settings",
+      "dependsOn": ["opp-stages"],
+      "steps": ["Enable Path.", "Create a path for Opportunity with key fields and guidance for success per stage."],
+      "keywords": ["path", "guidance for success", "key fields"],
+      "checks": [
+        { "label": "Path enabled", "type": "metadataSetting", "metadataType": "PathAssistantSettings", "fullName": "PathAssistant", "expect": { "pathAssistantEnabled": "true" } }
+      ],
+      "fix": { "type": "updateSettings", "description": "Enable Path in the org.", "metadataType": "PathAssistantSettings", "fullName": "PathAssistant", "values": { "pathAssistantEnabled": "true" } }
+    },
+    {
+      "id": "forecasting",
+      "section": "Opportunities & forecasting",
+      "title": "Collaborative Forecasts",
+      "summary": "Forecasts roll up by role so managers can adjust and track quota.",
+      "setupPath": "Setup > Feature Settings > Sales > Forecasts Settings",
+      "dependsOn": ["role-hierarchy", "opp-stages"],
+      "steps": ["Enable Forecasts.", "Activate a forecast type (for example Opportunity Revenue).", "Enable forecast users and set the forecast manager per role."],
+      "keywords": ["forecast", "collaborative forecasts", "quota", "forecast type"],
+      "checks": [
+        { "label": "Forecasts enabled", "type": "metadataSetting", "metadataType": "ForecastingSettings", "fullName": "Forecasting", "expect": { "enableForecasts": "true" } },
+        { "label": "Active forecast type", "type": "soqlCount", "query": "SELECT COUNT() FROM ForecastingType WHERE IsActive = true", "min": 1, "unavailableMsg": "Forecasts are not enabled in this org" },
+        { "label": "Forecast users enabled", "type": "soqlCount", "kind": "heuristic", "query": "SELECT COUNT() FROM User WHERE IsActive = true AND ForecastEnabled = true", "min": 1, "passMsg": "{n} forecast-enabled user(s)", "failMsg": "No users are enabled for forecasts" }
+      ]
+    },
+    {
+      "id": "opp-teams",
+      "section": "Opportunities & forecasting",
+      "title": "Opportunity teams",
+      "optional": true,
+      "summary": "Lets several people collaborate on a deal with defined roles.",
+      "setupPath": "Setup > Feature Settings > Sales > Opportunity Team Settings",
+      "steps": ["Enable Team Selling.", "Add the Opportunity Team related list to opportunity page layouts."],
+      "keywords": ["opportunity team", "team selling"],
+      "checks": [
+        { "label": "Team Selling enabled", "type": "metadataSetting", "metadataType": "OpportunitySettings", "fullName": "Opportunity", "expect": { "enableOpportunityTeam": "true" } }
+      ],
+      "fix": { "type": "updateSettings", "description": "Enable Team Selling.", "metadataType": "OpportunitySettings", "fullName": "Opportunity", "values": { "enableOpportunityTeam": "true" } }
+    },
+    {
+      "id": "pricebook",
+      "section": "Products, pricing & quotes",
+      "title": "Products & price books",
+      "summary": "Active products in the standard price book let reps add line items.",
+      "setupPath": "App Launcher > Products / Price Books",
+      "steps": ["Load the product catalogue.", "Add standard prices, then create custom price books per region or channel if needed."],
+      "keywords": ["product", "price book", "pricebook", "line item"],
+      "checks": [
+        { "label": "Standard price book active", "type": "soqlCount", "query": "SELECT COUNT() FROM Pricebook2 WHERE IsStandard = true AND IsActive = true", "min": 1, "passMsg": "Standard price book is active", "failMsg": "Standard price book is not active" },
+        { "label": "Active products", "type": "recordsExist", "object": { "name": "Product2" }, "where": "IsActive = true", "min": 1 },
+        { "label": "Products priced", "type": "soqlCount", "query": "SELECT COUNT() FROM PricebookEntry WHERE IsActive = true", "min": 1, "passMsg": "{n} active price book entries", "failMsg": "No active price book entries" }
+      ]
+    },
+    {
+      "id": "quotes",
+      "section": "Products, pricing & quotes",
+      "title": "Quotes",
+      "optional": true,
+      "summary": "Generates quotes and PDFs from opportunity line items.",
+      "setupPath": "Setup > Feature Settings > Sales > Quotes > Quote Settings",
+      "dependsOn": ["pricebook"],
+      "steps": ["Enable Quotes and add the Quotes related list to opportunity layouts.", "Create a quote template."],
+      "keywords": ["quote", "quote template", "quote pdf"],
+      "checks": [
+        { "label": "Quotes enabled", "type": "metadataSetting", "metadataType": "QuoteSettings", "fullName": "Quote", "expect": { "enableQuote": "true" } }
+      ],
+      "fix": { "type": "updateSettings", "description": "Enable Quotes.", "metadataType": "QuoteSettings", "fullName": "Quote", "values": { "enableQuote": "true" } }
+    },
+    {
+      "id": "multi-currency",
+      "section": "Products, pricing & quotes",
+      "title": "Multiple currencies",
+      "optional": true,
+      "summary": "Needed when deals are sold in more than one currency. Cannot be turned off once enabled.",
+      "setupPath": "Setup > Company Information > Currency Setup",
+      "steps": ["Request or enable multiple currencies (irreversible).", "Add active currencies and conversion rates."],
+      "keywords": ["multi-currency", "multiple currencies", "currency"],
+      "checks": [
+        { "label": "Opportunity has CurrencyIsoCode", "type": "fieldsExist", "object": { "name": "Opportunity" }, "fields": ["CurrencyIsoCode"] }
+      ]
+    },
+    {
+      "id": "activities",
+      "section": "Activities & productivity",
+      "title": "Shared activities",
+      "summary": "Relate one task or event to several contacts.",
+      "setupPath": "Setup > Feature Settings > Sales > Activity Settings",
+      "steps": ["Enable 'Allow Users to Relate Multiple Contacts to Tasks and Events'."],
+      "keywords": ["shared activities", "activity settings", "tasks and events"],
+      "checks": [
+        { "label": "Shared activities enabled", "type": "metadataSetting", "kind": "heuristic", "metadataType": "ActivitiesSettings", "fullName": "Activities", "expect": { "allowUsersToRelateMultipleContactsToTasksAndEvents": "true" } }
+      ]
+    },
+    {
+      "id": "email-integration",
+      "section": "Activities & productivity",
+      "title": "Email & calendar integration",
+      "summary": "Outlook or Gmail integration and Einstein Activity Capture keep activity data in Salesforce.",
+      "setupPath": "Setup > Outlook Integration and Sync / Gmail Integration and Sync",
+      "steps": ["Turn on the Outlook or Gmail integration.", "Configure Einstein Activity Capture if licensed."],
+      "keywords": ["outlook", "gmail", "einstein activity capture", "email integration"],
+      "checks": [
+        { "label": "Integration configured", "type": "manual", "detail": "Confirm the email integration is on and tested with a pilot user." }
+      ]
+    },
+    {
+      "id": "duplicates",
+      "section": "Data quality",
+      "title": "Duplicate & matching rules",
+      "summary": "Stops reps creating duplicate leads, contacts and accounts.",
+      "setupPath": "Setup > Data > Duplicate Management",
+      "steps": ["Activate the standard matching rules.", "Activate duplicate rules for Lead, Contact and Account with Alert or Block."],
+      "keywords": ["duplicate rule", "matching rule", "duplicate management"],
+      "checks": [
+        { "label": "Active duplicate rules", "type": "soqlCount", "query": "SELECT COUNT() FROM DuplicateRule WHERE IsActive = true AND SobjectType IN ('Lead', 'Contact', 'Account')", "min": 2, "passMsg": "{n} active duplicate rule(s) on Lead, Contact or Account", "failMsg": "Fewer than 2 active duplicate rules on Lead, Contact or Account" }
+      ]
+    },
+    {
+      "id": "validation-rules",
+      "section": "Data quality",
+      "title": "Opportunity validation rules",
+      "summary": "Enforces required data at key stages (for example close date, amount, next step).",
+      "setupPath": "Setup > Object Manager > Opportunity > Validation Rules",
+      "dependsOn": ["opp-stages"],
+      "steps": ["Add validation rules for required fields per stage.", "Test with a sales user profile."],
+      "keywords": ["validation rule", "data quality", "required field"],
+      "checks": [
+        { "label": "Active opportunity validation rules", "type": "soqlCount", "kind": "heuristic", "tooling": true, "query": "SELECT COUNT() FROM ValidationRule WHERE EntityDefinition.QualifiedApiName = 'Opportunity' AND Active = true", "min": 1, "passMsg": "{n} active validation rule(s) on Opportunity", "failMsg": "No active validation rules on Opportunity" }
+      ]
+    },
+    {
+      "id": "owd",
+      "section": "Security & sharing",
+      "title": "Sharing model for accounts & opportunities",
+      "summary": "Most sales orgs keep accounts and opportunities private and open access through roles and rules.",
+      "setupPath": "Setup > Security > Sharing Settings",
+      "steps": ["Set Account and Opportunity org-wide defaults to Private.", "Add sharing rules for teams that need wider access."],
+      "keywords": ["org-wide default", "sharing settings", "private", "owd"],
+      "checks": [
+        { "label": "Org-wide defaults are Private", "type": "sharingModel", "objects": [
+          { "name": "Account", "internal": "Private" }, { "name": "Opportunity", "internal": "Private" } ] }
+      ]
+    },
+    {
+      "id": "account-teams",
+      "section": "Security & sharing",
+      "title": "Account teams",
+      "optional": true,
+      "summary": "Grants team members access to key accounts with defined roles.",
+      "setupPath": "Setup > Feature Settings > Sales > Account Teams",
+      "steps": ["Enable Account Teams.", "Add the Account Team related list to account layouts."],
+      "keywords": ["account team"],
+      "checks": [
+        { "label": "Account Teams enabled", "type": "metadataSetting", "metadataType": "AccountSettings", "fullName": "Account", "expect": { "enableAccountTeams": "true" } }
+      ]
+    },
+    {
+      "id": "territories",
+      "section": "Security & sharing",
+      "title": "Enterprise Territory Management",
+      "optional": true,
+      "summary": "Assigns accounts to territories when access follows geography or segment rather than the role hierarchy.",
+      "setupPath": "Setup > Territories > Territory Models",
+      "steps": ["Enable Enterprise Territory Management.", "Build and activate a territory model."],
+      "keywords": ["territory", "territory model", "territory management"],
+      "checks": [
+        { "label": "Active territory model", "type": "soqlCount", "query": "SELECT COUNT() FROM Territory2Model WHERE State = 'Active'", "min": 1, "unavailableMsg": "Territory management is not enabled", "passMsg": "Territory model is active", "failMsg": "No active territory model" }
+      ]
+    },
+    {
+      "id": "sales-app",
+      "section": "Apps & analytics",
+      "title": "Lightning Sales app",
+      "summary": "The Sales app (or a custom sales app) gives reps the right navigation.",
+      "setupPath": "Setup > Apps > App Manager",
+      "steps": ["Customise the Sales app navigation items.", "Assign the app to sales profiles."],
+      "keywords": ["sales app", "lightning app", "app manager"],
+      "checks": [
+        { "label": "Sales app available", "type": "soqlCount", "kind": "heuristic", "query": "SELECT COUNT() FROM AppMenuItem WHERE Name = 'LightningSales'", "min": 1, "passMsg": "Lightning Sales app is available", "failMsg": "Lightning Sales app not found" }
+      ]
+    },
+    {
+      "id": "dashboards",
+      "section": "Apps & analytics",
+      "title": "Pipeline reports & dashboards",
+      "summary": "Managers need pipeline, forecast and activity dashboards at go-live.",
+      "setupPath": "App Launcher > Reports / Dashboards",
+      "dependsOn": ["opp-stages"],
+      "steps": ["Build pipeline-by-stage, won/lost and activity reports.", "Create a sales manager dashboard and share the folder."],
+      "keywords": ["dashboard", "pipeline report", "sales report"],
+      "checks": [
+        { "label": "Dashboards exist", "type": "soqlCount", "kind": "heuristic", "query": "SELECT COUNT() FROM Dashboard", "min": 1, "passMsg": "{n} dashboard(s)", "failMsg": "No dashboards yet" },
+        { "label": "Opportunity reports exist", "type": "soqlCount", "kind": "heuristic", "query": "SELECT COUNT() FROM Report WHERE Format != null", "min": 1, "passMsg": "{n} report(s)", "failMsg": "No reports yet" }
+      ]
+    },
+    {
+      "id": "mobile",
+      "section": "Apps & analytics",
+      "title": "Salesforce mobile app",
+      "summary": "Reps in the field need the mobile app with a tuned navigation menu.",
+      "setupPath": "Setup > Apps > Mobile Apps > Salesforce > Salesforce Navigation",
+      "steps": ["Configure the mobile navigation menu and compact layouts.", "Pilot with a few reps."],
+      "keywords": ["mobile app", "salesforce mobile", "compact layout"],
+      "checks": [
+        { "label": "Mobile experience reviewed", "type": "manual", "detail": "Confirm the mobile navigation and compact layouts were reviewed with field reps." }
+      ]
+    }
+  ]
+}

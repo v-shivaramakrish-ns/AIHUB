@@ -63,7 +63,7 @@ export default function Activity() {
                 <div key={`${e.at}-${i}`} className={`act-row ${link ? 'click' : ''}`} onClick={link ? () => navigate(link) : undefined}>
                   <span className="act-time">{new Date(e.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>
                   <IconTile icon={icon} hue={hue} size={28} />
-                  <div className="grow" style={{ minWidth: 0 }}><b>{label}</b>{text && <div className="small muted ellipsis">{text}</div>}</div>
+                  <div className="grow" style={{ minWidth: 0 }}><b>{label}</b>{text && <div className="small muted wrap-all">{text}</div>}</div>
                   {link && <Icon name="chevRight" size={15} />}
                 </div>
               );

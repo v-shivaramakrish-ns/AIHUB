@@ -147,8 +147,8 @@ export default function ValidateFeature() {
       <div className="page-head">
         <div>
           <div className="eyebrow">Quality</div>
-          <h1>Validate feature</h1>
-          <p>Upload test cases and Stratos checks them in the org as a specific user. Cursor plans read-only checks for each case (objects, fields, access, record types, automation, permissions and data), Stratos runs them, then Cursor judges every case and recommends what to fix.</p>
+          <h1>Validate a feature</h1>
+          <p>Upload test cases and Stratos checks them in the org as a specific user. Cursor plans read-only checks for each case, Stratos runs them, then Cursor judges every case and recommends what to fix.</p>
         </div>
       </div>
 

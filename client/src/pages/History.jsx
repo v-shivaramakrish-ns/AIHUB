@@ -69,9 +69,9 @@ export default function History({ id }) {
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Audit trail</div>
-          <h1>Runs & reports</h1>
-          <p>Every check, comparison, deployment, scan and estimate is saved in your own workspace on the Stratos server. Open one to view it again, or export it as Word, PDF, image or CSV for tracking.</p>
+          <div className="eyebrow">Insights</div>
+          <h1>Reports</h1>
+          <p>Every check, comparison, deployment, scan and estimate you run is saved here, in your own workspace. Open one to see it again, or export it as Word, PDF, image or CSV.</p>
         </div>
         <Button icon="rows" onClick={() => navigate('/logs')}>Logs</Button>
       </div>

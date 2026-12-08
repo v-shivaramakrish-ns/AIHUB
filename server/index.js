@@ -116,7 +116,7 @@ route('GET', '/api/auth/session', async ({ req }) => {
   return { ...publicInfo(), signedIn: !!s, user: s ? auth.publicUser(s) : null };
 }, { public: true });
 // One prerequisite at a time (cursor, sfcli), so the sign-in popup can run a failed step again on its own.
-route('GET', '/api/auth/checks/:id', async ({ params }) => precheck.run(params.id), { public: true });
+route('GET', '/api/auth/checks/:id', async ({ params }) => precheck.run(params.id, { tools }), { public: true });
 route('POST', '/api/auth/login', async ({ req, res }) => {
   const r = await auth.startLogin();
   if (r.done) return openSession(req, res, r.session);
@@ -310,6 +310,7 @@ route('POST', '/api/settings', async ({ body }) => {
     const p = { ...s.preferences };
     for (const [k, allowed] of Object.entries(PREF_VALUES)) if (allowed.includes(body.preferences[k])) p[k] = body.preferences[k];
     if (typeof body.preferences.reduceMotion === 'boolean') p.reduceMotion = body.preferences.reduceMotion;
+    if (typeof body.preferences.tourSeen === 'boolean') p.tourSeen = body.preferences.tourSeen;
     patch.preferences = p;
   }
   if (body.notifications && typeof body.notifications === 'object') {

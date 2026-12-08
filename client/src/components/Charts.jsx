@@ -97,7 +97,7 @@ export function HBars({ rows = [], max }) {
     <div className="db-hbars">
       {rows.map((r) => (
         <div key={r.label} className="db-hrow" title={r.sub || ''}>
-          <span className="lbl ellipsis">{r.label}</span>
+          <span className="lbl wrap-all">{r.label}</span>
           <span className="trk"><i style={{ width: `${on ? Math.max(3, (r.value / top) * 100) : 0}%`, background: r.color || 'var(--accent)' }} /></span>
           <b>{r.text ?? r.value}</b>
         </div>

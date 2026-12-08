@@ -34,7 +34,7 @@ function LoginModal({ onClose, preset }) {
           <select className="select" value={env} onChange={(e) => setEnv(e.target.value)}>{ENVS.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}</select>
         </div>
         {env === 'custom' && <div className="field"><label>My Domain URL</label><input className="input" placeholder="https://yourcompany.my.salesforce.com" value={customUrl} onChange={(e) => setCustomUrl(e.target.value)} /></div>}
-        <p className="small muted">The org is connected to the hub automatically once the login finishes.</p>
+        <p className="small muted">The org is connected to Stratos automatically once the login finishes.</p>
       </div>
     </Modal>
   );
@@ -82,8 +82,9 @@ export default function Orgs() {
     <>
       <div className="page-head">
         <div>
+          <div className="eyebrow">Setup</div>
           <h1>Connected orgs</h1>
-          <p>{hosted ? 'Only connected orgs appear in pickers across Stratos. Orgs are logged in on the server by the administrator, and you choose which of them to use here.' : 'Only connected orgs appear in pickers across the hub. Disconnecting removes an org from the hub. Its Salesforce CLI login stays unless you choose otherwise.'}</p>
+          <p>{hosted ? 'Only connected orgs appear in pickers across Stratos. Orgs are logged in on the server by the administrator, and you choose which of them to use here.' : 'Only connected orgs appear in the org pickers across Stratos. Disconnecting removes an org from Stratos; its Salesforce CLI login stays unless you choose otherwise.'}</p>
         </div>
         <div className="row">
           <Button icon="refresh" loading={orgsLoading} onClick={() => refreshOrgs(true)}>Refresh</Button>
@@ -131,7 +132,7 @@ export default function Orgs() {
       {disconnecting && (
         <Modal title={`Disconnect ${orgLabel(disconnecting)}?`} onClose={() => setDisconnecting(null)}
           footer={<><Button onClick={() => setDisconnecting(null)}>Cancel</Button><Button variant="primary" icon="unplug" loading={busy === disconnecting.username} onClick={disconnect}>Disconnect</Button></>}>
-          <p>The org is removed from the hub's pickers. Past reports are kept.</p>
+          <p>The org is removed from the org pickers in Stratos. Past reports are kept.</p>
           {!hosted && (
             <label className="row mt" style={{ cursor: 'pointer', alignItems: 'flex-start' }}>
               <input type="checkbox" className="check" style={{ marginTop: 2 }} checked={alsoLogout} onChange={(e) => setAlsoLogout(e.target.checked)} />

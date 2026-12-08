@@ -149,7 +149,7 @@ export default function SharePointFolders({ onChanged, onClose }) {
         <div className="field" style={{ marginTop: 10 }}>
           <label>SharePoint link or folder path</label>
           <div className="row wrap" style={{ gap: 8 }}>
-            <input className="input" style={{ flex: '1 1 340px', minWidth: 0 }} value={input} onChange={(e) => setInput(e.target.value)} placeholder="https://pwc-my.sharepoint.com/personal/…/Documents/AI Hub/PMD" aria-label="SharePoint link or folder path" />
+            <input className="input" style={{ flex: '1 1 340px', minWidth: 0 }} value={input} onChange={(e) => setInput(e.target.value)} placeholder="https://pwc-my.sharepoint.com/personal/…/Documents/Stratos/PMD" aria-label="SharePoint link or folder path" />
             <Button icon="layers" onClick={() => setPicking(true)}>Browse</Button>
             <Button icon="search" loading={busy === 'check'} disabled={!input.trim()} onClick={test}>Check</Button>
             <Button variant="primary" icon="plug" loading={busy === 'add'} disabled={!input.trim()} onClick={add}>Connect folder</Button>

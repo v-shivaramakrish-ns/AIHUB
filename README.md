@@ -331,7 +331,7 @@ npm run dev        # terminal 2: Vite dev server on :5173 with hot reload
 | GET / POST | `/api/tools/sizing/model`, `/api/tools/sizing/analyze`, `/api/tools/sizing/:id`, `/api/tools/sizing/:id/refine` | analyse `{ files?, text?, velocity }`; update `{ stories:[{id,points,comment}], velocity }` |
 | POST | `/api/tools/health/run` | `{ org }` |
 | GET | `/api/connections?refresh=1`, `/api/insights?refresh=1` | |
-| GET | `/api/auth/checks/:id` | public. Prerequisite check for the sign-in popup (`cursor` or `sfcli`); answers `{ id, ok, detail, tookMs }` |
+| GET | `/api/auth/checks/:id` | public. Prerequisite check for the sign-in popup (`node`, `storage`, `sdk`, `cursor`, `sfcli`, `java`, `pmd`); answers `{ id, ok, level, detail, fix?, tookMs }` where `level` is `ok`, `warn` (recommended) or `fail` |
 | GET / POST / DELETE | `/api/auth/session`, `/api/auth/login`, `/api/auth/login/:id`, `/api/auth/logout`, `/api/auth/admin` | public. Admin takes `{ password? }`. Every other `/api` route answers 401 `{ code: 'auth' }` without a sign-in |
 | POST | `/api/gate` | `{ target, source:'zip'\|'org', zip?{name,content}, sourceOrg?, manifest?{name,content}, tests?, threshold? }` starts a deployment gate job |
 | POST | `/api/clouds/:id/catalogs/sharepoint` | Read the newest ready file of a connected folder (`{folderId, file?}`) and make it the readiness document in use |

@@ -88,7 +88,7 @@ export default function Roadmap() {
         <div>
           <div className="eyebrow">Insights</div>
           <h1>Roadmap</h1>
-          <p>Where Stratos is heading. No dates, just the road ahead in the order we plan to build it.</p>
+          <p>What is coming to Stratos, in the order it is planned. Have an idea of your own? Share it at the end of the road.</p>
         </div>
       </div>
 

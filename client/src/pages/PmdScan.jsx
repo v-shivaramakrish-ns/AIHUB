@@ -62,13 +62,13 @@ export function PmdResults({ run }) {
         </Card>
         <Card title="Top rules" subtitle="Most important first. Ask AI how to fix any of them">
           {s.topRules.length ? s.topRules.slice(0, 10).map((r) => (
-            <div key={r.rule} className={`hbar hue-${P_HUE[r.priority]}`}>
-              <span className="row" style={{ gap: 6, minWidth: 0 }}><span className={`prio p${r.priority}`}>{r.priority}</span>
-                <a href={r.url} target="_blank" rel="noreferrer" className="ellipsis" title={r.rule}>{r.rule}</a>
-                <button className="btn ghost sm" title="Explain with AI" onClick={() => askAi(`Explain the PMD Apex rule ${r.rule} (${r.ruleset}). Why it matters in Salesforce and how to fix it, with a short before/after example.`)}><Icon name="sparkles" size={13} /></button>
+            <div key={r.rule} className={`hbar stack hue-${P_HUE[r.priority]}`}>
+              <span className="hb-name"><span className={`prio p${r.priority}`} title={PRIORITY[r.priority]}>{r.priority}</span>
+                <a href={r.url} target="_blank" rel="noreferrer">{r.rule}</a>
+                <button className="btn ghost sm" title="Explain this rule with AI" onClick={() => askAi(`Explain the PMD Apex rule ${r.rule} (${r.ruleset}). Why it matters in Salesforce and how to fix it, with a short before/after example.`)}><Icon name="sparkles" size={13} /></button>
               </span>
-              <span className="track"><i style={{ width: `${(r.count / maxRule) * 100}%` }} /></span>
               <span className="n">{r.count}</span>
+              <span className="track"><i style={{ width: `${(r.count / maxRule) * 100}%` }} /></span>
             </div>
           )) : <Empty icon="checkCircle" title="No findings" text="Every scanned file passed the selected rules." />}
         </Card>
@@ -77,7 +77,7 @@ export function PmdResults({ run }) {
         <Card title="Files needing most attention">
           <div className="table-wrap" style={{ maxHeight: 320 }}>
             <table className="t"><thead><tr><th>File</th><th>High / medium-high</th><th>All findings</th></tr></thead>
-              <tbody>{s.topFiles.map((f) => <tr key={f.file} style={{ cursor: 'pointer' }} onClick={() => setQ(f.file)}><td className="mono small">{f.file}</td><td>{f.high ? <b style={{ color: 'var(--bad)' }}>{f.high}</b> : 0}</td><td>{f.count}</td></tr>)}</tbody>
+              <tbody>{s.topFiles.map((f) => <tr key={f.file} style={{ cursor: 'pointer' }} onClick={() => setQ(f.file)}><td className="mono small break">{f.file}</td><td>{f.high ? <b style={{ color: 'var(--bad)' }}>{f.high}</b> : 0}</td><td>{f.count}</td></tr>)}</tbody>
             </table>
           </div>
         </Card>
@@ -94,9 +94,9 @@ export function PmdResults({ run }) {
                 {rows.slice(0, limit).map((r, i) => (
                   <tr key={i}>
                     <td><span className={`prio p${r.priority}`} title={PRIORITY[r.priority]}>{r.priority}</span></td>
-                    <td className="mono small">{r.file}</td>
+                    <td className="mono small break">{r.file}</td>
                     <td className="small">{r.line}</td>
-                    <td className="small"><a href={r.url} target="_blank" rel="noreferrer">{r.rule}</a><div className="faint">{r.ruleset}</div></td>
+                    <td className="small wrap-all"><a href={r.url} target="_blank" rel="noreferrer">{r.rule}</a><div className="faint">{r.ruleset}</div></td>
                     <td className="small">{r.message}</td>
                   </tr>
                 ))}
@@ -154,9 +154,9 @@ export default function PmdScan() {
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow"><a href="#/practices">Best practices</a></div>
+          <div className="eyebrow"><a href="#/practices">Code &amp; health</a></div>
           <h1>PMD code scan</h1>
-          <p>Static analysis for Apex, triggers, Visualforce and Lightning JavaScript. Use your own ruleset or the built-in categories, then download a Word report for reviews and sign-off.</p>
+          <p>Finds security, performance and design problems in Apex, triggers, Visualforce and Lightning JavaScript. Use your own ruleset or the built-in ones, then download a Word report for reviews and sign-off.</p>
         </div>
         <div className="row">
           {!run && lastId && <ShowResult runId={lastId} label="Show last result" />}

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter';
+import './styles.css';
+import './shell.css';
 import { AppProvider } from './store.jsx';
 import App from './App.jsx';
 import Landing from './pages/Landing.jsx';
 import { Splash } from './components/Brand.jsx';
+import { Motion } from './components/Motion.jsx';
 import { API_BASE, api, probeHelper } from './lib.js';
-import './styles.css';
 
 /** Nothing of the app loads until the server confirms a Cursor sign-in. */
 function Root() {
@@ -35,7 +37,9 @@ function Root() {
   if (auth.helper || !auth.signedIn) return <Landing info={auth} onSignedIn={signedIn} onReady={load} />;
   return (
     <AppProvider auth={auth} key={auth.user.id}>
-      <App />
+      <Motion>
+        <App />
+      </Motion>
     </AppProvider>
   );
 }

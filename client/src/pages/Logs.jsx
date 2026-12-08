@@ -60,9 +60,9 @@ export default function Logs() {
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Reports</div>
+          <div className="eyebrow">Setup</div>
           <h1>Logs</h1>
-          <p>Everything Stratos did, in one place: every run with its result, plus the errors and warnings that did not make a report. Filter to what passed, what failed or what needs a look. Secrets are removed before anything is saved.</p>
+          <p>Every run with its result, plus the errors and warnings that did not become a report. Filter to what passed, what failed or what needs a look. Secrets are removed before anything is saved.</p>
         </div>
         <div className="row wrap">
           <Button icon="refresh" onClick={load}>Refresh</Button>

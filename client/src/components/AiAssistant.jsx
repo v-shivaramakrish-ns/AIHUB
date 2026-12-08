@@ -93,7 +93,7 @@ export default function AiAssistant() {
   const used = msgs.reduce((n, m) => n + (m.tokens || 0), 0);
 
   if (!aiOpen) {
-    return <button className="ai-orb" onClick={() => setAiOpen(true)} title="Ask AI" aria-label="Ask AI"><Icon name="sparkles" size={24} stroke={2} /></button>;
+    return <button className="ai-orb" data-tour="ai" onClick={() => setAiOpen(true)} title="Ask AI" aria-label="Ask AI"><Icon name="sparkles" size={24} stroke={2} /></button>;
   }
   const providers = (
     <div>

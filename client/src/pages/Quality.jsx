@@ -59,7 +59,7 @@ export default function Quality() {
           return (
             <div key={r.id} className="row" style={{ padding: '10px 0', borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => navigate(`/history/${r.id}`)}>
               <IconTile icon={ACTIVITY_ICON[r.kind]} hue={ACTIVITY_HUE[r.kind]} size={34} />
-              <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{r.title}</div><div className="small muted">{ACTIVITY_LABEL[r.kind]} · {timeAgo(r.createdAt)}</div></div>
+              <div className="grow" style={{ minWidth: 0 }}><div className="wrap-all" style={{ fontWeight: 600 }}>{r.title}</div><div className="small muted">{ACTIVITY_LABEL[r.kind]} · {timeAgo(r.createdAt)}</div></div>
               <span className="small" style={{ fontWeight: 600 }}>{runHeadline(r)}</span>
               <Badge tone={o.tone}>{o.label}</Badge>
             </div>

@@ -3,7 +3,7 @@ import { api, useStored } from './lib.js';
 
 const Ctx = createContext(null);
 const systemDark = () => window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-const DEFAULT_PREFS = { theme: 'system', accent: 'indigo', density: 'comfortable', fontSize: 'default', reduceMotion: false };
+const DEFAULT_PREFS = { theme: 'system', accent: 'indigo', density: 'comfortable', fontSize: 'default', reduceMotion: false, tourSeen: false };
 const DEFAULT_NOTIFY = { inApp: true, desktop: false, sound: false };
 
 function chime() {
@@ -40,6 +40,7 @@ export function AppProvider({ auth, children }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiDraft, setAiDraft] = useState(null);
+  const [tourOpen, setTourOpen] = useState(false);
   const aiContext = useRef(null);
   const seen = useRef(null);
 
@@ -89,6 +90,9 @@ export function AppProvider({ auth, children }) {
     saveSettings({ preferences: patch }).catch((e) => toast(e.message, 'bad'));
   }, [setPrefsState, saveSettings, toast]);
   const setTheme = useCallback((theme) => setPrefs({ theme }), [setPrefs]);
+  const startTour = useCallback(() => setTourOpen(true), []);
+  /** Closing the tour, by finishing or skipping it, is remembered for this person so it opens by itself only once. */
+  const endTour = useCallback(() => { setTourOpen(false); setPrefs({ tourSeen: true }); }, [setPrefs]);
 
   const updateNotifyPrefs = useCallback(async (patch) => {
     setNotifyPrefs((n) => ({ ...n, ...patch }));
@@ -164,10 +168,10 @@ export function AppProvider({ auth, children }) {
     prefs, setPrefs, theme: prefs.theme, setTheme, notifyPrefs, updateNotifyPrefs, auth, signOut,
     notes, unread, markRead, clearNotes, refreshNotes, sidebarOpen, setSidebarOpen,
     toast, toasts, dismissToast, handoff, setHandoff, saveSettings,
-    pickerOpen, setPickerOpen, aiOpen, setAiOpen, aiDraft, setAiDraft, aiContext, setAiContext, askAi,
+    pickerOpen, setPickerOpen, aiOpen, setAiOpen, aiDraft, setAiDraft, aiContext, setAiContext, askAi, tourOpen, startTour, endTour,
   }), [registry, health, cloud, setCloud, cloudInfo, org, setOrg, orgInfo, orgs, connectedOrgs, orgsLoading, orgsError, refreshOrgs,
     prefs, setPrefs, setTheme, notifyPrefs, updateNotifyPrefs, auth, signOut, notes, unread, markRead, clearNotes, refreshNotes,
-    sidebarOpen, setSidebarOpen, toast, toasts, dismissToast, handoff, saveSettings, pickerOpen, aiOpen, aiDraft, setAiContext, askAi]);
+    sidebarOpen, setSidebarOpen, toast, toasts, dismissToast, handoff, saveSettings, pickerOpen, aiOpen, aiDraft, setAiContext, askAi, tourOpen, startTour, endTour]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

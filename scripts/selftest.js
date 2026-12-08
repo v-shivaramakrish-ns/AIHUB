@@ -417,13 +417,23 @@ test('deployment gate converts source format and refuses what it cannot convert'
 
   await atest('sign-in prerequisite checks answer instead of throwing', async () => {
     const precheck = require('../server/lib/precheck');
-    assert.deepStrictEqual([...precheck.STEPS].sort(), ['cursor', 'sfcli']);
+    assert.deepStrictEqual([...precheck.STEPS].sort(), ['cursor', 'java', 'node', 'pmd', 'sdk', 'sfcli', 'storage']);
     const unknown = await precheck.run('nope');
     assert.strictEqual(unknown.ok, false);
-    const cli = await precheck.run('sfcli');
-    assert.strictEqual(typeof cli.ok, 'boolean');
-    assert(cli.detail && cli.detail.length > 3, 'says what it found');
-    assert.strictEqual(cli.id, 'sfcli');
+    assert.strictEqual((await precheck.run('constructor')).ok, false, 'inherited names are not checks');
+    const node = await precheck.run('node');
+    assert.strictEqual(node.ok, true);
+    assert.strictEqual(node.level, 'ok');
+    assert((await precheck.run('storage')).ok, 'the data folder can be written to');
+    for (const id of precheck.STEPS) {
+      const r = await precheck.run(id, { tools: {} });
+      assert.strictEqual(r.id, id);
+      assert(['ok', 'warn', 'fail'].includes(r.level), `${id} has a level`);
+      assert(r.detail && r.detail.length > 3, `${id} says what it found`);
+      if (!r.ok) assert(r.fix && r.fix.steps && r.fix.steps.length, `${id} says what to do when it is not fine`);
+    }
+    // Java and PMD are recommended: missing is a warning, never a failure.
+    assert.strictEqual((await precheck.run('java', { tools: {} })).level, 'warn');
   });
   await atest('jobs save every step and stay private', async () => {
     const jobs = require('../server/lib/jobs');

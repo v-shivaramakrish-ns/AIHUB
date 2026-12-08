@@ -6,6 +6,9 @@ import ProfileMenu from './components/ProfileMenu.jsx';
 import NotificationBell from './components/NotificationBell.jsx';
 import CloudPicker, { CloudPill } from './components/CloudPicker.jsx';
 import AiAssistant from './components/AiAssistant.jsx';
+import Tour from './components/Tour.jsx';
+import { PageTransition } from './components/Motion.jsx';
+import { motion } from 'motion/react';
 import Dashboard from './pages/Dashboard.jsx';
 import Readiness from './pages/Readiness.jsx';
 import Compare from './pages/Compare.jsx';
@@ -27,42 +30,51 @@ import Activity from './pages/Activity.jsx';
 import Roadmap from './pages/Roadmap.jsx';
 import { Appearance, Notifications } from './pages/Settings.jsx';
 
+// The menu is grouped by what a person wants to do, and every item opens a page directly. `hint` is the tooltip,
+// `needs` hides an item until the chosen cloud offers it.
 const NAV = [
-  { group: 'Workspace', items: [
-    { id: '', label: 'Dashboard', icon: 'home' },
-    { id: 'history', label: 'Reports', icon: 'clock' },
-    { id: 'logs', label: 'Logs', icon: 'rows' },
+  { group: null, items: [
+    { id: '', label: 'Dashboard', icon: 'home', hint: 'Your overview: what ran, what passed and what needs attention' },
+  ] },
+  { group: 'Deliver', items: [
+    { id: 'gate', label: 'Deployment gate', icon: 'rocket', hint: 'Validate, scan and test a release before it is approved' },
+    { id: 'readiness', label: 'Org readiness', icon: 'shield', needs: 'readiness', hint: 'Check an org against your readiness document and fix what can be fixed' },
+    { id: 'compare', label: 'Compare', icon: 'compare', hint: 'See what differs between orgs, packages, zips and files' },
   ] },
   { group: 'Quality', items: [
-    { id: 'quality', label: 'Overview', icon: 'clipboard' },
+    { id: 'quality/testcases', label: 'Test cases', icon: 'flask', hint: 'Turn a Jira story into ready-to-run test cases' },
+    { id: 'quality/validate', label: 'Validate a feature', icon: 'checkCircle', hint: 'Check test cases against an org and get a report' },
   ] },
-  { group: 'Best practices', items: [
-    { id: 'practices', label: 'Overview', icon: 'award' },
+  { group: 'Code & health', items: [
+    { id: 'practices/pmd', label: 'PMD code scan', icon: 'code', hint: 'Find security, performance and design problems in your code' },
+    { id: 'practices/sizing', label: 'Story sizing', icon: 'ruler', hint: 'Estimate story points for a set of user stories' },
+    { id: 'practices/health', label: 'Org health', icon: 'activity', hint: 'Score an org on limits, security and technical debt' },
   ] },
   { group: 'Insights', items: [
-    { id: 'insights', label: 'Salesforce Pulse', icon: 'news' },
-    { id: 'activity', label: 'Activity', icon: 'history' },
-    { id: 'roadmap', label: 'Roadmap', icon: 'route' },
+    { id: 'history', label: 'Reports', icon: 'clock', hint: 'Every report you have run, ready to open or download' },
+    { id: 'insights', label: 'Salesforce Pulse', icon: 'news', hint: 'The current release, what is next and maintenance windows' },
+    { id: 'activity', label: 'Activity', icon: 'history', hint: 'A timeline of what you did and the effort it saved' },
+    { id: 'roadmap', label: 'Roadmap', icon: 'flag', hint: 'The road to your next release' },
   ] },
-  { group: 'Settings', items: [
-    { id: 'connections', label: 'Connections', icon: 'plug' },
-    { id: 'orgs', label: 'Connected orgs', icon: 'db', count: true },
-    { id: 'usage', label: 'Plan & usage', icon: 'gauge' },
+  { group: 'Setup', items: [
+    { id: 'orgs', label: 'Connected orgs', icon: 'db', count: true, hint: 'The Salesforce orgs Stratos can work with' },
+    { id: 'connections', label: 'Connections', icon: 'plug', hint: 'Jira, SharePoint, GitHub and the tools on this computer' },
+    { id: 'usage', label: 'Plan & usage', icon: 'gauge', hint: 'Your Cursor plan, usage and time saved' },
+    { id: 'logs', label: 'Logs', icon: 'rows', hint: 'Errors and warnings, in case something goes wrong' },
   ] },
 ];
 
 // Page titles for the top bar. Pages opened from an overview or the dashboard show their parent as a link.
 const TITLES = {
-  '': 'Dashboard', history: 'Reports', logs: 'Logs', quality: 'Quality', practices: 'Best practices', insights: 'Salesforce Pulse', activity: 'Activity', roadmap: 'Roadmap',
+  '': 'Dashboard', history: 'Reports', logs: 'Logs', quality: 'Quality', practices: 'Code & health', insights: 'Salesforce Pulse', activity: 'Activity', roadmap: 'Roadmap',
   connections: 'Connections', orgs: 'Connected orgs', usage: 'Plan & usage', notifications: 'Notifications', appearance: 'Appearance',
   readiness: 'Org readiness', compare: 'Compare', gate: 'Deployment gate',
-  'quality/testcases': 'Test Case Generator', 'quality/validate': 'Validate feature',
+  'quality/testcases': 'Test cases', 'quality/validate': 'Validate a feature',
   'practices/pmd': 'PMD code scan', 'practices/sizing': 'Story sizing', 'practices/health': 'Org health',
 };
 const PARENT = {
-  readiness: ['Dashboard', '/'], compare: ['Dashboard', '/'], gate: ['Dashboard', '/'],
   'quality/testcases': ['Quality', '/quality'], 'quality/validate': ['Quality', '/quality'],
-  'practices/pmd': ['Best practices', '/practices'], 'practices/sizing': ['Best practices', '/practices'], 'practices/health': ['Best practices', '/practices'],
+  'practices/pmd': ['Code & health', '/practices'], 'practices/sizing': ['Code & health', '/practices'], 'practices/health': ['Code & health', '/practices'],
 };
 
 /** Tells the user when the connection is offline or requests are unusually slow. */
@@ -90,9 +102,16 @@ export default function App() {
   const route = useRoute();
   const page = route[0] || '';
   const key = (page === 'practices' || page === 'quality') && route[1] ? `${page}/${route[1]}` : page;
-  const { connectedOrgs, toasts, dismissToast, sidebarOpen, setSidebarOpen } = useApp();
+  const { connectedOrgs, cloudInfo, toasts, dismissToast, sidebarOpen, setSidebarOpen, health, prefs, startTour } = useApp();
   const toggle = () => setSidebarOpen((o) => !o);
-  const parent = PARENT[key] || (page === 'compare' ? PARENT.compare : null);
+
+  // The first time someone signs in, the guided tour opens by itself. After that only the profile menu starts it.
+  useEffect(() => {
+    if (!health || prefs.tourSeen) return undefined;
+    const t = setTimeout(startTour, 1100);
+    return () => clearTimeout(t);
+  }, [health, prefs.tourSeen, startTour]);
+  const parent = PARENT[key] || null;
   const title = TITLES[key] || TITLES[page] || 'Dashboard';
 
   let view;
@@ -122,25 +141,33 @@ export default function App() {
 
   return (
     <div className={`app ${sidebarOpen ? '' : 'collapsed'}`}>
-      <aside className="sidebar" aria-hidden={!sidebarOpen}>
+      <aside className="sidebar" aria-hidden={!sidebarOpen} data-tour="sidebar">
         <div className="sidebar-inner">
           <div className="brand">
             <button className="brand-mark" onClick={toggle} title="Hide menu"><Logo size={34} /></button>
             <a href="#/" className="brand-text grow"><div className="brand-name">Stratos</div><div className="brand-sub">Salesforce command center</div></a>
             <button className="side-close" onClick={toggle} title="Collapse menu" aria-label="Collapse menu"><Icon name="chevsLeft" size={16} stroke={2.2} /></button>
           </div>
-          <nav className="nav">
-            {NAV.map((g) => (
-              <div key={g.group}>
-                <div className="nav-label">{g.group}</div>
-                {g.items.map((n) => (
-                  <a key={n.id} href={`#/${n.id}`} className={page === n.id ? 'active' : ''}>
-                    <Icon name={n.icon} size={17} />{n.label}
-                    {n.count && <span className="count" title="Orgs connected to Stratos">{connectedOrgs.length}</span>}
-                  </a>
-                ))}
-              </div>
-            ))}
+          <nav className="nav" aria-label="Main">
+            {NAV.map((g) => {
+              const items = g.items.filter((n) => !n.needs || (cloudInfo && cloudInfo[n.needs]));
+              if (!items.length) return null;
+              return (
+                <div key={g.group || 'top'} className="nav-group">
+                  {g.group && <div className="nav-label">{g.group}</div>}
+                  {items.map((n) => {
+                    const active = key === n.id || (n.id === 'readiness' && page === 'readiness');
+                    return (
+                      <a key={n.id} href={`#/${n.id}`} className={active ? 'active' : ''} title={n.hint} aria-current={active ? 'page' : undefined}>
+                        {active && <motion.span layoutId="nav-pill" className="nav-pill" transition={{ type: 'spring', stiffness: 520, damping: 42 }} />}
+                        <Icon name={n.icon} size={17} /><span className="nav-text">{n.label}</span>
+                        {n.count && <span className="count" title="Orgs connected to Stratos">{connectedOrgs.length}</span>}
+                      </a>
+                    );
+                  })}
+                </div>
+              );
+            })}
           </nav>
         </div>
       </aside>
@@ -158,11 +185,12 @@ export default function App() {
           <NotificationBell />
           <ProfileMenu />
         </header>
-        <div className="content" key={key}>{view}</div>
+        <PageTransition key={key}>{view}</PageTransition>
       </main>
       <NetBanner />
       <CloudPicker />
       <AiAssistant />
+      <Tour />
       <div className="toasts">
         {toasts.map((t) => (
           <div key={t.id} className="toast" role="status">

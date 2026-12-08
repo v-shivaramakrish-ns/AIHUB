@@ -57,7 +57,7 @@ export function GateResults({ run }) {
         <Card title="Coverage by class" subtitle={cov ? `${cov.overall}% overall against a ${cov.threshold}% bar` : 'No coverage was measured'}>
           {cov && cov.classes.length ? cov.classes.map((k) => (
             <div key={k.name} className={`hbar ${k.pct >= cov.threshold ? 'hue-green' : 'hue-rose'}`}>
-              <span className="ellipsis mono small" title={`${k.type} ${k.name}`}>{k.name}</span>
+              <span className="wrap-all mono small" title={`${k.type} ${k.name}`}>{k.name}</span>
               <span className="track cov-track" style={{ '--bar': `${cov.threshold}%` }}><i style={{ width: `${k.pct}%` }} /></span>
               <span className="n">{k.measured ? `${k.pct}%` : 'n/a'}</span>
             </div>
@@ -129,9 +129,9 @@ export default function Gate() {
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Workspace</div>
+          <div className="eyebrow">Deliver</div>
           <h1>Deployment gate</h1>
-          <p>One go or no-go for a release. Stratos validates the package in the target org, scans the code with PMD, runs the Apex tests and checks coverage. Only when every step passes is it approved for deployment. Nothing is deployed, every Salesforce call is check-only.</p>
+          <p>A go or no-go before a release. Stratos validates the package in your target org, scans the code with PMD, runs the Apex tests and checks coverage. It is approved only when every step passes. Nothing is deployed: every Salesforce call is check-only.</p>
         </div>
       </div>
 

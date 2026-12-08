@@ -1,0 +1,33 @@
+/* The guided tour: a dimmed screen with one lit area and a card that explains it. */
+.tr-root { position: fixed; inset: 0; z-index: 300; pointer-events: none; }
+.tr-catch { position: fixed; inset: 0; pointer-events: auto; background: transparent; cursor: default; }
+.tr-catch.dim { background: radial-gradient(900px 520px at 50% 40%, rgba(27, 150, 255, 0.28), transparent 70%), rgba(3, 14, 36, 0.72); backdrop-filter: blur(4px); }
+.tr-spot { position: fixed; z-index: 1; border-radius: 16px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(3, 14, 36, 0.68), 0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 0 7px rgba(27, 150, 255, 0.45), 0 18px 60px rgba(27, 150, 255, 0.35); animation: tr-pulse 2.4s ease-in-out infinite; }
+@keyframes tr-pulse { 0%, 100% { box-shadow: 0 0 0 9999px rgba(3, 14, 36, 0.68), 0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 0 6px rgba(27, 150, 255, 0.5), 0 18px 60px rgba(27, 150, 255, 0.3); } 50% { box-shadow: 0 0 0 9999px rgba(3, 14, 36, 0.68), 0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 0 12px rgba(27, 150, 255, 0.16), 0 18px 60px rgba(27, 150, 255, 0.45); } }
+
+.tr-card { position: fixed; z-index: 2; width: min(420px, calc(100vw - 32px)); pointer-events: auto; overflow: hidden; border-radius: 22px; background: #fff; color: #0b1b34; box-shadow: 0 40px 90px -20px rgba(0, 12, 40, 0.65), 0 0 0 1px rgba(11, 27, 52, 0.06); font-family: inherit; }
+.tr-card.intro { width: min(500px, calc(100vw - 32px)); text-align: center; }
+.tr-bar { height: 4px; background: #e6eef9; }
+.tr-bar i { display: block; height: 100%; background: linear-gradient(90deg, #1b96ff, #3ee0c0); border-radius: 0 4px 4px 0; }
+.tr-body { padding: 22px 24px 8px; }
+.tr-card.intro .tr-body { padding: 18px 34px 8px; }
+.tr-hero { display: grid; place-items: center; margin: 4px 0 4px; min-height: 130px; }
+.tr-meta { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: #0176d3; }
+.tr-card.intro .tr-meta { justify-content: center; }
+.tr-mascot { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(135deg, #1b96ff, #0176d3); color: #fff; }
+.tr-card h3 { margin: 8px 0 8px; font-size: 20px; line-height: 1.25; letter-spacing: -0.02em; color: #0b1b34; }
+.tr-card.intro h3 { font-size: 26px; }
+.tr-card p { margin: 0; font-size: 14.5px; line-height: 1.6; color: #43546f; }
+.tr-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 24px 20px; }
+.tr-card.intro .tr-foot { justify-content: center; flex-direction: column-reverse; padding-top: 20px; }
+.tr-nav { display: flex; gap: 8px; }
+.tr-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; padding: 0 18px; border-radius: 12px; border: 0; font-size: 14px; font-weight: 650; cursor: pointer; font-family: inherit; transition: transform 0.15s, filter 0.15s, background 0.15s; }
+.tr-btn.primary { background: linear-gradient(180deg, #1b96ff, #0176d3); color: #fff; box-shadow: 0 10px 22px -10px rgba(1, 118, 211, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.tr-btn.primary:hover { transform: translateY(-1px); filter: brightness(1.07); }
+.tr-card.intro .tr-btn.primary { height: 46px; padding: 0 26px; font-size: 15px; }
+.tr-btn.ghost { background: #eef3fa; color: #243653; }
+.tr-btn.ghost:hover { background: #e0e9f6; }
+.tr-skip { border: 0; background: none; padding: 6px 4px; font-size: 13px; font-weight: 600; color: #6b7b93; cursor: pointer; font-family: inherit; }
+.tr-skip:hover { color: #0b1b34; text-decoration: underline; }
+@media (max-width: 560px) { .tr-body { padding: 18px 18px 6px; } .tr-foot { padding: 12px 18px 16px; } }
+@media (prefers-reduced-motion: reduce) { .tr-spot { animation: none; } }

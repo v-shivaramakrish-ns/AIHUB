@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { Icon, Logo } from '../ui.jsx';
 import { Cloudy, SalesforceMark, SkyCloud } from '../components/Brand.jsx';
 import SignInModal from '../components/SignInModal.jsx';
@@ -200,11 +201,11 @@ export default function Landing({ info, onSignedIn, onReady }) {
 
       <footer className="ld-foot">
         <span className="ld-brand"><Logo size={26} /><b>Stratos</b></span>
-        <span>Salesforce command center{info && info.version ? ` · v${info.version}` : ''}</span>
+        <span>The Salesforce command center</span>
         <span>Your reports stay in your own workspace.</span>
       </footer>
 
-      {open && <SignInModal info={info} onClose={() => setOpen(false)} onSignedIn={onSignedIn} onReady={onReady} />}
+      <AnimatePresence>{open && <SignInModal key="signin" info={info} onClose={() => setOpen(false)} onSignedIn={onSignedIn} onReady={onReady} />}</AnimatePresence>
     </div>
   );
 }

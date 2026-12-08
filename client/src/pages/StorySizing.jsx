@@ -198,9 +198,9 @@ export default function StorySizing() {
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow"><a href="#/practices">Best practices</a></div>
-          <h1>Story sizing kit</h1>
-          <p>Upload requirements and get Fibonacci story points with the reasoning behind each one: what drives the effort, what is included and what is not. Adjust, save and export for sprint planning.</p>
+          <div className="eyebrow"><a href="#/practices">Code &amp; health</a></div>
+          <h1>Story sizing</h1>
+          <p>Upload your requirements and get story points on the Fibonacci scale, with the reasoning behind each one: what drives the effort, what is included and what is not. Adjust the numbers, then save and export them for sprint planning.</p>
         </div>
         <Button icon="info" onClick={() => setInfo(true)}>How points are calculated</Button>
       </div>

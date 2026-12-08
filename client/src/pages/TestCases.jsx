@@ -170,8 +170,8 @@ export default function TestCases() {
       <div className="page-head">
         <div>
           <div className="eyebrow">Quality</div>
-          <h1>Test Case Generator</h1>
-          <p>Give a Jira number, Cursor reads the story and its acceptance criteria and writes structured test cases. Download them as an Excel sheet, or send them straight to Validate feature.</p>
+          <h1>Test cases</h1>
+          <p>Give a Jira number and Cursor reads the story and its acceptance criteria, then writes structured test cases. Download them as an Excel sheet, or send them straight to Validate a feature.</p>
         </div>
       </div>
 

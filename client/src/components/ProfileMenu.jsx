@@ -11,7 +11,7 @@ export const THEMES = [
 ];
 
 export default function ProfileMenu() {
-  const { health, auth, theme, setTheme, orgInfo, cloudInfo, signOut } = useApp();
+  const { health, auth, theme, setTheme, orgInfo, cloudInfo, signOut, startTour } = useApp();
   const [open, setOpen] = useState(false);
   const [last, setLast] = useState(undefined);
   const [leaving, setLeaving] = useState(false);
@@ -29,7 +29,7 @@ export default function ProfileMenu() {
   const go = (p) => { close(); navigate(p); };
 
   return (
-    <div className="menu-anchor" ref={ref}>
+    <div className="menu-anchor" ref={ref} data-tour="profile">
       <button className="avatar" title={user} onClick={() => (open ? close() : setOpen(true))} aria-haspopup="menu" aria-expanded={open}>{initials(user)}</button>
       {open && (
         <div className="menu" role="menu">
@@ -49,6 +49,12 @@ export default function ProfileMenu() {
             </div>
           </div>
           <div className="divider" />
+          <button className="menu-item guide" onClick={() => { close(); navigate('/'); startTour(); }}>
+            <span className="menu-ic"><Icon name="compass" size={16} /></span>
+            <span className="grow"><b>In-App Guidance</b><small>Take the guided tour of Stratos again</small></span>
+            <Icon name="chevRight" size={14} />
+          </button>
+          <div className="divider" />
           <div className="menu-sec">
             <div className="menu-title">Last activity</div>
             {last === undefined ? <span className="small muted">Loading…</span> : !last ? <span className="small muted">No activity yet</span> : (
@@ -64,7 +70,7 @@ export default function ProfileMenu() {
           <div className="divider" />
           <button className="menu-item danger" disabled={leaving} onClick={async () => { setLeaving(true); await signOut(); }}><Icon name="logout" size={16} />{leaving ? 'Signing out…' : 'Sign out'}</button>
           <div className="divider" />
-          <div className="menu-sec small faint" style={{ paddingTop: 4, paddingBottom: 4 }}>Stratos v{health?.version || ''} · {health?.hosted ? 'hosted' : 'running locally'}</div>
+          <div className="menu-sec small faint" style={{ paddingTop: 4, paddingBottom: 4 }}>{health?.hosted ? 'Hosted workspace' : 'Running on this computer'}</div>
         </div>
       )}
     </div>

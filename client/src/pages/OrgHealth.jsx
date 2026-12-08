@@ -88,9 +88,9 @@ export default function OrgHealth() {
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow"><a href="#/practices">Best practices</a></div>
-          <h1>Org health scan</h1>
-          <p>An architect's review in one click: test coverage, hard-coded IDs, legacy Workflow and Process Builder, trigger patterns, Security Health Check, admin access, idle licenses, storage and failing jobs. It is read-only and uses about 20 API calls.</p>
+          <div className="eyebrow"><a href="#/practices">Code &amp; health</a></div>
+          <h1>Org health</h1>
+          <p>An architect's review in one click. It scores test coverage, hard-coded IDs, legacy Workflow and Process Builder, trigger patterns, Security Health Check, admin access, idle licenses, storage and failing jobs. It only reads from the org and uses about 20 API calls.</p>
         </div>
         {lastId && <ShowResult runId={run ? run.id : lastId} label={run ? 'Show result' : 'Show last result'} />}
       </div>

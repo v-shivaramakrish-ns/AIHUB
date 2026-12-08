@@ -158,9 +158,9 @@ export default function Compare({ tab = 'orgs' }) {
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Works for any cloud</div>
+          <div className="eyebrow">Deliver · works for any cloud</div>
           <h1>Compare</h1>
-          <p>Find what exists in one org but not another and what differs inside shared components, confirm a deployment landed, or diff two metadata files. Results are saved under Reports.</p>
+          <p>Find what exists in one org but not another and what differs inside shared components. You can also confirm that a deployment landed, or compare two metadata files. Every result is saved under Reports.</p>
         </div>
         <div className="row">
           {result ? <Button icon="arrowLeft" onClick={() => setResult(null)}>New comparison</Button> : lastId && <ShowResult runId={lastId} label="Show last result" />}

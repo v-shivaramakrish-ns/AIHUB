@@ -4,6 +4,17 @@ Running log of what is built, what was verified and what comes next. Read this f
 
 ## Status: v0.8.0 (2026-12-07)
 
+### Prerequisite validation, guided tour, task-based menu, dashboard revamp (2026-12-08)
+- **Sign-in popup runs a full prerequisite check** (`components/SignInModal.jsx`, `signin.css`, `server/lib/precheck.js`). *Validate* runs every step in turn: Node.js 18+, storage folder, Cursor SDK, Cursor connection, Salesforce CLI (required), Java 11+ and PMD (recommended, warn only). Hosted mode adds *Stratos on this computer* and *website access*. A failed step opens a *What to do* panel (numbered steps, copyable commands, link) and its own *Run again*; checks that passed are not repeated. *Sign in with Cursor* unlocks only when all required steps pass.
+- **`GET /api/auth/checks/:id`** now answers `{ id, ok, level: 'ok'|'warn'|'fail', detail, fix?: { steps[], commands[], url, urlLabel }, tookMs }` for `node, storage, sdk, cursor, sfcli, java, pmd`. Never throws; unknown ids are `fail`.
+- **Guided tour** (`components/Tour.jsx`, `tourSteps.js`, `tour.css`): 20 steps that move across pages and spotlight real elements. Starts on first sign-in; the per-user preference `tourSeen` (saved on the server) stops it from returning. Replay from the profile menu, *In-App Guidance*, below Theme. Keys: arrows/Enter, Esc to leave.
+- **Menu grouped by task** (Dashboard, Deliver, Quality, Code & health, Insights, Setup) with a hint on each item and an animated selection pill. Page headers use the menu group as eyebrow and the menu label as title. No version numbers are shown in the app.
+- **Dashboard**: Launchpad of workflows, a four-step *Get started* card for new users, KPIs, run activity, needs-attention, tabbed details; org-specific panels appear only after an org is chosen.
+- **PMD**: rule names and file paths wrap instead of being cut off (`.wrap-all`, `.hbar.stack`); the same fix is applied across other pages.
+- **Plan & usage**: new *Time saved* KPI, *Where your Salesforce API calls go*, an empty state that hides empty charts until there is activity.
+- **Motion**: `motion` library (`components/Motion.jsx`): page fades, gliding menu pill, animated popup; honours the *Reduce motion* preference.
+- **Characters**: `Mascot` shows `client/public/characters/<name>.png` (`astro`, `einstein`) when present and falls back to Cloudy, the original mascot. Official Salesforce art must be supplied by the team (see the README in that folder).
+
 ### Public home page and sign-in popup (2026-12-08)
 - **Home page replaces the login and "start Stratos" screens** (`pages/Landing.jsx`, `components/Brand.jsx`, `components/SignInModal.jsx`, `main.jsx`, `styles.css` `.ld-*` and `.su-*`). Anyone who is not signed in sees a Salesforce-themed website: animated sky hero with a cloud mascot, features, how it works, what is included, closing call to action. *Sign in* is at the top right. `Login.jsx` and `Helper.jsx` are deleted.
 - **Sign-in popup with a prerequisite path**: Stratos on this computer (hosted page only, rechecks itself every 4 s and offers a copy-start-command button), Cursor connection, Salesforce CLI (recommended, not blocking). Each step has its own *Run again*. When the required steps pass, the black *Sign in with Cursor* button turns on.

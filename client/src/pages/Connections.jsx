@@ -92,9 +92,9 @@ export default function Connections() {
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Settings</div>
+          <div className="eyebrow">Setup</div>
           <h1>Connections</h1>
-          <p>The tools and accounts Stratos needs on this computer. If something is missing, its card says what is wrong, which features need it and how to install it. Press Connect to look again. Your Salesforce orgs are managed on the Connected orgs page.</p>
+          <p>The tools and accounts Stratos uses. When something is missing, its card says what is wrong, which features need it and how to install it. Press Connect to look again. Your Salesforce orgs are managed on Connected orgs.</p>
         </div>
         <div className="row"><span className="small muted">{data.stale ? <><span className="spin" style={{ width: 11, height: 11, verticalAlign: -1 }} /> Updating · </> : null}Checked {timeAgo(data.at)}{data.tookMs ? ` in ${(data.tookMs / 1000).toFixed(1)} s` : ''}</span><Button icon="refresh" loading={busy} onClick={() => load(true)}>Re-check</Button></div>
       </div>

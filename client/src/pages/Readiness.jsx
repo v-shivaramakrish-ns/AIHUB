@@ -42,7 +42,7 @@ export function ItemDetail({ item, onClose, selected, onToggle }) {
               <tbody>{item.reference.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table></div>
           </>
         )}
-        <h3 className="mt2">How the hub validates this</h3>
+        <h3 className="mt2">How Stratos validates this</h3>
         <div className="mt">
           {item.checks.map((c, i) => (
             <div className="check-line" key={i}>
@@ -139,7 +139,7 @@ function DocumentBar({ cloud, catalog, onChanged }) {
                   <div className="sp-menu-note">No SharePoint folder is connected yet.<button type="button" className="sp-menu-link" onClick={() => navigate('/connections')}>Connect a folder</button></div>
                 ) : spFolders.map((f) => (
                   <button key={f.id} type="button" role="menuitem" className="menu-item" disabled={!f.ok} title={f.ok ? `Use the latest file in ${f.name}` : f.reason} onClick={() => fromSharePoint(f)}>
-                    <SharePointMark size={15} /><span className="grow ellipsis">{f.name}</span>{!f.ok && <span className="faint small">Not ready</span>}
+                    <SharePointMark size={15} /><span className="grow wrap-all">{f.name}</span>{!f.ok && <span className="faint small">Not ready</span>}
                   </button>
                 ))}
           </div>
@@ -237,9 +237,9 @@ export default function Readiness() {
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">{cloudInfo.name} · {catalog.items.length} prerequisites</div>
+          <div className="eyebrow">Deliver · {cloudInfo.name} · {catalog.items.length} prerequisites</div>
           <h1>Org readiness</h1>
-          <p>Choose the prerequisites your implementation needs, pick an authenticated org and Stratos checks each one through the Salesforce APIs. Dependencies are included automatically. When validation passes you can deploy the setup to the org.</p>
+          <p>Choose the prerequisites your implementation needs and an org to check. Stratos tests each one through the Salesforce APIs and adds the ones it depends on. When everything passes you can deploy the setup to the org.</p>
         </div>
         {!run && lastRunId && <ShowResult runId={lastRunId} label="Show last result" />}
       </div>
@@ -275,7 +275,7 @@ export default function Readiness() {
                     {s.items.map((i) => (
                       <div key={i.id} className={`item-row ${sel.has(i.id) ? 'on' : ''}`} onClick={() => setDetail(i)}>
                         <input type="checkbox" className="check" checked={sel.has(i.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(i.id)} />
-                        <div className="grow"><div className="title">{i.title}</div><div className="sub ellipsis">{i.summary}</div></div>
+                        <div className="grow"><div className="title">{i.title}</div><div className="sub wrap-all">{i.summary}</div></div>
                         {i.optional && <Badge tone="gold">Optional</Badge>}
                         <ValidationBadge level={i.validation} />
                       </div>

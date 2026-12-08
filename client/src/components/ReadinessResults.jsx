@@ -187,7 +187,7 @@ export default function ReadinessResults({ run, catalog, live, onBack, onRerun, 
         <div className="grid g4">
           {s.sections.map((x) => (
             <div key={x.section}>
-              <div className="row small"><span className="grow ellipsis">{x.section}</span><b>{x.ready}/{x.total}</b></div>
+              <div className="row small"><span className="grow wrap-all">{x.section}</span><b>{x.ready}/{x.total}</b></div>
               <div className="bar mt" style={{ marginTop: 6 }}><i style={{ width: `${(x.ready / x.total) * 100}%` }} /></div>
             </div>
           ))}

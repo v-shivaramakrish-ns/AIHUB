@@ -11,13 +11,13 @@ export function CloudPill() {
   if (!registry) return null;
   if (!cloudInfo) {
     return (
-      <button className="cloud-pill unset" onClick={() => setPickerOpen(true)} title="Choose the Salesforce cloud you work on">
+      <button className="cloud-pill unset" data-tour="cloud" onClick={() => setPickerOpen(true)} title="Choose the Salesforce cloud you work on">
         <span className="hue-tile"><Icon name="layers" size={14} /></span>Select a cloud<Icon name="chevDown" size={14} />
       </button>
     );
   }
   return (
-    <button className={`cloud-pill hue-${cloudInfo.hue || 'blue'}`} onClick={() => setPickerOpen(true)} title="Switch cloud">
+    <button className={`cloud-pill hue-${cloudInfo.hue || 'blue'}`} data-tour="cloud" onClick={() => setPickerOpen(true)} title="Switch cloud">
       <IconTile icon={cloudInfo.icon || 'cloud'} hue={cloudInfo.hue} size={24} iconSize={14} />
       {cloudInfo.name}
       <Icon name="chevDown" size={14} />

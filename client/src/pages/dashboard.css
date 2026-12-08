@@ -1,0 +1,52 @@
+/* Dashboard: launchpad first, then results. Loaded after styles.css. */
+.content > .no-rise { animation: none; }
+
+.db-controls { gap: 10px; }
+.db-chip { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--text); border: 1px solid var(--border-2); background: var(--surface); box-shadow: var(--e1); }
+.db-chip:hover { text-decoration: none; border-color: var(--accent); }
+.db-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent); animation: db-live 2.2s ease-out infinite; }
+.db-chip.warn i { background: var(--warn); box-shadow: none; animation: none; }
+@keyframes db-live { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
+
+/* Launchpad */
+.db-start { margin-bottom: calc(var(--gap) + 4px); }
+.db-start-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+.db-start-head h2 { font-size: 19px; letter-spacing: -0.02em; }
+.db-start-head p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.db-flows { grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 16px; }
+.db-flows a { flex-direction: row; align-items: flex-start; gap: 14px; min-height: 108px; padding: 18px 18px 16px; border-radius: 18px; background: linear-gradient(160deg, color-mix(in srgb, var(--hue) 6%, var(--surface)), var(--surface) 62%); }
+.db-flows a::before { display: none; }
+.db-flows a::after { content: ''; position: absolute; right: -40px; top: -40px; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--hue) 18%, transparent), transparent); transition: transform 0.4s; }
+.db-flows a:hover::after { transform: scale(1.5); }
+.db-flows .hue-tile { flex: none; width: 46px; height: 46px; border-radius: 14px; box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--hue) 70%, transparent); transition: transform 0.25s; }
+.db-flows a:hover .hue-tile { transform: rotate(-6deg) scale(1.06); }
+.db-flows b { font-size: 15px; }
+.db-flows small { font-size: 13px; line-height: 1.5; padding-right: 22px; }
+.db-flows .go { position: absolute; right: 14px; bottom: 14px; margin: 0; }
+
+/* Getting started: shown only until the basics are done */
+.db-gs { margin-bottom: calc(var(--gap) + 4px); padding: 20px 22px 8px; border-radius: 20px; border: 1px solid var(--border-2); background: radial-gradient(600px 220px at 0% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%), var(--surface); box-shadow: var(--soft-shadow-up, var(--e3)); }
+.db-gs-head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.db-gs-head h2 { font-size: 19px; letter-spacing: -0.02em; }
+.db-gs-head p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+.db-gs ol { list-style: none; margin: 0; padding: 0; }
+.db-gs li { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--border); }
+.db-gs li .n { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--accent-text); background: var(--accent-soft); }
+.db-gs li.done .n { color: #fff; background: var(--ok); }
+.db-gs li b { display: block; font-size: 14.5px; }
+.db-gs li small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.db-gs li.done b { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent); }
+.db-gs li.done small { display: none; }
+
+/* Results */
+.db-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.db-kpi { min-height: 138px; }
+.db-trend-legend { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.db-saved-total { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+.db-saved-total .db-big { font-size: 30px; }
+.db-tabs-card .card-head { flex-wrap: wrap; gap: 10px; }
+.db-tabs-card .tabs { flex-wrap: wrap; }
+
+@media (max-width: 1100px) { .db-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .db-row.r21 { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .db-chip i { animation: none; } }

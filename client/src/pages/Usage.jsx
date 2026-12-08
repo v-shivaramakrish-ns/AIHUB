@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { ACTIVITY_HUE, ACTIVITY_ICON, ACTIVITY_LABEL, api, dayKey, fmtDate, fmtMin, navigate, orgLabel, timeAgo } from '../lib.js';
 import { Badge, Card, Empty, Icon, Loading, ScoreRing, Tabs } from '../ui.jsx';
+import { HBars } from '../components/Charts.jsx';
 
 const PLANS = ['Hobby', 'Pro', 'Pro+', 'Ultra', 'Teams', 'Enterprise'];
 const RANGES = [{ id: 7, label: '7 days' }, { id: 30, label: '30 days' }, { id: 90, label: '90 days' }];
@@ -88,14 +89,19 @@ export default function Usage() {
   const totalChats = series.reduce((n, s) => n + s.aiChats, 0);
   const peak = Math.max(1, ...series.map((s) => s[metric]));
   const byKind = Object.entries(inRange.reduce((m, a) => { m[a.kind] = (m[a.kind] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
-  const busiest = series.reduce((b, s) => (s.runs > (b?.runs || 0) ? s : b), null);
+  const hasData = usage.activities.length > 0;
+  const savedMin = inRange.reduce((n, a) => n + (a.savings ? a.savings.savedMin : 0), 0);
+  // Which activities spend the most Salesforce API calls, so a heavy one is easy to spot.
+  const callsByKind = Object.entries(inRange.reduce((m, a) => { m[a.kind] = (m[a.kind] || 0) + (a.apiCalls || 0); return m; }, {})).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
+    .map(([k, n]) => ({ label: ACTIVITY_LABEL[k] || k, value: n, text: n.toLocaleString(), color: `var(--${({ blue: 'info', teal: 'ok', violet: 'accent', amber: 'warn', green: 'ok', rose: 'bad' })[ACTIVITY_HUE[k]] || 'accent'})` }));
 
   return (
     <>
       <div className="page-head">
         <div>
-          <h1>Plan & usage</h1>
-          <p>Checks, scans and estimates are rule-based and run on the Stratos server, so they use <b style={{ color: 'var(--ok)' }}>0 AI tokens</b>. Their only cost is Salesforce API calls. Tokens are spent only when you use the AI assistant or “AI second opinion”.</p>
+          <div className="eyebrow">Setup</div>
+          <h1>Plan &amp; usage</h1>
+          <p>What your work costs and what it saves. Checks, scans and estimates are rule-based, so they use <b style={{ color: 'var(--ok)' }}>0 AI tokens</b> and only spend Salesforce API calls. Tokens are spent only when you use the AI assistant.</p>
         </div>
         <Tabs tabs={RANGES} value={range} onChange={setRange} />
       </div>
@@ -129,11 +135,17 @@ export default function Usage() {
           <div className="kpi hue-blue"><div className="top"><span className="hue-tile"><Icon name="activity" size={17} /></span><span className="lbl">Activities</span></div><div className="val">{totalRuns}</div><div className="foot">last {range} days</div></div>
           <div className="kpi hue-teal"><div className="top"><span className="hue-tile"><Icon name="db" size={17} /></span><span className="lbl">API calls</span></div><div className="val">{totalCalls.toLocaleString()}</div><div className="foot">{totalRuns ? `${Math.round(totalCalls / totalRuns)} per activity` : 'no activity'}</div></div>
           <div className="kpi hue-rose"><div className="top"><span className="hue-tile"><Icon name="sparkles" size={17} /></span><span className="lbl">AI tokens</span></div><div className="val">{totalTokens.toLocaleString()}</div><div className="foot">{totalChats ? `${totalChats} AI replies · ~${Math.round(totalTokens / totalChats).toLocaleString()} each` : 'checks and scans use none'}</div></div>
-          <div className="kpi hue-amber"><div className="top"><span className="hue-tile"><Icon name="trending" size={17} /></span><span className="lbl">Busiest day</span></div><div className="val" style={{ fontSize: 20 }}>{busiest ? busiest.d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '-'}</div><div className="foot">{busiest ? `${busiest.runs} activities` : 'no activity yet'}</div></div>
+          <div className="kpi hue-green"><div className="top"><span className="hue-tile"><Icon name="clock" size={17} /></span><span className="lbl">Time saved</span></div><div className="val" style={{ fontSize: 24 }}>{savedMin ? fmtMin(savedMin) : '0'}</div><div className="foot">{savedMin ? 'against doing it by hand' : 'run a check to start saving'}</div></div>
         </div>
       </div>
 
-      <div className="grid mt" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr)' }}>
+      {!hasData && (
+        <Card className="mt" title="No usage yet" subtitle="This page fills in as you work">
+          <Empty icon="gauge" title="Nothing has run yet" text="Run a check, a comparison or a scan. Each one shows its Salesforce API calls, how long it took and the time it saved you, right here." action={<a className="btn primary" href="#/gate"><Icon name="rocket" size={15} />Open the deployment gate</a>} />
+        </Card>
+      )}
+
+      {hasData && <div className="grid mt" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr)' }}>
         <Card title="Daily usage" subtitle={`${METRICS.find((m) => m.id === metric).label} per day, last ${range} days`} actions={<Tabs tabs={METRICS} value={metric} onChange={setMetric} />}>
           <div className="bars">
             {series.map((s) => (
@@ -157,7 +169,13 @@ export default function Usage() {
             </div>
           )}
         </Card>
-      </div>
+      </div>}
+
+      {hasData && callsByKind.length > 0 && (
+        <Card className="mt" title="Where your Salesforce API calls go" subtitle={`Calls spent by each kind of work in the last ${range} days. Org limits count these, so a heavy one is easy to spot.`}>
+          <HBars rows={callsByKind} />
+        </Card>
+      )}
 
       {usage.savings && usage.savings.byKind.length > 0 && (
         <Card className="mt" title="Effort saved by activity" subtitle="Approximate: typical manual effort ranges compared with the time Stratos took plus a short review">
@@ -175,9 +193,11 @@ export default function Usage() {
         </Card>
       )}
 
-      <Card className="mt" title="Activity heat map" subtitle="Last 6 months. Darker squares mean a busier day." actions={<Tabs tabs={METRICS} value={metric} onChange={setMetric} />}>
-        <Heatmap daily={usage.daily} metric={metric} />
-      </Card>
+      {hasData && (
+        <Card className="mt" title="Activity heat map" subtitle="Last 6 months. Darker squares mean a busier day." actions={<Tabs tabs={METRICS} value={metric} onChange={setMetric} />}>
+          <Heatmap daily={usage.daily} metric={metric} />
+        </Card>
+      )}
 
       {usage.ai && usage.ai.length > 0 && (
         <Card className="mt list-card" title="AI assistant usage" subtitle="Recent replies from Cursor and the tokens each one used">
@@ -188,7 +208,7 @@ export default function Usage() {
                 {usage.ai.map((a, i) => (
                   <tr key={i}>
                     <td className="muted" title={fmtDate(a.at)} style={{ whiteSpace: 'nowrap' }}>{timeAgo(a.at)}</td>
-                    <td className="small ellipsis" style={{ maxWidth: 320 }}>{a.preview}</td>
+                    <td className="small wrap-all" style={{ maxWidth: 320 }}>{a.preview}</td>
                     <td className="small">{a.model}</td>
                     <td className="small">{(a.usage?.inputTokens || 0).toLocaleString()}</td>
                     <td className="small">{(a.usage?.outputTokens || 0).toLocaleString()}</td>
@@ -203,8 +223,8 @@ export default function Usage() {
         </Card>
       )}
 
-      <Card className="mt list-card" title="Activity log" subtitle="Every run with its cost. Click a row to open the report.">
-        {!usage.activities.length ? <Empty icon="clock" title="No activity yet" text="Run a readiness check or a comparison to see its usage here." /> : (
+      {hasData && <Card className="mt list-card" title="Activity log" subtitle="Every run with its cost. Click a row to open the report.">
+        {(
           <div className="table-wrap" style={{ border: 0, borderRadius: 0, maxHeight: 520 }}>
             <table className="t">
               <thead><tr><th>When</th><th>Activity</th><th>Subject</th><th>Org</th><th>Duration</th><th>Salesforce API calls</th><th>AI tokens</th></tr></thead>
@@ -224,7 +244,7 @@ export default function Usage() {
             </table>
           </div>
         )}
-      </Card>
+      </Card>}
     </>
   );
 }

@@ -20,9 +20,9 @@ export default function Practices() {
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Delivery excellence</div>
-          <h1>Best practices</h1>
-          <p>Tools that turn Salesforce standards into evidence: code quality, estimates and org health, each with a Word report you can share with the team, clients or leadership.</p>
+          <div className="eyebrow">Code &amp; health</div>
+          <h1>Code &amp; health</h1>
+          <p>Three tools that turn Salesforce standards into evidence: a code scan, story estimates and an org health score. Each gives you a Word report to share with the team, clients or leadership.</p>
         </div>
         <div className="seg">{ROLES.map((r) => <button key={r} className={role === r ? 'on' : ''} onClick={() => setRole(r)}>{r}</button>)}</div>
       </div>
@@ -51,7 +51,7 @@ export default function Practices() {
           {!runs ? null : !runs.length ? <Empty icon="sparkles" title="Nothing yet" text="Run a PMD scan, size a backlog or check org health to see it here." /> : runs.map((r) => (
             <div key={r.id} className="row" style={{ padding: '10px 0', borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => navigate(`/history/${r.id}`)}>
               <IconTile icon={ACTIVITY_ICON[r.kind]} hue={ACTIVITY_HUE[r.kind]} size={34} />
-              <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{r.title}</div><div className="small muted">{ACTIVITY_LABEL[r.kind]} · {timeAgo(r.createdAt)}</div></div>
+              <div className="grow" style={{ minWidth: 0 }}><div className="wrap-all" style={{ fontWeight: 600 }}>{r.title}</div><div className="small muted">{ACTIVITY_LABEL[r.kind]} · {timeAgo(r.createdAt)}</div></div>
               <span className="small" style={{ fontWeight: 600 }}>{runHeadline(r)}</span>
             </div>
           ))}

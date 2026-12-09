@@ -54,6 +54,16 @@ function launchStratos() {
   setTimeout(() => a.remove(), 600);
 }
 
+/** Asks the Stratos launcher to restart Stratos, trusting this website. It stops the running copy first. */
+function launchRestart() {
+  const a = document.createElement('a');
+  a.href = `stratos://restart?origin=${encodeURIComponent(window.location.origin)}`;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => a.remove(), 600);
+}
+
 /** A network error from the browser says nothing useful, so say what it usually means. */
 function friendly(message) {
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(message || '')) {
@@ -91,8 +101,8 @@ async function check(id) {
       const r = await probeHelper();
       if (!r.running) return { status: 'wait', detail: 'Waiting for Stratos to start' };
       return r.allowed ? ok('This website is allowed to use Stratos') : bad('Stratos is running, but it was not told to trust this website.', {
-        steps: ['Stop Stratos (press Ctrl+C in its terminal, or end the Node.js program in Task Manager).', 'Start it again with the command below, which trusts this website.'],
-        commands: [`npm run setup -- --origin ${window.location.origin}`, startCommand()],
+        steps: ['Press Restart Stratos. Your browser may ask to open Stratos. Choose Open.', 'Stratos restarts, and this page reconnects by itself. Everyone signed in has to sign in again.'],
+        action: { id: 'restart', label: 'Restart Stratos', busy: 'Restarting Stratos' },
       });
     }
     const r = await api.get(`/api/auth/checks/${id}`);
@@ -320,6 +330,18 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
           if (r.status === 'ok') { await run(0); return; }
         }
         if (alive.current) setActMsg((m) => ({ ...m, [step.id]: 'Stratos did not start. If your browser asked nothing, the one-time setup has not been done on this computer yet. Do step 4 below, then press Start Stratos again.' }));
+        return;
+      }
+      if (action.id === 'restart') {
+        // The launcher stops Stratos and starts it again trusting this website. Wait here until it answers.
+        launchRestart();
+        const until = Date.now() + 60000;
+        while (alive.current && Date.now() < until) {
+          await pause(1500);
+          const r = await check('website');
+          if (r.status === 'ok') { await run(stepIndex); return; }
+        }
+        if (alive.current) setActMsg((m) => ({ ...m, [step.id]: 'Stratos did not restart. Press Restart Stratos again and choose Open when your browser asks.' }));
         return;
       }
       const r = await api.post(`/api/auth/fix/${action.id}`);

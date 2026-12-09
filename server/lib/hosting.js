@@ -78,10 +78,10 @@ function setWebsite(origin) {
   auth.config.origins = [origin];
 }
 
-/** Called once at start: a website saved from the Admin Console replaces the one given in the environment. */
+/** Called once at start: a website saved from the Admin Console is trusted too (a restart from the sign-in page can add one). */
 function applyAtStartup() {
   const saved = read().website;
-  if (saved) auth.config.origins = [saved];
+  if (saved) auth.config.origins = [...new Set([saved, ...auth.config.origins])];
 }
 
 async function status(root = ROOT) {

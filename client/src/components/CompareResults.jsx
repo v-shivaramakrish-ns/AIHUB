@@ -1,7 +1,6 @@
 import { Fragment, useState } from 'react';
 import { fmtDate, orgLabel } from '../lib.js';
 import { Badge, Card, Donut, DonutLegend, Icon, ScoreRing, Stat, StatusPill } from '../ui.jsx';
-import ReportActions from './ReportActions.jsx';
 import { ErrorsPanel } from './ReadinessResults.jsx';
 import StepsResults from './StepsResults.jsx';
 
@@ -89,7 +88,6 @@ function OrgsResults({ run }) {
             </p>
             <div className="mt"><DonutLegend segments={segments} /></div>
           </div>
-          <div className="col" style={{ alignItems: 'flex-end' }}><ReportActions run={run} /></div>
         </div>
         {run.content && run.content.skipped > 0 && <p className="small muted mt"><Icon name="info" size={13} style={{ verticalAlign: -2 }} /> Content compared for the first {run.content.compared} shared components; {run.content.skipped} more were compared by presence only. Use a package.xml to focus on what matters.</p>}
         <ErrorsPanel errors={run.errors} title="Some parts could not be compared" />
@@ -220,7 +218,6 @@ function ZipResults({ run }) {
             </p>
             <div className="mt"><DonutLegend segments={segments} /></div>
           </div>
-          <div className="col" style={{ alignItems: 'flex-end' }}><ReportActions run={run} /></div>
         </div>
         {run.truncated && <p className="small muted mt"><Icon name="info" size={13} style={{ verticalAlign: -2 }} /> Only the first 5,000 differences are listed.</p>}
         <div className="grid g4 mt2">
@@ -279,7 +276,6 @@ function SimpleResults({ run }) {
             <div className="eyebrow">{pkg ? 'Post-deployment validation' : 'File comparison'}</div>
             <h2>{run.title}</h2>
             <div className="small muted" style={{ marginTop: 6 }}>{fmtDate(run.createdAt)}</div>
-            <div className="row wrap mt"><ReportActions run={run} /></div>
           </div>
         </div>
         <div className="grid g4 mt2">

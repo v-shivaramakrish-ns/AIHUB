@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Badge, Card, DonutLegend, Icon, ScoreRing, Stat } from '../ui.jsx';
 import { fmtDate } from '../lib.js';
-import ReportActions from './ReportActions.jsx';
 
 const LOOK = {
   verified: { tone: 'ok', label: 'Verified', icon: 'checkCircle' },
@@ -43,7 +42,6 @@ export default function StepsResults({ run }) {
               {s.needsManual > 0 && <>, and <b>{s.needsManual}</b> that a person still has to verify</>}.
               A step counts as verified only when Stratos found what it describes. Nothing is assumed.
             </p>
-            <div className="row wrap mt"><ReportActions run={run} /></div>
           </div>
         </div>
         <div className="mt"><DonutLegend segments={segments} /></div>

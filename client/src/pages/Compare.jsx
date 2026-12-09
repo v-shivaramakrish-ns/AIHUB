@@ -3,7 +3,7 @@ import { useApp } from '../store.jsx';
 import { api, navigate, readFile, useStored } from '../lib.js';
 import { Button, Card, ConnectGate, Dropzone, Icon, OrgSelect } from '../ui.jsx';
 import CompareResults from '../components/CompareResults.jsx';
-import { ShowResult } from '../components/ReportActions.jsx';
+import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
 import Pal from '../components/Pal.jsx';
 
 const MODES = [
@@ -236,7 +236,7 @@ export default function Compare({ tab = 'orgs' }) {
           <p>Find what exists in one org but not another and what differs inside shared components. You can also confirm that a deployment landed, or compare two metadata files. Every result is saved under Reports.</p>
         </div>
         <div className="row">
-          {result ? <Button icon="arrowLeft" onClick={() => setResult(null)}>New comparison</Button> : lastId && <ShowResult runId={lastId} label="Show last result" />}
+          {result ? <><Button icon="arrowLeft" onClick={() => setResult(null)}>New comparison</Button><ReportActions run={result} /></> : lastId && <ShowResult runId={lastId} label="Show last result" />}
         </div>
         <Pal name="appy" size={124} className="head-pal" />
       </div>

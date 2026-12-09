@@ -551,6 +551,68 @@ test('deployment gate converts source format and refuses what it cannot convert'
     assert.strictEqual(ctx.run({ id: 'job-user-b' }, () => jobs.list()).length, 0);
     assert(fs.existsSync(ctx.run(a, () => jobs.attachment(job.id, 'upload'))));
   });
+  await atest('profiles: the users sheet decides Admin, everyone else is Developer, and only Admin reaches the Admin Console', async () => {
+    const flows = require('../server/lib/flows');
+    const auth = require('../server/lib/auth');
+    const cons = require('../server/lib/console');
+    const ctx = require('../server/lib/context');
+    assert.strictEqual(flows.profileFrom({ profile: 'Admin' }), 'Admin');
+    assert.strictEqual(flows.profileFrom({ Profile: ' admin ' }), 'Admin');
+    assert.strictEqual(flows.profileFrom({ profile: 'Developer' }), 'Developer');
+    assert.strictEqual(flows.profileFrom({ profile: 'User' }), 'Developer');
+    assert.strictEqual(flows.profileFrom({}), null);
+    assert.strictEqual(flows.profileFrom(null), null);
+
+    // The flow is faked here: no request leaves this computer and no sheet is touched.
+    const realFetch = global.fetch;
+    process.env.STRATOS_LOGIN_FLOW_URL = 'https://flow.invalid/login';
+    const calls = [];
+    const reply = (obj) => ({ ok: true, status: 200, text: async () => (obj === null ? '' : JSON.stringify(obj)) });
+    let answer = reply({ profile: 'Admin' });
+    global.fetch = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); if (answer instanceof Error) throw answer; return answer; };
+    try {
+      const ann = await flows.recordLogin({ name: 'Ann', email: 'Ann@Example.com' });
+      assert.strictEqual(ann.profile, 'Admin');
+      assert.strictEqual(ann.source, 'sheet');
+      assert.strictEqual(calls[0].url, 'https://flow.invalid/login');
+      assert.strictEqual(calls[0].body.email, 'ann@example.com', 'the email is sent in lower case so the sheet lookup matches');
+      assert.strictEqual(calls[0].body.profile, 'Developer', 'a person with no row yet is added as Developer');
+
+      answer = reply({ profile: 'Developer' });
+      assert.strictEqual((await flows.recordLogin({ name: 'Bob', email: 'bob@example.com' })).profile, 'Developer');
+
+      answer = new Error('network down'); // the sheet cannot be reached
+      const again = await flows.recordLogin({ email: 'ann@example.com' });
+      assert.strictEqual(again.profile, 'Admin', 'the last answer from the sheet is kept for a day');
+      assert.strictEqual(again.source, 'remembered');
+      const stranger = await flows.recordLogin({ email: 'new@example.com' });
+      assert.strictEqual(stranger.profile, 'Developer');
+      assert.strictEqual(stranger.source, 'default');
+
+      answer = reply(null); // a flow without a Response step answers with nothing
+      assert.strictEqual((await flows.recordLogin({ email: 'ann@example.com' })).profile, 'Admin');
+
+      answer = reply({ profile: 'Developer' }); // the owner changes Ann back to Developer in the sheet
+      assert.strictEqual((await flows.recordLogin({ email: 'ann@example.com' })).profile, 'Developer');
+      answer = new Error('network down');
+      assert.strictEqual((await flows.recordLogin({ email: 'ann@example.com' })).profile, 'Developer', 'the demotion is what gets remembered');
+
+      const before = calls.length;
+      assert.strictEqual((await flows.recordLogin({ name: 'No email' })).profile, 'Developer');
+      assert.strictEqual(calls.length, before, 'nothing is sent for a person without an email');
+    } finally {
+      global.fetch = realFetch;
+      delete process.env.STRATOS_LOGIN_FLOW_URL;
+    }
+
+    assert.strictEqual(auth.publicUser({ id: 'u', profile: 'Admin' }).profile, 'Admin');
+    assert.strictEqual(auth.publicUser({ id: 'u' }).profile, 'Developer');
+    const refused = (user) => assert.throws(() => ctx.run(user, () => cons.assertAdmin()), (e) => e.status === 403 && /marked Admin/.test(e.message));
+    refused({ id: 'x', profile: 'Developer' });
+    refused({ id: 'x', admin: true }); // the password sign-in is not a profile
+    refused(null);
+    ctx.run({ id: 'x', profile: 'Admin' }, () => cons.assertAdmin());
+  });
   await atest('admin console: checks gate publish, publish reaches origin main, stale main refused, discard', async () => {
     const cons = require('../server/lib/console');
     const { execFileSync } = require('child_process');

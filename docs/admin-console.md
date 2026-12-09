@@ -5,7 +5,8 @@ The Admin Console is a chat inside Stratos that changes Stratos itself. Open it 
 ## Where it runs
 
 - Only on the computer where Stratos runs. A hosted server never offers it, and the profile menu item is hidden there.
-- Anyone who is signed in to that Stratos can open it, so keep that computer to people you trust with the project.
+- Only people whose **Profile is Admin** in the users sheet can open it. Everyone who signs in is added as Developer; to make someone an Admin, change their Profile cell to `Admin` in the sheet by hand. The menu item is hidden for everyone else, and the server refuses every console request from them. See `docs/sheets-and-flows.md` for how the profile reaches Stratos.
+- This is a permission, not a lock on the computer. Each person runs their own copy of Stratos, so someone who edits their own copy of the code can skip the check. What stops them from changing the shared project is that publishing needs a push to GitHub, which needs their own GitHub access.
 
 ## How a change moves
 

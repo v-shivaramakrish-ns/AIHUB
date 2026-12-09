@@ -134,7 +134,8 @@ export default function AdminConsole() {
   const loadStatus = useCallback(() => api.get('/api/console').then(setStatus).catch((e) => setError(e.message)), []);
   const loadDetail = useCallback((id) => api.get(`/api/console/requests/${id}`).then(setDetail).catch((e) => setError(e.message)), []);
 
-  useEffect(() => { loadStatus(); }, [loadStatus]);
+  const allowed = !!(health && health.adminConsole);
+  useEffect(() => { if (allowed) loadStatus(); }, [allowed, loadStatus]);
   useEffect(() => { if (selected) loadDetail(selected); else setDetail(null); }, [selected, loadDetail]);
   useEffect(() => {
     const el = threadRef.current;
@@ -207,9 +208,13 @@ export default function AdminConsole() {
   const newRequest = () => { setSelected(null); setDetail(null); setDraft(''); setError(''); };
 
   if (health && !health.adminConsole) {
-    return (
+    return health.hosted ? (
       <Card title="Admin Console" subtitle="Only on the computer where Stratos runs">
         <p className="muted">A hosted Stratos does not offer the Admin Console. Open Stratos on the computer that runs it to change the application.</p>
+      </Card>
+    ) : (
+      <Card title="Admin Console" subtitle="For admins only">
+        <p className="muted">Your profile is {health.profile || 'Developer'}. The Admin Console is only for people marked Admin in the Stratos users sheet. Ask an admin to change your profile, then sign out and sign in again.</p>
       </Card>
     );
   }

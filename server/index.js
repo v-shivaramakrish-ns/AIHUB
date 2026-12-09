@@ -106,10 +106,13 @@ store.onRunSaved((run) => sharepoint.mirrorRun(run, (r) => { const build = repor
 // ---------- sign-in with Cursor ----------
 const publicInfo = () => ({ name: 'Stratos', version: pkg.version, hosted: HOSTED, accessConfigured: auth.config.accessConfigured, adminLogin: auth.config.adminLogin, adminPassword: !!process.env.STRATOS_ADMIN_PASSWORD });
 /** Finishes a sign-in: starts the session cookie and, on a personal computer, adopts data saved before sign-in existed. */
-function openSession(req, res, session) {
+async function openSession(req, res, session) {
   if (!HOSTED && !session.admin) store.adoptLegacyData(session.id);
-  ctx.run(session, () => store.log('signed-in', { via: session.admin ? 'admin' : 'cursor' }));
-  flows.recordLogin(auth.publicUser(session)); // fire and forget: a failed sheet update never blocks sign-in
+  // The users sheet gives the profile: Developer for everyone, Admin only where the owner changed the row by hand.
+  // recordLogin never throws and gives up after a few seconds, so a broken flow cannot block sign-in.
+  const login = await flows.recordLogin(auth.publicUser(session));
+  session.profile = login.profile;
+  ctx.run(session, () => store.log('signed-in', { via: session.admin ? 'admin' : 'cursor', profile: session.profile, profileFrom: login.source }));
   // A website on another address cannot keep this server's cookie, so it is given the session to send as a bearer token.
   if (auth.corsOrigin(req)) return { ...publicInfo(), signedIn: true, user: auth.publicUser(session), token: session.sid };
   res.setHeader('Set-Cookie', auth.cookieFor(req, session.sid));
@@ -144,7 +147,7 @@ route('POST', '/api/auth/logout', async ({ req, res }) => {
 route('GET', '/api/health', async () => {
   const s = store.getSettings();
   const u = ctx.user();
-  return { ok: true, name: 'Stratos', version: pkg.version, node: process.version, hosted: HOSTED, adminConsole: !HOSTED, user: u.name, email: u.email, preferences: s.preferences, notifications: s.notifications, aiModel: s.aiModel || ai.DEFAULT_MODEL, tools: Object.keys(tools) };
+  return { ok: true, name: 'Stratos', version: pkg.version, node: process.version, hosted: HOSTED, adminConsole: !HOSTED && auth.isAdminProfile(u), profile: u.profile || 'Developer', user: u.name, email: u.email, preferences: s.preferences, notifications: s.notifications, aiModel: s.aiModel || ai.DEFAULT_MODEL, tools: Object.keys(tools) };
 });
 // ---------- ideas and feedback (everyone's go to data/system/ideas.jsonl so the owner can read them) ----------
 const IDEA_CATEGORIES = ['High Value', 'Good to Have', 'Nice to Have', 'Exploratory Idea'];
@@ -456,6 +459,8 @@ route('POST', '/api/ai/chat', async ({ body, res }) => {
 });
 // ---------- Admin Console (only on the computer where Stratos runs) ----------
 const consoleLib = require('./lib/console');
+/** Console routes: only people the users sheet marks Admin, on the computer that runs Stratos. */
+const consoleRoute = (method, pattern, handler) => route(method, pattern, async (a) => { consoleLib.assertAdmin(); return handler(a); });
 const ndjson = (res) => {
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
   return (o) => res.write(`${JSON.stringify(o)}\n`);
@@ -472,9 +477,9 @@ async function streamConsole(res, action, after) {
   res.end();
   return STREAMED;
 }
-route('GET', '/api/console', async () => consoleLib.status());
-route('GET', '/api/console/requests/:id', async ({ params }) => consoleLib.detail(params.id));
-route('POST', '/api/console/requests', async ({ body, res }) => {
+consoleRoute('GET', '/api/console', async () => consoleLib.status());
+consoleRoute('GET', '/api/console/requests/:id', async ({ params }) => consoleLib.detail(params.id));
+consoleRoute('POST', '/api/console/requests', async ({ body, res }) => {
   consoleLib.assertLocal();
   let id = null;
   return streamConsole(res, async (write) => {
@@ -482,27 +487,27 @@ route('POST', '/api/console/requests', async ({ body, res }) => {
     return r;
   }, () => consoleLib.detail(id));
 });
-route('POST', '/api/console/requests/:id/message', async ({ params, body, res }) => {
+consoleRoute('POST', '/api/console/requests/:id/message', async ({ params, body, res }) => {
   consoleLib.assertLocal();
   return streamConsole(res, (write) => consoleLib.sendMessage(params.id, body.message, write), () => consoleLib.detail(params.id));
 });
-route('POST', '/api/console/requests/:id/checks', async ({ params, res }) => {
+consoleRoute('POST', '/api/console/requests/:id/checks', async ({ params, res }) => {
   consoleLib.assertLocal();
   return streamConsole(res, (write) => consoleLib.checks(params.id, write), () => consoleLib.detail(params.id));
 });
-route('POST', '/api/console/requests/:id/keep', async ({ params, body }) => {
+consoleRoute('POST', '/api/console/requests/:id/keep', async ({ params, body }) => {
   await consoleLib.keepRequest(params.id, body.message);
   return consoleLib.detail(params.id);
 });
-route('POST', '/api/console/requests/:id/publish', async ({ params }) => {
+consoleRoute('POST', '/api/console/requests/:id/publish', async ({ params }) => {
   await consoleLib.publishRequest(params.id);
   return consoleLib.detail(params.id);
 });
-route('POST', '/api/console/requests/:id/discard', async ({ params }) => {
+consoleRoute('POST', '/api/console/requests/:id/discard', async ({ params }) => {
   await consoleLib.discardRequest(params.id);
   return consoleLib.detail(params.id);
 });
-route('POST', '/api/console/requests/:id/revert', async ({ params }) => {
+consoleRoute('POST', '/api/console/requests/:id/revert', async ({ params }) => {
   const r = await consoleLib.revertRequest(params.id);
   return consoleLib.detail(r.id);
 });

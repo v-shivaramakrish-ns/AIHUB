@@ -7,6 +7,35 @@ Stratos writes two sheets in SharePoint through Power Automate flows:
 
 The flow URLs live in `server/flows.json`. Each URL is a secret: anyone who has it can add rows to the sheet.
 
+## Profiles: who is an Admin
+
+The **Profile** column decides what a person can do. It is the only place that says who is an Admin.
+
+- Everyone who signs in for the first time is added as **Developer**.
+- To make someone an Admin, open the Logins sheet and change their Profile cell to `Admin`. Change it back to `Developer` to remove it.
+- Only Admins see the Admin Console in Stratos, and the server refuses console requests from anyone else.
+- A change reaches a person the next time they **sign out and sign in again**. A person who is already signed in keeps the profile they signed in with.
+
+### What the login flow must do
+
+Stratos sends the flow `name`, `email` (always lower case), `profile` (always `Developer`) and `lastLoggedIn`, then waits up to 8 seconds for the answer. The flow must:
+
+1. Look for a row whose Email equals the email (compare with `toLower()` on both sides, so a hand-typed capital letter does not hide the row).
+2. If there is **no row**, add one with the Name, Email, Last logged in and the Profile that was sent (Developer).
+3. If there **is a row**, update Name and Last logged in. **Do not touch Profile.**
+4. Finish with a **Response** step (status 200, header `Content-Type: application/json`) whose body is `{ "profile": "<the Profile cell of that row>" }`.
+
+Without the Response step Stratos treats everyone as Developer and writes `login-profile-missing` to `data/logs/activity.log`.
+
+### Cautions for profiles
+
+- **No flow URL, no admins.** If `loginFlowUrl` is empty, or the flow gives no profile, nobody is an Admin.
+- **If the sheet cannot be reached**, a person keeps the profile the sheet last gave them for up to 24 hours (kept in `data/system/roles.json` on their computer). After that they are a Developer until the flow answers again. A stranger the sheet never answered for is a Developer.
+- **The email comes from the Cursor account.** An Admin row must use the email the person's Cursor account has, not their Microsoft one.
+- **Anyone who can edit the sheet can make an Admin.** Keep edit access to the sheet to the owners.
+- **Sign-in waits for the flow, up to 8 seconds.** A slow flow slows the sign-in; a failed flow does not block it.
+- **The password sign-in (`STRATOS_ADMIN_PASSWORD`) does not make an Admin.** It has no email, so it never reaches the sheet and never sees the console.
+
 ## Caution before you change anything
 
 - **The flow runs under its owner's Microsoft account.** Every row is written with that account's connection, from any computer. If the owner's account is disabled or the owner leaves, the sheets stop updating until someone else sets up the flow.
@@ -17,7 +46,7 @@ The flow URLs live in `server/flows.json`. Each URL is a secret: anyone who has 
 - **The table header is made once, by hand.** A flow cannot create a headed table from nothing. Create the Excel table with the headers above before the first row arrives.
 - **The HTTP trigger may need a Power Automate license or be blocked by data-loss-prevention policy.** Check with IT before relying on it.
 - **Failed suggestions are not retried.** The idea is still kept in `data/system/ideas.jsonl` on the sender's computer, but it will not reach the sheet unless someone adds it by hand. Login failures are not retried either.
-- **A person without a flow URL in their copy of the project writes nothing to the sheet.** Their idea is still saved in Stratos, and the thank-you screen does not say the sheet was skipped.
+- **A person without a flow URL in their copy of the project writes nothing to the sheet, and is always a Developer.** Their idea is still saved in Stratos, and the thank-you screen does not say the sheet was skipped.
 
 ## Changing a URL
 

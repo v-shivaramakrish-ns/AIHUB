@@ -284,6 +284,12 @@ function assertLocal() {
   if (auth.config.hosted) throw bad('The Admin Console runs only on the computer where Stratos is installed. A hosted server does not offer it.', 403);
 }
 
+/** Only people the users sheet marks Admin may use the console. Every console route calls this, not just the menu. */
+function assertAdmin() {
+  assertLocal();
+  if (!auth.isAdminProfile(ctx.user())) throw bad('The Admin Console is for people marked Admin in the Stratos users sheet. Ask an admin to change your profile, then sign in again.', 403);
+}
+
 /** Runs `fn` while holding the request, so two actions on one request never overlap. */
 async function locked(id, fn) {
   if (busy.has(id)) throw bad('This request is busy. Wait for it to finish, then try again.', 409);
@@ -443,7 +449,7 @@ setInterval(() => {
 
 module.exports = {
   // requests
-  status, detail, createRequest, sendMessage, checks, keepRequest, publishRequest, discardRequest, revertRequest, assertLocal,
+  status, detail, createRequest, sendMessage, checks, keepRequest, publishRequest, discardRequest, revertRequest, assertLocal, assertAdmin,
   // git-level steps (also used by the self-test with a throw-away repository)
   CHECKS, branchFor, openWorkspace, changesOf, checksCover, keep, publish, discard, revertOf, SYSTEM,
 };

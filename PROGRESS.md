@@ -4,6 +4,12 @@ Running log of what is built, what was verified and what comes next. Read this f
 
 ## Status: v0.8.0 (2026-12-07)
 
+### Profiles: the users sheet decides who is an Admin (2026-12-09)
+- Everyone who signs in is added to the Logins sheet as **Developer**. An owner changes a Profile cell to `Admin` by hand, and that person (and only that person) sees the Admin Console after signing in again.
+- Sign-in now waits up to 8 seconds for the login flow, which must answer `{ "profile": "..." }` (a Response step). New profile logic is in `server/lib/flows.js` (`recordLogin`, `profileFrom`, a 24-hour memory in `data/system/roles.json`); the session carries `profile` (`server/lib/auth.js`); `/api/health` says `adminConsole` only for Admins and `profile` for everyone.
+- Every `/api/console` route is guarded on the server (`consoleLib.assertAdmin`), not just hidden in the menu. The password sign-in does not count as Admin.
+- Self-test with a faked flow covers the sheet answer, Developer default, sheet unreachable, flow without a Response step, and demotion. **The flow itself must be changed to look up the row and answer** (see `docs/sheets-and-flows.md`); until then nobody is an Admin.
+
 ### Admin Console (2026-12-09)
 - **Profile menu > Admin Console** (local only) opens a chat with a Cursor agent that changes this project. Each request gets its own branch and folder under `data/console-work/`, starts from the latest `origin/main`, and is reviewed with its diff.
 - **Checks** run `npm run check` and the client build in that folder, and each result is tied to the exact files it checked. **Publish to Vercel** pushes that commit to `main` only when those checks passed and `main` has not moved on; **Keep on this computer** commits to the branch only; **Discard** removes the folder and branch; **Revert** prepares a new request that undoes a published change.

@@ -97,6 +97,7 @@ function create(identity, apiKey, expiresAtMs) {
     email: identity.email || null,
     name: displayName(identity),
     apiKey: apiKey || null,
+    profile: 'Developer', // set at sign-in from the users sheet (see flows.recordLogin); only 'Admin' unlocks the Admin Console
     createdAt: now,
     lastSeen: now,
     expiresAt: Math.min(now + config.maxMs, expiresAtMs || Infinity),
@@ -130,7 +131,9 @@ const cookieFor = (req, sid) => `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=La
 const clearCookie = (req) => `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureReq(req) ? '; Secure' : ''}`;
 
 /** What the browser may know about a session. Never includes the key. */
-const publicUser = (s) => ({ id: s.id, name: s.name, email: s.email, admin: !!s.admin });
+const publicUser = (s) => ({ id: s.id, name: s.name, email: s.email, admin: !!s.admin, profile: s.profile || 'Developer' });
+/** True only for people the users sheet marks Admin. The password sign-in (`admin`) is a separate thing and does not count. */
+const isAdminProfile = (s) => !!s && s.profile === 'Admin';
 
 // ---------- sign in as admin (no Cursor) ----------
 const adminFails = new Map();
@@ -294,5 +297,5 @@ function hostOk(req) {
 
 module.exports = {
   config, buildConfig, isAllowed, orgVisible, nameFromEmail, displayName, userIdFor,
-  create, fromRequest, publicUser, cookieFor, clearCookie, startLogin, pollLogin, cancelLogin, logout, adminLogin, originOk, corsOrigin, hostOk, reachCursor,
+  create, fromRequest, publicUser, isAdminProfile, cookieFor, clearCookie, startLogin, pollLogin, cancelLogin, logout, adminLogin, originOk, corsOrigin, hostOk, reachCursor,
 };

@@ -1,5 +1,5 @@
 {
-  "_about": "Power Automate flow URLs. Paste each URL between the quotes and commit. Each one is a secret: anyone who has it can add rows to the sheet. Leave empty to turn that sheet off.",
+  "_about": "Power Automate flow URLs. Paste each URL between the quotes and commit. Each one is a secret: anyone who has it can add rows to the sheet. Leave empty to turn that sheet off. The login flow also decides who is an Admin: see docs/sheets-and-flows.md.",
   "loginFlowUrl": "",
   "suggestionFlowUrl": ""
 }

@@ -551,6 +551,64 @@ test('deployment gate converts source format and refuses what it cannot convert'
     assert.strictEqual(ctx.run({ id: 'job-user-b' }, () => jobs.list()).length, 0);
     assert(fs.existsSync(ctx.run(a, () => jobs.attachment(job.id, 'upload'))));
   });
+  await atest('admin console: checks gate publish, publish reaches origin main, stale main refused, discard', async () => {
+    const cons = require('../server/lib/console');
+    const { execFileSync } = require('child_process');
+    const g = (args, cwd) => execFileSync('git', args, { cwd, stdio: 'pipe' }).toString().trim();
+    const root = fs.mkdtempSync(path.join(TMP, 'console-'));
+    const bare = path.join(root, 'origin.git');
+    const work = path.join(root, 'project');
+    g(['init', '--bare', '-b', 'main', bare]);
+    g(['init', '-b', 'main', work]);
+    g(['config', 'user.email', 'test@example.com'], work);
+    g(['config', 'user.name', 'Test'], work);
+    fs.writeFileSync(path.join(work, 'README.md'), 'hello\n');
+    g(['add', '-A'], work);
+    g(['commit', '-m', 'init'], work);
+    g(['remote', 'add', 'origin', bare], work);
+    g(['push', '-u', 'origin', 'main'], work);
+
+    const passed = (tree) => ({ tree, at: 'now', results: cons.CHECKS.map((k) => ({ id: k.id, label: k.label, status: 'passed', output: '' })) });
+    const record = (ws, id, title) => ({ id, title, status: 'ready', branch: ws.branch, dir: ws.dir, base: ws.base, sha: null, files: [], checks: null, messages: [] });
+
+    const ws = await cons.openWorkspace(work, 'abc123def456', 'Change the banner colour');
+    assert.strictEqual(ws.branch, 'admin/change-the-banner-colour-def456');
+    const r = record(ws, 'abc123def456', 'Change the banner colour');
+    fs.writeFileSync(path.join(ws.dir, 'hello.txt'), 'new file\n');
+    fs.appendFileSync(path.join(ws.dir, 'README.md'), 'more\n');
+    const c = await cons.changesOf(r);
+    assert.deepStrictEqual(c.files.slice().sort(), ['README.md', 'hello.txt']);
+    assert(cons.checksCover(r, c.tree), 'publishing needs checks first');
+    await assert.rejects(cons.publish(r, { repo: work, syncLocal: false }), /Run the checks/);
+
+    r.checks = passed(c.tree);
+    assert.strictEqual(cons.checksCover(r, c.tree), null);
+    fs.writeFileSync(path.join(ws.dir, 'hello.txt'), 'edited after the checks\n');
+    await assert.rejects(cons.publish(r, { repo: work, syncLocal: false }), /Run the checks/, 'a later edit needs new checks');
+    fs.writeFileSync(path.join(ws.dir, 'hello.txt'), 'new file\n');
+
+    await cons.publish(r, { repo: work, syncLocal: false });
+    assert.strictEqual(r.status, 'published');
+    assert.strictEqual(g(['--git-dir', bare, 'show', 'main:hello.txt'], root), 'new file');
+    assert(!fs.existsSync(ws.dir), 'a published request leaves no worktree behind');
+
+    const ws2 = await cons.openWorkspace(work, '111222333444', 'Second change');
+    const r2 = record(ws2, '111222333444', 'Second change');
+    fs.writeFileSync(path.join(ws2.dir, 'two.txt'), 'two\n');
+    const c2 = await cons.changesOf(r2);
+    r2.checks = passed(c2.tree);
+    g(['pull', '--ff-only', 'origin', 'main'], work);
+    fs.writeFileSync(path.join(work, 'other.txt'), 'someone else\n');
+    g(['add', '-A'], work);
+    g(['commit', '-m', 'someone else'], work);
+    g(['push', 'origin', 'main'], work);
+    await assert.rejects(cons.publish(r2, { repo: work, syncLocal: false }), /main on GitHub has changed/);
+
+    await cons.discard(r2, { repo: work });
+    assert(!fs.existsSync(ws2.dir), 'the worktree is removed');
+    assert.strictEqual(g(['branch', '--list', ws2.branch], work), '', 'the branch is removed');
+    assert(fs.existsSync(path.join(work, 'README.md')), 'the project itself is untouched');
+  });
   fs.rmSync(TMP, { recursive: true, force: true });
   console.log(failures ? `\n${failures} test(s) failed` : '\nAll tests passed');
   process.exit(failures ? 1 : 0);

@@ -29,6 +29,7 @@ import TestCases from './pages/TestCases.jsx';
 import ValidateFeature from './pages/ValidateFeature.jsx';
 import Activity from './pages/Activity.jsx';
 import Roadmap from './pages/Roadmap.jsx';
+import AdminConsole from './pages/AdminConsole.jsx';
 import { Appearance, Notifications } from './pages/Settings.jsx';
 
 // The menu is grouped by what a person wants to do, and every item opens a page directly. `hint` is the tooltip,
@@ -69,6 +70,7 @@ const NAV = [
 const TITLES = {
   '': 'Dashboard', history: 'Reports', logs: 'Logs', quality: 'Quality', practices: 'Code & health', insights: 'Salesforce Pulse', activity: 'Activity', roadmap: 'Roadmap',
   connections: 'Connections', orgs: 'Connected orgs', usage: 'Plan & usage', notifications: 'Notifications', appearance: 'Appearance',
+  'admin-console': 'Admin Console',
   readiness: 'Org readiness', compare: 'Compare', gate: 'Deployment gate',
   'quality/testcases': 'Test cases', 'quality/validate': 'Validate a feature',
   'practices/pmd': 'PMD code scan', 'practices/sizing': 'Story sizing', 'practices/health': 'Org health',
@@ -137,6 +139,7 @@ export default function App() {
     case 'quality/validate': view = <ValidateFeature />; break;
     case 'activity': view = <Activity />; break;
     case 'roadmap': view = <Roadmap />; break;
+    case 'admin-console': view = <AdminConsole />; break;
     default: view = <Dashboard />;
   }
 

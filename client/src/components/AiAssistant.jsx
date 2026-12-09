@@ -51,6 +51,7 @@ export default function AiAssistant() {
   const [busy, setBusy] = useState(false);
   const [withContext, setWithContext] = useState(false);
   const [wide, setWide] = useState(false);
+  const [mini, setMini] = useState(false); // collapsed to a bar; the chat and its messages stay alive
   const [note, setNote] = useState('');
   const conv = useRef(null);
   const body = useRef(null);
@@ -69,6 +70,7 @@ export default function AiAssistant() {
     setTimeout(() => input.current && input.current.focus(), 50);
   }, [aiOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { if (aiOpen) setMini(false); }, [aiOpen]); // opening from anywhere always shows the full panel
   useEffect(() => { if (body.current && stick.current) body.current.scrollTop = body.current.scrollHeight; }, [msgs, busy]);
   useEffect(() => { // grow the box with what is typed
     const el = input.current;
@@ -126,6 +128,23 @@ export default function AiAssistant() {
 
   if (!aiOpen) return <ActionDock />;
 
+  if (mini) {
+    const count = msgs.filter((m) => m.role === 'user').length;
+    return (
+      <div className="aip-mini" role="region" aria-label="Stratos AI, minimized">
+        <button type="button" className="aip-mini-open" onClick={() => setMini(false)} title="Open Stratos AI">
+          <span className="aip-mini-av"><Pal name="einstein" face size={34} fallback={<Icon name="sparkles" size={16} stroke={2.2} />} /></span>
+          <span className="aip-mini-t">
+            <b>Stratos AI</b>
+            <small>{busy ? 'Working on your answer…' : count ? `${count} ${count === 1 ? 'question' : 'questions'} in this chat` : 'Ready when you are'}</small>
+          </span>
+          <Icon name="chevsLeft" size={15} />
+        </button>
+        <button type="button" className="aip-mini-x" onClick={() => setAiOpen(false)} title="Close" aria-label="Close Stratos AI"><Icon name="x" size={15} /></button>
+      </div>
+    );
+  }
+
   const connected = !!(status && status.connected);
   const first = health?.user ? health.user.split(/\s/)[0] : '';
   const lastBot = msgs.length - 1;
@@ -140,6 +159,7 @@ export default function AiAssistant() {
         </div>
         <button className="aip-ib" title="New chat" onClick={newChat}><Icon name="plus" size={17} /></button>
         <button className="aip-ib" title={wide ? 'Smaller' : 'Larger'} onClick={() => setWide((w) => !w)}><Icon name={wide ? 'chevsRight' : 'chevsLeft'} size={17} /></button>
+        <button className="aip-ib" title="Minimize (keeps this chat)" aria-label="Minimize" onClick={() => setMini(true)}><Icon name="chevDown" size={17} /></button>
         <button className="aip-ib" title="Close" onClick={() => setAiOpen(false)}><Icon name="x" size={17} /></button>
       </div>
 

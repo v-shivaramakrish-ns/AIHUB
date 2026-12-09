@@ -15,6 +15,7 @@ const ai = require('./lib/ai');
 const docx = require('./lib/docx');
 const htmldoc = require('./lib/htmldoc');
 const sharepoint = require('./lib/sharepoint');
+const flows = require('./lib/flows');
 const precheck = require('./lib/precheck');
 const parsers = require('./lib/parsers');
 const reports = require('./lib/reports');
@@ -108,6 +109,7 @@ const publicInfo = () => ({ name: 'Stratos', version: pkg.version, hosted: HOSTE
 function openSession(req, res, session) {
   if (!HOSTED && !session.admin) store.adoptLegacyData(session.id);
   ctx.run(session, () => store.log('signed-in', { via: session.admin ? 'admin' : 'cursor' }));
+  flows.recordLogin(auth.publicUser(session)); // fire and forget: a failed sheet update never blocks sign-in
   // A website on another address cannot keep this server's cookie, so it is given the session to send as a bearer token.
   if (auth.corsOrigin(req)) return { ...publicInfo(), signedIn: true, user: auth.publicUser(session), token: session.sid };
   res.setHeader('Set-Cookie', auth.cookieFor(req, session.sid));
@@ -142,7 +144,7 @@ route('POST', '/api/auth/logout', async ({ req, res }) => {
 route('GET', '/api/health', async () => {
   const s = store.getSettings();
   const u = ctx.user();
-  return { ok: true, name: 'Stratos', version: pkg.version, node: process.version, hosted: HOSTED, user: u.name, email: u.email, preferences: s.preferences, notifications: s.notifications, aiModel: s.aiModel || ai.DEFAULT_MODEL, tools: Object.keys(tools) };
+  return { ok: true, name: 'Stratos', version: pkg.version, node: process.version, hosted: HOSTED, adminConsole: !HOSTED, user: u.name, email: u.email, preferences: s.preferences, notifications: s.notifications, aiModel: s.aiModel || ai.DEFAULT_MODEL, tools: Object.keys(tools) };
 });
 // ---------- ideas and feedback (everyone's go to data/system/ideas.jsonl so the owner can read them) ----------
 const IDEA_CATEGORIES = ['High Value', 'Good to Have', 'Nice to Have', 'Exploratory Idea'];
@@ -155,14 +157,20 @@ route('POST', '/api/feedback', async ({ body }) => {
   fs.mkdirSync(path.join(store.DATA, 'system'), { recursive: true });
   fs.appendFileSync(path.join(store.DATA, 'system', 'ideas.jsonl'), `${JSON.stringify(entry)}\n`);
   store.log('idea-submitted', { category: entry.category, preview: text.slice(0, 80) });
-  // Also a row in the sheet of every connected Suggestions folder. Its columns come from the values given here.
+  // Also a row in the sheet. With STRATOS_SUGGESTION_FLOW_URL the flow adds it (no SharePoint access needed for the
+  // person); otherwise it goes to every connected Suggestions folder on this computer.
   const pad = (n) => String(n).padStart(2, '0');
   const now = new Date();
-  const sheet = sharepoint.mirrorSuggestion({
+  const row = {
     Date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
     Name: u.name, Email: u.email || '', Category: entry.category, Suggestion: text,
     Page: body.page ? String(body.page).slice(0, 80) : undefined,
-  });
+  };
+  if (flows.suggestionConfigured()) {
+    const sent = await flows.recordSuggestion(row);
+    return { saved: true, sheet: { folders: 1, saved: sent.sent ? 1 : 0, queued: sent.sent ? 0 : 1, error: sent.error || null, via: 'flow' } };
+  }
+  const sheet = sharepoint.mirrorSuggestion(row);
   return { saved: true, sheet };
 });
 route('GET', '/api/registry', async () => registry());
@@ -445,6 +453,58 @@ route('POST', '/api/ai/chat', async ({ body, res }) => {
   }
   res.end();
   return STREAMED;
+});
+// ---------- Admin Console (only on the computer where Stratos runs) ----------
+const consoleLib = require('./lib/console');
+const ndjson = (res) => {
+  res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+  return (o) => res.write(`${JSON.stringify(o)}\n`);
+};
+/** Streams the event lines of one action, then the request as it is now, or an error line. */
+async function streamConsole(res, action, after) {
+  const write = ndjson(res);
+  try {
+    await action(write);
+    write({ type: 'done', request: await after() });
+  } catch (e) {
+    write({ type: 'error', error: e.message });
+  }
+  res.end();
+  return STREAMED;
+}
+route('GET', '/api/console', async () => consoleLib.status());
+route('GET', '/api/console/requests/:id', async ({ params }) => consoleLib.detail(params.id));
+route('POST', '/api/console/requests', async ({ body, res }) => {
+  consoleLib.assertLocal();
+  let id = null;
+  return streamConsole(res, async (write) => {
+    const r = await consoleLib.createRequest({ message: body.message, title: body.title }, (e) => { if (e.type === 'request') id = e.id; write(e); });
+    return r;
+  }, () => consoleLib.detail(id));
+});
+route('POST', '/api/console/requests/:id/message', async ({ params, body, res }) => {
+  consoleLib.assertLocal();
+  return streamConsole(res, (write) => consoleLib.sendMessage(params.id, body.message, write), () => consoleLib.detail(params.id));
+});
+route('POST', '/api/console/requests/:id/checks', async ({ params, res }) => {
+  consoleLib.assertLocal();
+  return streamConsole(res, (write) => consoleLib.checks(params.id, write), () => consoleLib.detail(params.id));
+});
+route('POST', '/api/console/requests/:id/keep', async ({ params, body }) => {
+  await consoleLib.keepRequest(params.id, body.message);
+  return consoleLib.detail(params.id);
+});
+route('POST', '/api/console/requests/:id/publish', async ({ params }) => {
+  await consoleLib.publishRequest(params.id);
+  return consoleLib.detail(params.id);
+});
+route('POST', '/api/console/requests/:id/discard', async ({ params }) => {
+  await consoleLib.discardRequest(params.id);
+  return consoleLib.detail(params.id);
+});
+route('POST', '/api/console/requests/:id/revert', async ({ params }) => {
+  const r = await consoleLib.revertRequest(params.id);
+  return consoleLib.detail(r.id);
 });
 route('GET', '/api/metadata-types', async () => COMMON_TYPES);
 route('POST', '/api/compare/orgs', async ({ body }) => {

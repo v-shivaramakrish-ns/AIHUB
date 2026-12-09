@@ -67,6 +67,7 @@ export default function ProfileMenu() {
           <div className="divider" />
           <button className="menu-item" onClick={() => go('/appearance')}><Icon name="palette" size={16} />Appearance</button>
           <button className="menu-item" onClick={() => go('/notifications')}><Icon name="bell" size={16} />Notifications</button>
+          {health?.adminConsole && <button className="menu-item" onClick={() => go('/admin-console')}><Icon name="terminal" size={16} />Admin Console</button>}
           <div className="divider" />
           <button className="menu-item danger" disabled={leaving} onClick={async () => { setLeaving(true); await signOut(); }}><Icon name="logout" size={16} />{leaving ? 'Signing out…' : 'Sign out'}</button>
           <div className="divider" />

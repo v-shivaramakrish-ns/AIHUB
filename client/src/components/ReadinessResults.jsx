@@ -176,7 +176,7 @@ export default function ReadinessResults({ run, catalog, live, onBack, onRerun, 
             {manualTasks.length ? manualTasks.map((t) => (
               <label className="li" key={t.key} style={{ cursor: 'pointer' }}>
                 <input type="checkbox" className="check" checked={done.has(t.key)} onChange={() => setDone((cur) => { const n = new Set(cur); n.has(t.key) ? n.delete(t.key) : n.add(t.key); return n; })} />
-                <div className="grow" style={{ textDecoration: done.has(t.key) ? 'line-through' : 'none', opacity: done.has(t.key) ? 0.5 : 1 }}><div>{t.item.title}</div><div className="small faint">{t.check.label}</div></div>
+                <div className="grow" style={{ opacity: done.has(t.key) ? 0.6 : 1 }}><div>{t.item.title}</div><div className="small faint">{t.check.label}</div></div>
               </label>
             )) : <span className="muted small">No manual steps.</span>}
           </div>

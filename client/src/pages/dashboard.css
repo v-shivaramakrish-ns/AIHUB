@@ -35,7 +35,7 @@
 .db-gs li.done .n { color: #fff; background: var(--ok); }
 .db-gs li b { display: block; font-size: 14.5px; }
 .db-gs li small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.45; }
-.db-gs li.done b { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent); }
+.db-gs li.done b { color: var(--muted); }
 .db-gs li.done small { display: none; }
 
 /* Results */

@@ -4,6 +4,13 @@ Running log of what is built, what was verified and what comes next. Read this f
 
 ## Status: v0.8.0 (2026-12-07)
 
+### Admin Console (2026-12-09)
+- **Profile menu > Admin Console** (local only) opens a chat with a Cursor agent that changes this project. Each request gets its own branch and folder under `data/console-work/`, starts from the latest `origin/main`, and is reviewed with its diff.
+- **Checks** run `npm run check` and the client build in that folder, and each result is tied to the exact files it checked. **Publish to Vercel** pushes that commit to `main` only when those checks passed and `main` has not moved on; **Keep on this computer** commits to the branch only; **Discard** removes the folder and branch; **Revert** prepares a new request that undoes a published change.
+- Server: `server/lib/console.js`, routes `/api/console...` in `server/index.js`, and `/api/health` now says `adminConsole`. Page: `client/src/pages/AdminConsole.jsx`, `admin-console.css`.
+- Self-test: a throw-away repository checks the publish gate, publish to origin `main`, refusal when `main` moved, and discard.
+- Not tested end to end with a live agent. Vercel updates only the web page; server changes reach people when they pull. See `docs/admin-console.md`.
+
 ### Suggestions folder and sheet (2026-12-09)
 - **SharePoint, Add a folder** has a new purpose, *Suggestions*. Every idea shared in Stratos (`POST /api/feedback`) is added to `Stratos Suggestions.xlsx` in each connected Suggestions folder (`lib/sharepoint.js` `mirrorSuggestion`, `lib/xlsx.js` `createSheet` / `appendRecords`). The first idea creates the sheet with one column per value; later ideas only append rows, never a second header, and a new value adds a column. Only the first sheet is rewritten, written to a temp file then renamed. If the file is open in Excel the idea is queued (up to 200) and added with the next idea. The folder row shows how many were added and how many are waiting.
 - Test: `scripts/selftest.js` *Suggestions sheet: columns and header once, then only rows*, plus an end-to-end run through the API.

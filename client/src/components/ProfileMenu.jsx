@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { ACTIVITY_LABEL, api, initials, navigate, orgLabel, timeAgo, useDismiss } from '../lib.js';
 import { Icon } from '../ui.jsx';
+import { useUpdateFlow } from './UpdateNotice.jsx';
 
 export const THEMES = [
   { id: 'light', label: 'Light', icon: 'sun' },
@@ -18,6 +19,7 @@ export default function ProfileMenu() {
   const ref = useRef(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(ref, open, close);
+  const { info: upd } = useUpdateFlow(); // shows "Update available" in the menu after the banner is dismissed
   // The name and email come from the Cursor account that signed in.
   const user = health?.user || (auth && auth.user && auth.user.name) || 'Cursor user';
   const email = health?.email || (auth && auth.user && auth.user.email) || '';
@@ -67,6 +69,11 @@ export default function ProfileMenu() {
           <div className="divider" />
           <button className="menu-item" onClick={() => go('/appearance')}><Icon name="palette" size={16} />Appearance</button>
           <button className="menu-item" onClick={() => go('/notifications')}><Icon name="bell" size={16} />Notifications</button>
+          <button className="menu-item" onClick={() => go('/updates')}>
+            <Icon name="refresh" size={16} />
+            <span className="grow">Updates</span>
+            {upd?.available && <small style={{ color: 'var(--accent)', fontWeight: 600 }}>Update available</small>}
+          </button>
           {health?.adminConsole && <button className="menu-item" onClick={() => go('/admin-console')}><Icon name="terminal" size={16} />Admin Console</button>}
           <div className="divider" />
           <button className="menu-item danger" disabled={leaving} onClick={async () => { setLeaving(true); await signOut(); }}><Icon name="logout" size={16} />{leaving ? 'Signing out…' : 'Sign out'}</button>

@@ -35,7 +35,10 @@ function Timeline({ items }) {
             </div>
             {r.stage !== 'live' && days > 0 && <div className="small faint">Sandbox preview ~{fmtDay(r.typicalPreview)}</div>}
             {r.orgs?.length > 0 && <div className="small mt" style={{ fontWeight: 600 }}><Icon name="cloud" size={13} style={{ verticalAlign: -2 }} /> {r.orgs.join(', ')}</div>}
-            <a className="small" href={r.notesUrl} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', gap: 4, alignItems: 'center', marginTop: 10, fontWeight: 600 }}>Release notes <Icon name="external" size={12} /></a>
+            {/* Notes exist only once a release is live or past. Sandbox preview and upcoming releases have none yet. */}
+            {(r.stage === 'past' || r.stage === 'live') && (
+              <a className="small" href={r.notesUrl} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', gap: 4, alignItems: 'center', marginTop: 10, fontWeight: 600 }}>Release notes <Icon name="external" size={12} /></a>
+            )}
           </div>
         );
       })}

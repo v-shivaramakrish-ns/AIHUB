@@ -509,7 +509,7 @@ test('deployment gate converts source format and refuses what it cannot convert'
 
   await atest('sign-in prerequisite checks answer instead of throwing', async () => {
     const precheck = require('../server/lib/precheck');
-    assert.deepStrictEqual([...precheck.STEPS].sort(), ['cursor', 'java', 'node', 'pmd', 'sdk', 'sfcli', 'storage']);
+    assert.deepStrictEqual([...precheck.STEPS].sort(), ['cursor', 'java', 'node', 'pmd', 'sdk', 'setup', 'sfcli', 'storage']);
     const unknown = await precheck.run('nope');
     assert.strictEqual(unknown.ok, false);
     assert.strictEqual((await precheck.run('constructor')).ok, false, 'inherited names are not checks');
@@ -608,10 +608,114 @@ test('deployment gate converts source format and refuses what it cannot convert'
     assert.strictEqual(auth.publicUser({ id: 'u', profile: 'Admin' }).profile, 'Admin');
     assert.strictEqual(auth.publicUser({ id: 'u' }).profile, 'Developer');
     const refused = (user) => assert.throws(() => ctx.run(user, () => cons.assertAdmin()), (e) => e.status === 403 && /marked Admin/.test(e.message));
-    refused({ id: 'x', profile: 'Developer' });
-    refused({ id: 'x', admin: true }); // the password sign-in is not a profile
-    refused(null);
+    // By default every signed-in person may open the console, but never someone who is not signed in.
+    delete process.env.STRATOS_ADMIN_GATE;
+    ctx.run({ id: 'x', profile: 'Developer' }, () => cons.assertAdmin());
     ctx.run({ id: 'x', profile: 'Admin' }, () => cons.assertAdmin());
+    refused(null);
+    // With STRATOS_ADMIN_GATE=1 only people marked Admin in the users sheet may.
+    process.env.STRATOS_ADMIN_GATE = '1';
+    try {
+      refused({ id: 'x', profile: 'Developer' });
+      refused({ id: 'x', admin: true }); // the password sign-in is not a profile
+      refused(null);
+      ctx.run({ id: 'x', profile: 'Admin' }, () => cons.assertAdmin());
+    } finally { delete process.env.STRATOS_ADMIN_GATE; }
+  });
+  await atest('automatic updates: a Git copy sees a newer version, refuses hand edits, and pulls the update', async () => {
+    const upd = require('../server/lib/update');
+    const { execFileSync } = require('child_process');
+    const g = (args, cwd) => execFileSync('git', args, { cwd, stdio: 'pipe' }).toString().trim();
+    const root = fs.mkdtempSync(path.join(TMP, 'update-'));
+    const bare = path.join(root, 'origin.git');
+    const work = path.join(root, 'work');
+    const copy = path.join(root, 'copy');
+    g(['init', '--bare', '-b', 'main', bare]);
+    g(['init', '-b', 'main', work]);
+    g(['config', 'user.email', 'test@example.com'], work);
+    g(['config', 'user.name', 'Test'], work);
+    fs.writeFileSync(path.join(work, 'README.md'), 'one\n');
+    g(['add', '-A'], work);
+    g(['commit', '-m', 'first'], work);
+    g(['remote', 'add', 'origin', bare], work);
+    g(['push', '-u', 'origin', 'main'], work);
+    g(['clone', '-q', bare, copy]);
+
+    fs.writeFileSync(path.join(work, 'README.md'), 'two\n');
+    g(['commit', '-am', 'second change'], work);
+    g(['push', 'origin', 'main'], work);
+
+    let s = await upd.status({ root: copy, fresh: true });
+    assert.strictEqual(s.supported, true);
+    assert.strictEqual(s.checked, true);
+    assert.strictEqual(s.behind, 1);
+    assert.strictEqual(s.canUpdate, true);
+    assert.deepStrictEqual(s.changes, ['second change']);
+
+    fs.writeFileSync(path.join(copy, 'README.md'), 'edited by hand\n');
+    s = await upd.status({ root: copy, fresh: true });
+    assert.strictEqual(s.canUpdate, false);
+    assert.match(s.reason, /changed by hand/);
+    await assert.rejects(upd.start({ root: copy }), /changed by hand/);
+
+    g(['checkout', '--', 'README.md'], copy);
+    s = await upd.status({ root: copy, fresh: true });
+    assert.strictEqual(s.canUpdate, true);
+
+    const r = upd.runUpdate(copy);
+    assert.strictEqual(g(['rev-parse', 'HEAD'], copy), g(['rev-parse', 'main'], bare));
+    // Git on Windows may write CRLF line endings, so compare the text without them.
+    assert.strictEqual(fs.readFileSync(path.join(copy, 'README.md'), 'utf8').replace(/\r\n/g, '\n'), 'two\n');
+    assert.strictEqual(r.changed, 1);
+    s = await upd.status({ root: copy, fresh: true });
+    assert.strictEqual(s.available, false);
+
+    const plain = path.join(root, 'plain');
+    fs.mkdirSync(plain);
+    const notGit = await upd.status({ root: plain, fresh: true });
+    assert.strictEqual(notGit.supported, false);
+  });
+  await atest('one-time setup check: a hosted server needs none, and a local copy says what is missing', async () => {
+    const precheck = require('../server/lib/precheck');
+    const auth = require('../server/lib/auth');
+    assert.ok(precheck.STEPS.includes('setup'));
+    const was = auth.config.hosted;
+    auth.config.hosted = true;
+    try {
+      const r = await precheck.run('setup');
+      assert.strictEqual(r.ok, true);
+      assert.match(r.detail, /administrator/);
+    } finally { auth.config.hosted = was; }
+    const local = await precheck.run('setup');
+    assert.strictEqual(local.id, 'setup');
+    assert.ok(local.level === 'ok' || (local.level === 'warn' && local.fix && local.fix.steps.length > 0));
+  });
+  await atest('website and repository settings: addresses are checked, the website applies at once and survives a restart', async () => {
+    const hosting = require('../server/lib/hosting');
+    const auth = require('../server/lib/auth');
+    const { execFileSync } = require('child_process');
+    const before = auth.config.origins;
+    assert.strictEqual(hosting.websiteOf('https://Stratos-SCC.vercel.app/some/page?x=1'), 'https://stratos-scc.vercel.app');
+    assert.strictEqual(hosting.websiteOf('http://localhost:5173'), 'http://localhost:5173');
+    assert.throws(() => hosting.websiteOf('http://example.com'), /must start with https/);
+    assert.throws(() => hosting.websiteOf('not a site'), /Enter the website/);
+    assert.strictEqual(hosting.repoOf('https://github.com/o/r.git/'), 'https://github.com/o/r.git');
+    assert.throws(() => hosting.repoOf('https://user:pass@github.com/o/r.git'), /must not contain a username/);
+    assert.throws(() => hosting.repoOf('git@github.com:o/r.git'), /must start with https/);
+
+    const s = await hosting.save({ website: 'https://new-host.example.com/' }, { verify: false });
+    assert.deepStrictEqual(s.websites, ['https://new-host.example.com']);
+    assert.strictEqual(auth.config.origins[0], 'https://new-host.example.com');
+    auth.config.origins = ['https://old-host.example.com']; // as if the server had just started with the old setting
+    hosting.applyAtStartup();
+    assert.deepStrictEqual(auth.config.origins, ['https://new-host.example.com']);
+
+    const repoDir = fs.mkdtempSync(path.join(TMP, 'hosting-'));
+    execFileSync('git', ['init', '-q', repoDir]);
+    await hosting.setRepo('https://example.com/o/r.git', { root: repoDir, verify: false });
+    await hosting.setRepo('https://example.com/o/second.git', { root: repoDir, verify: false });
+    assert.strictEqual(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: repoDir }).toString().trim(), 'https://example.com/o/second.git');
+    auth.config.origins = before;
   });
   await atest('admin console: checks gate publish, publish reaches origin main, stale main refused, discard', async () => {
     const cons = require('../server/lib/console');

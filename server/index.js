@@ -112,6 +112,8 @@ async function openSession(req, res, session) {
   // recordLogin never throws and gives up after a few seconds, so a broken flow cannot block sign-in.
   const login = await flows.recordLogin(auth.publicUser(session));
   session.profile = login.profile;
+  session.profileSource = login.source; // 'sheet', 'remembered' or 'default'
+  session.loginFlow = login.configured; // whether the login flow is set up at all
   ctx.run(session, () => store.log('signed-in', { via: session.admin ? 'admin' : 'cursor', profile: session.profile, profileFrom: login.source }));
   // A website on another address cannot keep this server's cookie, so it is given the session to send as a bearer token.
   if (auth.corsOrigin(req)) return { ...publicInfo(), signedIn: true, user: auth.publicUser(session), token: session.sid };
@@ -147,7 +149,7 @@ route('POST', '/api/auth/logout', async ({ req, res }) => {
 route('GET', '/api/health', async () => {
   const s = store.getSettings();
   const u = ctx.user();
-  return { ok: true, name: 'Stratos', version: pkg.version, node: process.version, hosted: HOSTED, adminConsole: !HOSTED && auth.isAdminProfile(u), profile: u.profile || 'Developer', user: u.name, email: u.email, preferences: s.preferences, notifications: s.notifications, aiModel: s.aiModel || ai.DEFAULT_MODEL, tools: Object.keys(tools) };
+  return { ok: true, name: 'Stratos', version: pkg.version, node: process.version, hosted: HOSTED, adminConsole: !HOSTED && auth.canUseAdminConsole(u), profile: u.profile || 'Developer', profileSource: u.profileSource || 'default', loginFlow: !!u.loginFlow, user: u.name, email: u.email, preferences: s.preferences, notifications: s.notifications, aiModel: s.aiModel || ai.DEFAULT_MODEL, tools: Object.keys(tools) };
 });
 // ---------- ideas and feedback (everyone's go to data/system/ideas.jsonl so the owner can read them) ----------
 const IDEA_CATEGORIES = ['High Value', 'Good to Have', 'Nice to Have', 'Exploratory Idea'];
@@ -461,6 +463,11 @@ route('POST', '/api/ai/chat', async ({ body, res }) => {
 const consoleLib = require('./lib/console');
 /** Console routes: only people the users sheet marks Admin, on the computer that runs Stratos. */
 const consoleRoute = (method, pattern, handler) => route(method, pattern, async (a) => { consoleLib.assertAdmin(); return handler(a); });
+// Website and Git repository, changed from the Admin Console (the website applies at once, the repository is the origin remote).
+const hosting = require('./lib/hosting');
+hosting.applyAtStartup();
+consoleRoute('GET', '/api/hosting', async () => hosting.status());
+consoleRoute('POST', '/api/hosting', async ({ body }) => hosting.save(body));
 const ndjson = (res) => {
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
   return (o) => res.write(`${JSON.stringify(o)}\n`);
@@ -511,6 +518,19 @@ consoleRoute('POST', '/api/console/requests/:id/revert', async ({ params }) => {
   const r = await consoleLib.revertRequest(params.id);
   return consoleLib.detail(r.id);
 });
+// ---------- automatic updates (a Git clone of this project updates itself from GitHub; see lib/update.js) ----------
+const update = require('./lib/update');
+route('GET', '/api/update', async ({ query }) => update.status({ fresh: query.get('fresh') === '1' }));
+route('GET', '/api/update/progress', async () => update.progress());
+route('POST', '/api/update/start', async () => {
+  // A hosted server is shared, so only an Admin may update it. A local copy belongs to the person running it.
+  if (HOSTED && !auth.isAdminProfile(ctx.user())) throw Object.assign(new Error('Only an Admin can update the shared Stratos server.'), { status: 403 });
+  const started = await update.start();
+  // The answer goes out first, then this process stops and the runner starts Stratos again.
+  setTimeout(() => process.exit(0), 1000);
+  return started;
+});
+
 route('GET', '/api/metadata-types', async () => COMMON_TYPES);
 route('POST', '/api/compare/orgs', async ({ body }) => {
   let manifest = null;

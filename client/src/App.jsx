@@ -7,6 +7,7 @@ import NotificationBell from './components/NotificationBell.jsx';
 import CloudPicker, { CloudPill } from './components/CloudPicker.jsx';
 import AiAssistant from './components/AiAssistant.jsx';
 import Tour from './components/Tour.jsx';
+import UpdateNotice from './components/UpdateNotice.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
 import { PageTransition } from './components/Motion.jsx';
 import { motion } from 'motion/react';
@@ -31,6 +32,7 @@ import Activity from './pages/Activity.jsx';
 import Roadmap from './pages/Roadmap.jsx';
 import AdminConsole from './pages/AdminConsole.jsx';
 import { Appearance, Notifications } from './pages/Settings.jsx';
+import Updates from './pages/Updates.jsx';
 
 // The menu is grouped by what a person wants to do, and every item opens a page directly. `hint` is the tooltip,
 // `needs` hides an item until the chosen cloud offers it.
@@ -70,7 +72,7 @@ const NAV = [
 const TITLES = {
   '': 'Dashboard', history: 'Reports', logs: 'Logs', quality: 'Quality', practices: 'Code & health', insights: 'Salesforce Pulse', activity: 'Activity', roadmap: 'Roadmap',
   connections: 'Connections', orgs: 'Connected orgs', usage: 'Plan & usage', notifications: 'Notifications', appearance: 'Appearance',
-  'admin-console': 'Admin Console',
+  updates: 'Updates', 'admin-console': 'Admin Console',
   readiness: 'Org readiness', compare: 'Compare', gate: 'Deployment gate',
   'quality/testcases': 'Test cases', 'quality/validate': 'Validate a feature',
   'practices/pmd': 'PMD code scan', 'practices/sizing': 'Story sizing', 'practices/health': 'Org health',
@@ -128,6 +130,7 @@ export default function App() {
     case 'usage': view = <Usage />; break;
     case 'notifications': view = <Notifications />; break;
     case 'appearance': view = <Appearance />; break;
+    case 'updates': view = <Updates />; break;
     case 'practices': view = <Practices />; break;
     case 'practices/pmd': view = <PmdScan />; break;
     case 'practices/sizing': view = <StorySizing />; break;
@@ -198,6 +201,7 @@ export default function App() {
       <AiAssistant />
       <CommandPalette nav={NAV} />
       <Tour />
+      <UpdateNotice />
       <div className="toasts">
         {toasts.map((t) => (
           <div key={t.id} className="toast" role="status">

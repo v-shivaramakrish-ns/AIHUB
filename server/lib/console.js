@@ -284,10 +284,10 @@ function assertLocal() {
   if (auth.config.hosted) throw bad('The Admin Console runs only on the computer where Stratos is installed. A hosted server does not offer it.', 403);
 }
 
-/** Only people the users sheet marks Admin may use the console. Every console route calls this, not just the menu. */
+/** Who may use the console (see auth.canUseAdminConsole). Every console route calls this, not just the menu. */
 function assertAdmin() {
   assertLocal();
-  if (!auth.isAdminProfile(ctx.user())) throw bad('The Admin Console is for people marked Admin in the Stratos users sheet. Ask an admin to change your profile, then sign in again.', 403);
+  if (!auth.canUseAdminConsole(ctx.user())) throw bad('The Admin Console is for people marked Admin in the Stratos users sheet. Ask an admin to change your profile, then sign in again.', 403);
 }
 
 /** Runs `fn` while holding the request, so two actions on one request never overlap. */

@@ -91,6 +91,7 @@ export default function CommandPalette({ nav }) {
       { group: 'Actions', title: 'Connect a Salesforce org', sub: 'Use a Salesforce CLI login', icon: 'plug', keys: 'org login connect add sf cli', run: go('/orgs') },
       { group: 'Actions', title: 'Take the guided tour', sub: 'In-App Guidance, a walk through every page', icon: 'compass', keys: 'tour help guide walkthrough demo onboarding', run: () => { navigate('/'); startTour(); } },
       { group: 'Actions', title: 'Appearance settings', sub: 'Theme, accent colour, density and motion', icon: 'palette', keys: 'font density accent motion reduce', run: go('/appearance') },
+      { group: 'Actions', title: 'Check for updates', sub: 'See whether a newer version of Stratos is ready', icon: 'refresh', keys: 'update upgrade version latest git', run: go('/updates') },
       { group: 'Actions', title: 'Sign out', sub: 'End your Cursor sign-in on this computer', icon: 'logout', keys: 'logout log out exit', run: signOut },
     );
     connectedOrgs.forEach((o) => out.push({ group: 'Orgs', title: `Use ${orgLabel(o)}`, sub: o.username === org ? 'Already selected' : o.username, icon: 'db', keys: 'org switch select', run: () => { setOrg(o.username); toast(`Working in ${orgLabel(o)}`, 'ok'); } }));

@@ -98,6 +98,7 @@ Set environment variables and start the server. It then listens on all addresses
 | `PORT` / `HOST` | Port (default 4317) and address |
 | `STRATOS_ALLOWED_ORIGINS` | Comma list of exact website addresses (such as `https://stratos-abc.vercel.app`) that may use this Stratos from the browser, when the web page is hosted elsewhere. Empty by default, which allows none. See *Hosting the web page* |
 | `STRATOS_COOKIE_SECURE=1` | Force the `Secure` cookie flag. It is also set automatically behind an HTTPS proxy that sends `X-Forwarded-Proto` |
+| `STRATOS_ADMIN_GATE` | Optional. Set to `1` to limit the Admin Console to people whose profile is Admin in the users sheet. Unset, every signed-in person on a computer running Stratos can open it |
 | `STRATOS_ADMIN_PASSWORD` | Optional. Enables the hidden `POST /api/auth/admin` route for automation. The login page never shows it. Off when unset |
 | `STRATOS_SECRET` | Key used to encrypt saved Jira tokens. Default is a random key in `data/system/secret.key`. Set it when several servers share one data folder |
 | `STRATOS_JIRA_HOSTS` | Comma list of Jira hosts allowed on private addresses (for an on-premises Jira). Hosted servers otherwise refuse private and local addresses |

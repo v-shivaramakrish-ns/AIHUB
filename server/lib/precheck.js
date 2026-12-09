@@ -4,7 +4,7 @@
 // they need no sign-in. Every answer that is not fine says what is wrong and exactly what to do about it.
 const fs = require('fs');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const auth = require('./auth');
 const ai = require('./ai');
 const connections = require('./connections');
@@ -20,6 +20,16 @@ const ROOT = path.join(__dirname, '..', '..');
 function shownDataDir() {
   const rel = path.relative(ROOT, store.DATA);
   return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? `the Stratos folder, under ${rel.split(path.sep).join('/')}/users` : store.DATA;
+}
+
+/** Whether the Start Stratos link (stratos://) is registered on Windows and starts this copy of Stratos. */
+function launcherRegistered() {
+  return new Promise((resolve) => {
+    execFile('reg', ['query', 'HKCU\\Software\\Classes\\stratos\\shell\\open\\command', '/ve'], { windowsHide: true, timeout: 5000 }, (err, out) => {
+      if (err) return resolve(false);
+      resolve(String(out).toLowerCase().includes(path.join(ROOT, 'scripts', 'launch.vbs').toLowerCase()));
+    });
+  });
 }
 
 const pass = (detail) => ({ ok: true, level: 'ok', detail });
@@ -53,6 +63,29 @@ const STEPS = {
         commands: [win ? '$env:STRATOS_DATA_DIR = "C:\\Users\\you\\stratos-data"; npm run serve' : 'STRATOS_DATA_DIR=$HOME/stratos-data npm run serve'],
       });
     }
+  },
+
+  /**
+   * The one-click setup (Stratos-Setup.cmd) did its work on this computer: a Git copy so Stratos can update itself, the
+   * packages an update needs to rebuild the page, and the Start Stratos link. Stratos still runs without them, so a gap
+   * is a warning, but it says what stops working.
+   */
+  async setup() {
+    if (auth.config.hosted) return pass('Managed by your administrator');
+    const missing = [];
+    const gitCopy = fs.existsSync(path.join(ROOT, '.git'));
+    if (!gitCopy) missing.push('this copy was not downloaded with Git, so Stratos cannot update itself');
+    else if (!fs.existsSync(path.join(ROOT, 'client', 'node_modules'))) missing.push('the page packages are not installed, so an update could not rebuild the page');
+    if (win && !(await launcherRegistered())) missing.push('the Start Stratos button is not set up for this copy, so Stratos will not start from the website after a restart');
+    if (!missing.length) return pass(win ? 'Set up on this computer: Start Stratos button, updates and packages are in place' : 'Set up on this computer: updates and packages are in place');
+    return warn(`The one-time setup is not complete: ${missing.join('; ')}.`, {
+      steps: [
+        'On the Stratos home page press Download setup, then double-click Stratos-Setup.cmd once. It does all of this for you.',
+        'Already have the Stratos folder from Git? Double-click Setup Stratos.cmd in it, or run the command below.',
+        'Press Run again.',
+      ],
+      commands: win ? ['npm run setup'] : [],
+    });
   },
 
   /** The Cursor SDK is the library inside Stratos that signs people in and runs the assistant. It ships with the app. */

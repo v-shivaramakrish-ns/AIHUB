@@ -3,6 +3,7 @@ import { AnimatePresence, MotionConfig, motion, useInView, useMotionValueEvent, 
 import { Icon, Logo } from '../ui.jsx';
 import { Mascot } from '../components/Brand.jsx';
 import SignInModal from '../components/SignInModal.jsx';
+import { downloadSetup } from '../setupDownload.js';
 import './landing.css';
 
 const EASE = [0.2, 0.7, 0.2, 1];
@@ -312,8 +313,8 @@ function Page({ rootRef, scrolled, go, setOpen }) {
             <motion.h1 variants={lift}>One command center for<br /><Reel /></motion.h1>
             <motion.p variants={lift}>Gate deployments, check org readiness, turn Jira stories into tested features, confirm post-deployment steps and ask an assistant that knows your release. All in one workspace.</motion.p>
             <motion.div variants={lift} className="lp-cta">
-              <button type="button" className="lp-btn primary" onClick={() => setOpen(true)}>Sign in<Icon name="arrowRight" size={17} /></button>
-              <button type="button" className="lp-btn ghost" onClick={() => go('features')}>See what it does<Icon name="chevDown" size={17} /></button>
+              <button type="button" className="lp-btn primary" onClick={() => go('features')}>See what it does<Icon name="chevDown" size={17} /></button>
+              <button type="button" className="lp-btn ghost" title="One file. Double-click it once on your computer to set Stratos up." onClick={() => downloadSetup().catch((e) => window.alert(e.message))}>Download setup<Icon name="download" size={17} /></button>
             </motion.div>
           </motion.div>
         </motion.div>

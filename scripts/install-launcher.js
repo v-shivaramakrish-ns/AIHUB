@@ -34,8 +34,9 @@ if (flag('remove')) {
   process.exit(0);
 }
 
-fs.mkdirSync(path.join(ROOT, 'data', 'system'), { recursive: true });
-fs.writeFileSync(path.join(ROOT, 'data', 'system', 'launcher.json'), JSON.stringify({ origins: [origin] }, null, 2));
+const DATA = process.env.STRATOS_DATA_DIR ? path.resolve(process.env.STRATOS_DATA_DIR) : path.join(ROOT, 'data');
+fs.mkdirSync(path.join(DATA, 'system'), { recursive: true });
+fs.writeFileSync(path.join(DATA, 'system', 'launcher.json'), JSON.stringify({ origins: [origin] }, null, 2));
 
 reg('add', KEY, '/ve', '/d', 'URL:Stratos', '/f');
 reg('add', KEY, '/v', 'URL Protocol', '/d', '', '/f');

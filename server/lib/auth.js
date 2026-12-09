@@ -134,6 +134,12 @@ const clearCookie = (req) => `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Ag
 const publicUser = (s) => ({ id: s.id, name: s.name, email: s.email, admin: !!s.admin, profile: s.profile || 'Developer' });
 /** True only for people the users sheet marks Admin. The password sign-in (`admin`) is a separate thing and does not count. */
 const isAdminProfile = (s) => !!s && s.profile === 'Admin';
+/**
+ * Whether this person may open the Admin Console. For now every signed-in person may, because the users sheet is not
+ * connected yet and nobody can be marked Admin. Set STRATOS_ADMIN_GATE=1 to require the Admin profile again. The console
+ * is never offered on a hosted server, whatever this says.
+ */
+const canUseAdminConsole = (s) => !!s && (!truthy(process.env.STRATOS_ADMIN_GATE) || isAdminProfile(s));
 
 // ---------- sign in as admin (no Cursor) ----------
 const adminFails = new Map();
@@ -297,5 +303,5 @@ function hostOk(req) {
 
 module.exports = {
   config, buildConfig, isAllowed, orgVisible, nameFromEmail, displayName, userIdFor,
-  create, fromRequest, publicUser, isAdminProfile, cookieFor, clearCookie, startLogin, pollLogin, cancelLogin, logout, adminLogin, originOk, corsOrigin, hostOk, reachCursor,
+  create, fromRequest, publicUser, isAdminProfile, canUseAdminConsole, cookieFor, clearCookie, startLogin, pollLogin, cancelLogin, logout, adminLogin, originOk, corsOrigin, hostOk, reachCursor,
 };

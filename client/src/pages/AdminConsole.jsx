@@ -119,6 +119,65 @@ function Review({ d, checkRows, busy, onCheck, onKeep, onPublish, onDiscard, onR
   );
 }
 
+/**
+ * The website that may use this Stratos, and the Git repository it updates from. Both can change later on: the website
+ * applies at once, and the repository becomes the Git remote origin that updates and publishing use.
+ */
+function HostingSettings() {
+  const { toast } = useApp();
+  const [info, setInfo] = useState(null);
+  const [site, setSite] = useState('');
+  const [repo, setRepo] = useState('');
+  const [busy, setBusy] = useState('');
+
+  const load = useCallback(() => api.get('/api/hosting').then((d) => {
+    setInfo(d);
+    setSite(d.websites[0] || '');
+    setRepo(d.repo || '');
+  }).catch((e) => toast(e.message, 'bad')), [toast]);
+  useEffect(() => { load(); }, [load]);
+
+  const save = async (label, body, done) => {
+    setBusy(label);
+    try {
+      setInfo(await api.post('/api/hosting', body));
+      toast(done, 'ok');
+    } catch (e) {
+      toast(e.message, 'bad');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <details className="ac-hosting">
+      <summary>Website and Git repository</summary>
+      {!info ? <p className="small muted">Loading…</p> : (
+        <div className="ac-hosting-body">
+          <div className="ac-hosting-row">
+            <label htmlFor="ac-site"><b>Website that may use this Stratos</b><span className="small muted">Where the page is hosted, for example https://stratos-scc.vercel.app. Takes effect at once.</span></label>
+            <div className="row">
+              <input id="ac-site" className="input" value={site} onChange={(e) => setSite(e.target.value)} />
+              <Button size="sm" variant="primary" icon="check" loading={busy === 'site'} disabled={!!busy || site.trim() === info.websites[0]}
+                onClick={() => save('site', { website: site }, 'Website saved. Stratos now accepts that website.')}>Save website</Button>
+            </div>
+          </div>
+          <div className="ac-hosting-row">
+            <label htmlFor="ac-repo"><b>Git repository for updates</b><span className="small muted">Stratos checks this repository for new versions and publishes to its main branch. Use an https address.</span></label>
+            <div className="row">
+              <input id="ac-repo" className="input" value={repo} onChange={(e) => setRepo(e.target.value)} />
+              <Button size="sm" variant="primary" icon="check" loading={busy === 'repo'} disabled={!!busy || repo.trim() === (info.repo || '')}
+                onClick={() => save('repo', { repo }, 'Repository saved. Stratos will update from it.')}>Save repository</Button>
+            </div>
+            <span className="small muted">Current: {info.repo || 'not set'}. Checked before saving, so an unreachable repository is refused.</span>
+          </div>
+          <p className="small muted">New copies of the one-click setup download from the repository the website was built with (set in the Vercel environment as VITE_REPO_URL). Change it there and redeploy.</p>
+        </div>
+      )}
+    </details>
+  );
+}
+
 export default function AdminConsole() {
   const { health } = useApp();
   const [status, setStatus] = useState(null);
@@ -214,7 +273,13 @@ export default function AdminConsole() {
       </Card>
     ) : (
       <Card title="Admin Console" subtitle="For admins only">
-        <p className="muted">Your profile is {health.profile || 'Developer'}. The Admin Console is only for people marked Admin in the Stratos users sheet. Ask an admin to change your profile, then sign out and sign in again.</p>
+        {health.loginFlow === false ? (
+          <p className="muted">Stratos is not connected to the users sheet yet, so everyone is a Developer, including you. The login flow has to be set up first, and Stratos needs its address in the setting STRATOS_LOGIN_FLOW_URL. After that, mark your row Admin in the sheet, then sign out and sign in again.</p>
+        ) : health.profileSource !== 'sheet' ? (
+          <p className="muted">Stratos could not read your profile from the users sheet when you signed in, so you are a Developer for now. Check that the login flow is running and answers with a profile, then sign out and sign in again.</p>
+        ) : (
+          <p className="muted">Your profile is {health.profile || 'Developer'}. The Admin Console is only for people marked Admin in the Stratos users sheet. Ask an admin to change your profile, then sign out and sign in again.</p>
+        )}
       </Card>
     );
   }
@@ -224,6 +289,8 @@ export default function AdminConsole() {
   const showReview = !!detail;
 
   return (
+    <>
+    <HostingSettings />
     <div className={`ac ${showReview ? '' : 'no-review'}`}>
       <aside className="ac-list" aria-label="Requests">
         <div className="ac-list-head">
@@ -284,5 +351,6 @@ export default function AdminConsole() {
         <Review d={detail} checkRows={checkRows} busy={busy} onCheck={checks} onKeep={keep} onPublish={publish} onDiscard={discard} onRevert={revert} />
       )}
     </div>
+    </>
   );
 }

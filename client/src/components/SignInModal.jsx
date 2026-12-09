@@ -19,6 +19,7 @@ const META = {
   website: { title: 'Browser permission', why: 'Lets this page talk to Stratos on your computer', busy: 'Checking the permission', icon: 'link' },
   node: { title: 'Node.js 18 or newer', why: 'The engine that runs Stratos', busy: 'Checking Node.js', icon: 'terminal' },
   storage: { title: 'Saving your work', why: 'Reports and settings are saved in a folder on this computer', busy: 'Checking that Stratos can save files', icon: 'db' },
+  setup: { title: 'One-time setup', why: 'Start Stratos button and self-updates, from Stratos-Setup.cmd', busy: 'Checking the one-time setup', icon: 'download', optional: true },
   sdk: { title: 'Cursor SDK', why: 'A library built into Stratos. It signs you in and runs the AI assistant', busy: 'Looking for the Cursor SDK', icon: 'sparkles' },
   cursor: { title: 'Connection to Cursor', why: 'Stratos has to reach Cursor to sign you in', busy: 'Contacting Cursor', icon: 'globe' },
   sfcli: { title: 'Salesforce CLI', why: 'Connects your Salesforce orgs', busy: 'Looking for the Salesforce CLI', icon: 'cloud' },
@@ -63,7 +64,7 @@ function friendly(message) {
 
 /** The steps, in the order they run. The first two exist only when this page is hosted away from Stratos. */
 function buildSteps() {
-  const ids = [...(API_BASE ? ['stratos', 'website'] : []), 'node', 'storage', 'sdk', 'cursor', 'sfcli', 'java', 'pmd'];
+  const ids = [...(API_BASE ? ['stratos', 'website'] : []), 'node', 'storage', 'setup', 'sdk', 'cursor', 'sfcli', 'java', 'pmd'];
   return ids.map((id) => ({ id, ...META[id] }));
 }
 
@@ -80,7 +81,7 @@ async function check(id) {
           'Press Start Stratos. Your browser may ask to open Stratos. Choose Open.',
           'If your browser asks to allow access to devices on your network, choose Allow. Without it, this page cannot talk to Stratos.',
           'Already pressed Block once? Click the lock icon next to the address bar, open Site settings, set Local network access to Allow, then press Run again.',
-          'Nothing happens when you press Start Stratos? Run the one-time setup, either by double-clicking Setup Stratos.cmd in the Stratos folder or with the first command below. Then press Start Stratos again.',
+          'Nothing happens when you press Start Stratos? Use Download setup on the Stratos home page, then double-click Stratos-Setup.cmd once. It sets everything up. Then press Start Stratos again.',
         ],
         commands: ['npm run setup', startCommand()],
         action: { id: 'launch', label: 'Start Stratos', busy: 'Starting Stratos' },

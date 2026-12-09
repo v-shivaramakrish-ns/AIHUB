@@ -261,7 +261,7 @@ function removeFolder(id) {
   return status();
 }
 
-const MAX_READ = 40 * 1024 * 1024;
+const MAX_READ = 100 * 1024 * 1024; // a file bigger than this is refused; the whole file is read into memory to read its text
 
 /**
  * Reads one file from a connected folder into memory for a feature to use: the file named by `rel`, or the newest file that
@@ -281,7 +281,7 @@ function readFile(folderId, rel) {
     if (!scan.total) throw fail(`The folder "${f.name}" is empty. Add the document (Excel, CSV, Word or PDF) in SharePoint, let it sync, then try again.`);
     throw fail(`"${f.name}" has no Excel, CSV, Word or PDF file Stratos can read.`);
   }
-  if (pick.size > MAX_READ) throw fail(`${pick.name} is larger than 40 MB, which is too big to read here.`);
+  if (pick.size > MAX_READ) throw fail(`${pick.name} is larger than ${MAX_READ / (1024 * 1024)} MB, which is too big to read here.`);
   let buffer;
   try { buffer = fs.readFileSync(path.join(c.path, pick.rel)); } catch { throw fail(`Stratos could not open ${pick.name}. If OneDrive shows it as online-only, open the folder in File Explorer so it downloads, then try again.`); }
   return { folder: { id: f.id, name: f.name }, file: { name: pick.name, rel: pick.rel, size: pick.size, modifiedAt: pick.modifiedAt }, buffer };

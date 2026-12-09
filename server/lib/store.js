@@ -1,14 +1,58 @@
 'use strict';
-// File-based persistence. Every signed-in person gets a private folder, data/users/<id>/, holding their run history,
+// File-based persistence. Every signed-in person gets a private folder, users/<id>/, holding their run history,
 // settings, notifications, logs, caches and uploaded readiness documents. Work done with nobody signed in
 // (startup, selftests) goes to data/system/. Set STRATOS_DATA_DIR to keep all of it on another disk or volume.
+//
+// On a person's own computer the users folder is a common one for this Windows user (see usersDir), not a folder inside
+// the project. So the history is the same whichever copy of Stratos runs: the project folder, the copy the one-click
+// setup installed, or a copy that was renamed, re-cloned or updated.
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 const ctx = require('./context');
 
 const DATA = process.env.STRATOS_DATA_DIR ? path.resolve(process.env.STRATOS_DATA_DIR) : path.join(__dirname, '..', '..', 'data');
-const USERS = path.join(DATA, 'users');
+
+const isLoopbackHost = (h) => /^(127\.\d+\.\d+\.\d+|localhost|::1|\[::1\])$/i.test(String(h || '').trim());
+const hostedHere = () => /^(1|true|yes|on)$/i.test(String(process.env.STRATOS_HOSTED || '')) || (!!process.env.HOST && !isLoopbackHost(process.env.HOST));
+
+/**
+ * Where people's own folders live. STRATOS_USERS_DIR or STRATOS_DATA_DIR (and any hosted server) keep them under the data
+ * folder as before. Otherwise they go to a folder of this computer user outside the project and outside OneDrive:
+ * %LOCALAPPDATA%\Stratos\users on Windows, ~/.local/share/Stratos/users elsewhere.
+ */
+function usersDir() {
+  if (process.env.STRATOS_USERS_DIR) return { dir: path.resolve(process.env.STRATOS_USERS_DIR), common: false };
+  if (process.env.STRATOS_DATA_DIR || hostedHere()) return { dir: path.join(DATA, 'users'), common: false };
+  const base = process.platform === 'win32'
+    ? (process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'))
+    : (process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'));
+  return { dir: path.join(base, 'Stratos', 'users'), common: true };
+}
+const { dir: USERS, common: COMMON_USERS } = usersDir();
+const OWN_USERS = path.join(DATA, 'users'); // where this copy used to keep them
 const SYSTEM = path.join(DATA, 'system');
+
+/**
+ * Brings the people's folders that this copy kept inside its own data/ over to the common folder, once per copy.
+ * Files already in the common folder are never overwritten, so a second copy only adds what the first one did not have
+ * (for example the runs). The old folder stays where it is.
+ */
+function mergeOwnUsers() {
+  if (!COMMON_USERS || !fs.existsSync(OWN_USERS)) return false;
+  const marker = path.join(USERS, `.merged-${crypto.createHash('sha1').update(OWN_USERS.toLowerCase()).digest('hex').slice(0, 10)}`);
+  if (fs.existsSync(marker)) return false;
+  try {
+    fs.mkdirSync(USERS, { recursive: true });
+    for (const id of fs.readdirSync(OWN_USERS)) {
+      fs.cpSync(path.join(OWN_USERS, id), path.join(USERS, id), { recursive: true, force: false, errorOnExist: false });
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+    return true;
+  } catch { return false; /* tried again at the next start */ }
+}
+mergeOwnUsers();
 const ensured = new Set();
 
 const userRootFor = (id) => path.join(USERS, id);
@@ -34,7 +78,7 @@ const LEGACY_ITEMS = ['runs', 'logs', 'notifications.json', 'settings.json', 'ai
  */
 function adoptLegacyData(id) {
   try {
-    if (fs.existsSync(USERS) && fs.readdirSync(USERS).length) return false;
+    if (fs.existsSync(USERS) && fs.readdirSync(USERS).filter((n) => !n.startsWith('.')).length) return false;
     const found = LEGACY_ITEMS.filter((n) => fs.existsSync(path.join(DATA, n)));
     if (!found.length) return false;
     const dest = userRootFor(id);
@@ -171,4 +215,4 @@ function deleteRun(id) {
   fs.rmSync(path.join(userPath('runs'), `${id}.json`), { force: true });
 }
 
-module.exports = { log, logError, listErrors, clearErrors, DATA, userPath, userId, adoptLegacyData, saveRun, onRunSaved, listRuns, getRun, updateRun, deleteRun, getSettings, saveSettings, notify, listNotes, markNotesRead, clearNotes };
+module.exports = { log, logError, listErrors, clearErrors, DATA, USERS, userPath, userId, adoptLegacyData, saveRun, onRunSaved, listRuns, getRun, updateRun, deleteRun, getSettings, saveSettings, notify, listNotes, markNotesRead, clearNotes };

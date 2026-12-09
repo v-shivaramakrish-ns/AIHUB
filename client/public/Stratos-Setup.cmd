@@ -53,6 +53,8 @@ call npm --prefix client install --no-audit --no-fund
 if errorlevel 1 goto :fail
 call npm --prefix client run build
 if errorlevel 1 goto :fail
+rem npm rewrites the lock files; put them back so Stratos does not see them as changes made by hand.
+git checkout -- package-lock.json client/package-lock.json >nul 2>nul
 echo Checking the Salesforce tools...
 where sf >nul 2>nul
 if errorlevel 1 (

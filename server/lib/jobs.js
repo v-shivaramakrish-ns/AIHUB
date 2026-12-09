@@ -170,7 +170,7 @@ function remove(id) {
 
 /** After a restart: continue every unfinished job of every person. Jobs that call Cursor wait until that person is back. */
 function resumeAtStartup() {
-  const users = path.join(store.DATA, 'users');
+  const users = store.USERS;
   if (!fs.existsSync(users)) return 0;
   let n = 0;
   for (const uid of fs.readdirSync(users)) {

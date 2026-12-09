@@ -9,6 +9,10 @@ const { execFile, execFileSync, spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..');
 const BRANCH = 'main';
 const CACHE_MS = 5 * 60 * 1000;
+// npm install rewrites these by itself. They are never counted as edits and are put back before an update.
+const LOCKFILES = ['package-lock.json', 'client/package-lock.json'];
+// Where each step sits on the progress bar (0 to 100).
+const PERCENT = { waiting: 5, pulling: 20, installing: 40, building: 70, undoing: 85, starting: 97, done: 100, failed: 100 };
 let cached = null;
 
 const stateFile = (root) => path.join(root, 'data', 'system', 'update.json');
@@ -18,7 +22,9 @@ const logFile = (root) => path.join(root, 'data', 'system', 'update.log');
 function record(root, state) {
   try {
     fs.mkdirSync(path.dirname(stateFile(root)), { recursive: true });
-    fs.writeFileSync(stateFile(root), JSON.stringify({ ...state, at: new Date().toISOString() }, null, 2));
+    // `percent` is how far along the update is, for the bar on the page. A step can set its own.
+    const percent = state.percent !== undefined ? state.percent : PERCENT[state.phase];
+    fs.writeFileSync(stateFile(root), JSON.stringify({ ...state, ...(percent !== undefined ? { percent } : {}), at: new Date().toISOString() }, null, 2));
     fs.appendFileSync(logFile(root), `${new Date().toISOString()} ${state.phase}: ${state.message || ''}\n`);
   } catch { /* the update itself still runs */ }
 }
@@ -61,11 +67,17 @@ async function check(root) {
   if (!behind) return { ...base, canUpdate: false, changes: [] };
 
   const changes = (await git(root, ['log', '--format=%s', `HEAD..origin/${BRANCH}`, '-n', '10'])).split('\n').filter(Boolean);
-  const dirty = (await git(root, ['status', '--porcelain'])).split('\n').filter(Boolean);
+  // Only tracked files the person edited block an update. New files (such as desktop.ini from OneDrive) never do, and
+  // npm rewrites the lock files by itself, so those are put back before the update instead of being treated as edits.
+  const dirty = (await git(root, ['status', '--porcelain', '--untracked-files=no'])).split('\n').filter(Boolean)
+    .map((l) => l.replace(/^\s*\S+\s+/, '').trim()).filter((f) => !LOCKFILES.includes(f));
   let fastForward = true;
   try { await git(root, ['merge-base', '--is-ancestor', 'HEAD', `origin/${BRANCH}`]); } catch { fastForward = false; }
   let reason = '';
-  if (dirty.length) reason = 'Some files in this copy were changed by hand, so Stratos will not overwrite them. Undo those changes, then try again.';
+  if (dirty.length) {
+    const shown = dirty.slice(0, 3).join(', ') + (dirty.length > 3 ? ` and ${dirty.length - 3} more` : '');
+    reason = `Some files in this copy were changed by hand (${shown}), so Stratos will not overwrite them. Undo those changes, then try again.`;
+  }
   else if (!fastForward) reason = 'This copy has commits that are not in the repository, so it cannot be updated automatically.';
   return { ...base, changes, canUpdate: !reason, reason };
 }
@@ -116,6 +128,7 @@ function npm(root, args) {
 function runUpdate(root = ROOT) {
   const before = gitSync(root, ['rev-parse', 'HEAD']);
   record(root, { phase: 'pulling', from: before.slice(0, 7), message: 'Downloading the latest version.' });
+  for (const f of LOCKFILES) { try { gitSync(root, ['checkout', '--', f]); } catch { /* not changed, or not in this copy */ } }
   gitSync(root, ['pull', '--ff-only', 'origin', BRANCH]);
   const after = gitSync(root, ['rev-parse', 'HEAD']);
   const changed = before === after ? [] : gitSync(root, ['diff', '--name-only', before, after]).split('\n').filter(Boolean);
@@ -126,7 +139,7 @@ function runUpdate(root = ROOT) {
     }
     if (changed.some((f) => f.startsWith('client/'))) {
       if (changed.some((f) => /^client\/package(-lock)?\.json$/.test(f))) {
-        record(root, { phase: 'installing', message: 'Installing the page packages that changed.' });
+        record(root, { phase: 'installing', percent: 55, message: 'Installing the page packages that changed.' });
         npm(root, ['--prefix', 'client', 'install', '--no-audit', '--no-fund']);
       }
       record(root, { phase: 'building', message: 'Rebuilding the page.' });

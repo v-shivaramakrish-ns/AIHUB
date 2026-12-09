@@ -217,7 +217,6 @@ export default function Dashboard() {
   const starter = [
     { title: 'Connect a Salesforce org', text: 'Stratos uses your Salesforce CLI logins. Nothing is stored but the org name.', done: connectedOrgs.length > 0, href: '/orgs', cta: 'Connect an org' },
     { title: 'Choose the cloud you work on', text: 'Tools such as Org readiness appear for the clouds that have them.', done: !!cloudInfo, onClick: () => setPickerOpen(true), cta: 'Choose a cloud' },
-    { title: 'Run your first check', text: 'The deployment gate is a good start. Everything you run is saved to your reports.', done: !empty, href: '/gate', cta: 'Open the gate' },
     { title: 'Take the guided tour', text: 'A two-minute walk through every part of Stratos.', done: !!prefs.tourSeen, onClick: startTour, cta: 'Start the tour' },
   ];
   const showStarter = starter.some((s) => !s.done) && (empty || connectedOrgs.length === 0 || !cloudInfo);
@@ -236,7 +235,7 @@ export default function Dashboard() {
           <div className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
           <h1>{greeting()}{name ? `, ${name}` : ''}</h1>
           <p>{empty
-            ? 'Welcome to Stratos. Pick a workflow below to run your first check, or connect an org first.'
+            ? 'Welcome to Stratos. Pick a workflow below, or connect an org first.'
             : `Your Salesforce delivery${sel ? ` on ${orgLabel(sel)}` : ' across your orgs'} over the last ${rangeLabel}: what ran, what passed and what needs a look.`}</p>
         </div>
         {!empty && (

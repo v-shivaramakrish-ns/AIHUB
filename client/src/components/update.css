@@ -1,21 +1,55 @@
-/* Update banner and progress overlay (components/UpdateNotice.jsx). Prefix: upd */
-.upd-banner { position: fixed; left: 22px; bottom: 22px; z-index: 60; width: min(380px, calc(100vw - 44px)); display: flex; gap: 12px; align-items: flex-start; padding: 14px 14px 14px 12px; border-radius: 16px; background: var(--surface); color: var(--text, #111827); border: 1px solid var(--border); box-shadow: 0 22px 50px -20px rgba(30, 20, 90, 0.45); animation: upd-in 0.22s ease-out; }
+/* Update card and progress overlay (components/UpdateNotice.jsx, pages/Updates.jsx). Prefix: upd */
+.upd-banner { position: fixed; left: 22px; bottom: 22px; z-index: 60; width: min(400px, calc(100vw - 44px)); display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 12px; border-radius: 18px; background: var(--surface); color: var(--text); border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border)); box-shadow: 0 22px 50px -20px rgba(30, 20, 90, 0.5); animation: upd-in 0.24s ease-out; overflow: hidden; }
+.upd-banner::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, #fe7c39, #e669a2 55%, #7c5cff); }
+.upd-top { display: flex; gap: 12px; align-items: flex-start; }
 .upd-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none; color: #fff; background: linear-gradient(140deg, #6d5bff, #e8478b); }
-.upd-banner b { font-size: 14px; }
-.upd-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-.upd-list { margin: 8px 0 0; padding-left: 16px; font-size: 12px; color: var(--muted); }
-.upd-list li { margin: 2px 0; overflow-wrap: anywhere; }
-.upd-warn { margin-top: 8px; font-size: 12px; color: var(--warn, #b45309); }
-.upd-actions { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
-.upd-btn { border: 0; border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 600; color: #fff; background: linear-gradient(115deg, #4a37d6 0%, #7a4df0 52%, #d6479b 100%); cursor: pointer; }
-.upd-btn:focus-visible, .upd-later:focus-visible { outline: 2px solid var(--accent, #6d5bff); outline-offset: 2px; }
-.upd-later { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; padding: 4px 8px; }
+.upd-ic.big { width: 40px; height: 40px; border-radius: 12px; }
+.upd-banner b { font-size: 14px; letter-spacing: -0.01em; }
+.upd-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.upd-x { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.upd-x:hover { background: var(--hover); color: var(--text); }
+.upd-chips { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.upd-chips li { max-width: 100%; padding: 3px 9px; border-radius: 99px; font-size: 11.5px; color: var(--accent-text); background: var(--accent-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.upd-chips li.more { color: var(--muted); background: var(--surface-2); }
+.upd-row { display: flex; align-items: center; gap: 8px; }
+.upd-list { margin: 8px 0 0; padding-left: 16px; font-size: 12.5px; color: var(--muted); }
+.upd-list li { margin: 3px 0; overflow-wrap: anywhere; }
+.upd-warn { padding: 8px 10px; border-radius: 10px; font-size: 12.5px; color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.upd-btn { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 11px; padding: 9px 14px; font: inherit; font-size: 13px; font-weight: 650; color: #fff; background: linear-gradient(115deg, #4a37d6 0%, #7a4df0 52%, #d6479b 100%); cursor: pointer; box-shadow: 0 10px 22px -12px rgba(109, 74, 255, 0.9); transition: transform 0.15s, filter 0.15s; }
+.upd-btn:hover { transform: translateY(-1px); filter: brightness(1.06); }
+.upd-btn:focus-visible, .upd-later:focus-visible, .upd-x:focus-visible { outline: 2px solid var(--accent, #6d5bff); outline-offset: 2px; }
+.upd-later { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; padding: 6px 8px; border-radius: 8px; }
+.upd-later:hover { background: var(--hover); color: var(--text); }
 
-.upd-overlay { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(15, 12, 40, 0.45); backdrop-filter: blur(3px); }
-.upd-card { width: min(380px, calc(100vw - 40px)); padding: 26px 24px; border-radius: 18px; background: var(--surface); color: var(--text, #111827); text-align: center; box-shadow: 0 30px 70px -22px rgba(30, 20, 90, 0.55); }
-.upd-card h3 { margin: 14px 0 6px; font-size: 16px; }
+.upd-overlay { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: var(--overlay, rgba(15, 12, 40, 0.5)); backdrop-filter: blur(4px); }
+.upd-card { width: min(380px, calc(100vw - 40px)); padding: 26px 24px; border-radius: 20px; background: var(--surface); color: var(--text); border: 1px solid var(--border); text-align: center; box-shadow: 0 30px 70px -22px rgba(30, 20, 90, 0.55); }
+.upd-card.wide { width: min(520px, calc(100vw - 40px)); text-align: left; padding: 22px 22px 18px; }
+.upd-card h3 { margin: 0 0 4px; font-size: 17px; letter-spacing: -0.01em; }
 .upd-card p { margin: 0 0 12px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.upd-card-head { display: flex; align-items: flex-start; gap: 12px; }
+.upd-card-head p { margin: 0; }
+.upd-clock { flex: none; font: 600 13px ui-monospace, Consolas, monospace; color: var(--muted); padding: 4px 9px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); }
+.upd-bar-wrap { margin-top: 16px; }
+.upd-bar { position: relative; height: 10px; border-radius: 99px; background: var(--track, var(--surface-2)); overflow: hidden; }
+.upd-bar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 99px; background: linear-gradient(90deg, #fe7c39, #e669a2 55%, #7c5cff); transition: width 0.6s ease; }
+.upd-bar.indeterminate i { width: 38%; animation: upd-slide 1.3s ease-in-out infinite; }
+.upd-bar-meta { display: flex; justify-content: space-between; gap: 12px; margin-top: 7px; font-size: 12.5px; color: var(--muted); }
+.upd-bar-meta b { color: var(--text); font-variant-numeric: tabular-nums; }
+@keyframes upd-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(270%); } }
+.upd-stages { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.upd-stages li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; border: 1px solid transparent; }
+.upd-stages li b { display: block; font-size: 13.5px; }
+.upd-stages li small { display: block; margin-top: 1px; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.upd-stages li.run { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
+.upd-stages li.wait { opacity: 0.55; }
+.upd-dot { width: 22px; height: 22px; flex: none; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--border-2); color: #fff; }
+.upd-stages li.done .upd-dot { background: var(--ok); border-color: var(--ok); }
+.upd-stages li.run .upd-dot { border-color: transparent; }
+.upd-incl { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+.upd-incl-h { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
+.upd-foot { margin: 12px 0 0 !important; font-size: 12px !important; }
 .upd-spin { display: inline-block; width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--border); border-top-color: #7a4df0; animation: upd-spin 0.8s linear infinite; }
+.upd-spin.sm { width: 18px; height: 18px; border-width: 2px; }
 
 @keyframes upd-spin { to { transform: rotate(360deg); } }
 @keyframes upd-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -24,3 +58,10 @@
 .upd-included { margin-top: 6px; font-size: 12.5px; }
 .upd-included summary { cursor: pointer; opacity: 0.8; }
 .upd-included summary:hover { opacity: 1; }
+
+/* Updates page: the ready-to-install card and the confirmation */
+.upd-hero { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.upd-hero .grow { min-width: 220px; }
+.upd-confirm { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; line-height: 1.5; }
+.upd-confirm ul { margin: 0; padding-left: 18px; color: var(--muted); }
+.upd-confirm li { margin: 3px 0; }

@@ -47,18 +47,19 @@
   color-scheme: light;
 }
 [data-theme='dark'] {
-  --bg: #0a0f1f;
+  /* Three clearly different levels: the page is the darkest, the sidebar is a lighter navy, cards sit above the page. */
+  --bg: #070b17;
   --bg-grad: radial-gradient(900px 520px at 0% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%), radial-gradient(1100px 600px at 100% -20%, color-mix(in srgb, #8b5cf6 13%, transparent), transparent 70%), radial-gradient(900px 600px at 60% 120%, color-mix(in srgb, #06b6d4 8%, transparent), transparent 70%);
-  --sidebar: radial-gradient(360px 260px at 0% 0%, rgba(129, 140, 248, 0.18), transparent 70%), linear-gradient(180deg, #080d1b 0%, #0a1020 100%);
-  --sidebar-border: #050813;
+  --sidebar: radial-gradient(360px 260px at 0% 0%, rgba(129, 140, 248, 0.24), transparent 70%), linear-gradient(180deg, #18244c 0%, #121c3b 100%);
+  --sidebar-border: #2e3d6b;
   --nav-text: #b9c2d8;
   --nav-active-bg: linear-gradient(90deg, color-mix(in srgb, var(--accent) 26%, #111a33), color-mix(in srgb, var(--accent) 10%, #111a33));
   --head-weight: 650;
-  --surface: #121a30;
-  --surface-2: #17213a;
-  --hover: #1c2746;
-  --border: #26324f;
-  --border-2: #2e3b5e;
+  --surface: #131d38;
+  --surface-2: #1a2646;
+  --hover: #203058;
+  --border: #2a3759;
+  --border-2: #384874;
   --text: #eef2fb;
   --muted: #a7b1c8;
   --faint: #6f7b96;
@@ -85,8 +86,8 @@
 [data-theme='dim'] {
   --bg: #141a2b;
   --bg-grad: linear-gradient(90deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 45%), radial-gradient(1200px 500px at 100% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%);
-  --sidebar: radial-gradient(360px 260px at 0% 0%, rgba(129, 140, 248, 0.22), transparent 70%), linear-gradient(180deg, #121a30 0%, #0e1526 100%);
-  --sidebar-border: #0a1020;
+  --sidebar: radial-gradient(360px 260px at 0% 0%, rgba(129, 140, 248, 0.26), transparent 70%), linear-gradient(180deg, #25335c 0%, #1b2748 100%);
+  --sidebar-border: #35467a;
   --nav-text: #bac3d4;
   --nav-active-bg: color-mix(in srgb, var(--accent) 20%, #1f2636);
   --head-weight: 640;
@@ -617,7 +618,7 @@ a.event-card:hover { text-decoration: none; border-color: var(--border-2); box-s
 [data-theme='dark'] .card, [data-theme='dark'] .kpi, [data-theme='dark'] .tool-card, [data-theme='dark'] .conn-card, [data-theme='dark'] .stat { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 40%); }
 [data-theme='dark'] .topbar { background: color-mix(in srgb, #0a1022 78%, transparent); }
 [data-theme='dark'] .btn.primary { box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
-[data-theme='dark'] table.t th { background: #121a30; }
+[data-theme='dark'] table.t th { background: var(--surface-2); }
 .num { font-variant-numeric: tabular-nums; }
 
 /* segmented controls never clip their labels */

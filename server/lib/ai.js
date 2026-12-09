@@ -194,4 +194,4 @@ async function ask(prompt, { model } = {}) {
   return { ...r, text: r.text || text };
 }
 
-module.exports = { status, models, skills, chat, ask, closeChat, closeAllChats, readUsage, loadSdk, resetSdk, keyOpt, DEFAULT_MODEL };
+module.exports = { status, models, skills, chat, ask, closeChat, closeAllChats, readUsage, recordUsage, loadSdk, resetSdk, keyOpt, DEFAULT_MODEL };

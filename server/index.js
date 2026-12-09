@@ -470,38 +470,53 @@ consoleRoute('GET', '/api/hosting', async () => hosting.status());
 consoleRoute('POST', '/api/hosting', async ({ body }) => hosting.save(body));
 const ndjson = (res) => {
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
-  return (o) => res.write(`${JSON.stringify(o)}\n`);
+  // The page may have gone (Stop, reload, closed tab): writing to a closed connection is simply skipped.
+  return (o) => { if (!res.destroyed && !res.writableEnded) res.write(`${JSON.stringify(o)}\n`); };
 };
-/** Streams the event lines of one action, then the request as it is now, or an error line. */
-async function streamConsole(res, action, after) {
+/**
+ * Streams the event lines of one action, then the request as it is now, or an error line. When the page goes away
+ * before the action ends (the admin pressed Stop, or closed the tab), the request is stopped, so nothing keeps
+ * running for nobody. `id` is known up front, or learnt from the 'request' event of a new request.
+ */
+async function streamConsole(res, id, action) {
   const write = ndjson(res);
+  const who = ctx.user();
+  const target = { id, gone: false };
+  // The close event does not run inside this request's sign-in context, so the stop is run in it explicitly.
+  const stop = () => { if (target.id) ctx.run(who, () => consoleLib.stopRequest(target.id)).catch(() => {}); };
+  res.on('close', () => { if (!res.writableFinished) { target.gone = true; stop(); } });
   try {
-    await action(write);
-    write({ type: 'done', request: await after() });
+    await action((e) => {
+      if (e.type === 'request') { target.id = e.id; if (target.gone) stop(); }
+      write(e);
+    });
+    if (!target.gone) write({ type: 'done', request: await consoleLib.detail(target.id) });
   } catch (e) {
     write({ type: 'error', error: e.message });
   }
-  res.end();
+  if (!res.writableEnded) res.end();
   return STREAMED;
 }
 consoleRoute('GET', '/api/console', async () => consoleLib.status());
 consoleRoute('GET', '/api/console/requests/:id', async ({ params }) => consoleLib.detail(params.id));
 consoleRoute('POST', '/api/console/requests', async ({ body, res }) => {
   consoleLib.assertLocal();
-  let id = null;
-  return streamConsole(res, async (write) => {
-    const r = await consoleLib.createRequest({ message: body.message, title: body.title }, (e) => { if (e.type === 'request') id = e.id; write(e); });
-    return r;
-  }, () => consoleLib.detail(id));
+  return streamConsole(res, null, (write) => consoleLib.createRequest({ message: body.message, title: body.title }, write));
 });
 consoleRoute('POST', '/api/console/requests/:id/message', async ({ params, body, res }) => {
   consoleLib.assertLocal();
-  return streamConsole(res, (write) => consoleLib.sendMessage(params.id, body.message, write), () => consoleLib.detail(params.id));
+  return streamConsole(res, params.id, (write) => consoleLib.sendMessage(params.id, body.message, write));
 });
 consoleRoute('POST', '/api/console/requests/:id/checks', async ({ params, res }) => {
   consoleLib.assertLocal();
-  return streamConsole(res, (write) => consoleLib.checks(params.id, write), () => consoleLib.detail(params.id));
+  return streamConsole(res, params.id, (write) => consoleLib.checks(params.id, write));
 });
+consoleRoute('POST', '/api/console/requests/:id/stop', async ({ params }) => {
+  await consoleLib.stopRequest(params.id);
+  return consoleLib.detail(params.id);
+});
+consoleRoute('DELETE', '/api/console/requests/:id', async ({ params }) => consoleLib.deleteRequest(params.id));
+consoleRoute('POST', '/api/console/clear-finished', async () => consoleLib.clearFinished());
 consoleRoute('POST', '/api/console/requests/:id/keep', async ({ params, body }) => {
   await consoleLib.keepRequest(params.id, body.message);
   return consoleLib.detail(params.id);

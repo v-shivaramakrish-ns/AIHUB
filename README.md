@@ -94,7 +94,8 @@ Set environment variables and start the server. It then listens on all addresses
 | `STRATOS_ALLOWED_EMAILS` | Extra individual emails allowed in |
 | `STRATOS_ORGS` | Optional. Comma list of org aliases or usernames visible to users. Default is every org logged in to the Salesforce CLI on the server |
 | `STRATOS_SESSION_HOURS` | Sign-in lifetime, default 24 |
-| `STRATOS_DATA_DIR` | Where workspaces are stored, for example a mounted disk. Default is `./data` |
+| `STRATOS_DATA_DIR` | Where workspaces are stored, for example a mounted disk. Default is `./data`. Setting it also keeps each person's folder (`users/`) inside it |
+| `STRATOS_USERS_DIR` | Where each person's own folder (run history, settings, logs) is kept. On a person's own computer the default is `%LOCALAPPDATA%\Stratos\users` (Windows) or `~/.local/share/Stratos/users`, so the history is the same for every copy of Stratos on that computer, and survives a re-clone, a rename or an update. The first start of a copy merges its old `data/users` folder into it. Hosted servers and setups that set `STRATOS_DATA_DIR` keep `data/users` as before |
 | `PORT` / `HOST` | Port (default 4317) and address |
 | `STRATOS_ALLOWED_ORIGINS` | Comma list of exact website addresses (such as `https://stratos-abc.vercel.app`) that may use this Stratos from the browser, when the web page is hosted elsewhere. Empty by default, which allows none. See *Hosting the web page* |
 | `STRATOS_COOKIE_SECURE=1` | Force the `Secure` cookie flag. It is also set automatically behind an HTTPS proxy that sends `X-Forwarded-Proto` |

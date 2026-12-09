@@ -118,9 +118,22 @@ export async function downloadUrl(url) {
   setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
 }
 
-/** POSTs and reads an NDJSON stream, calling onEvent for each line. */
-export async function stream(url, body, onEvent) {
-  const res = await send('POST', url, body);
+/**
+ * POSTs and reads an NDJSON stream, calling onEvent for each line. `signal` (an AbortController's signal) stops reading
+ * and closes the connection, which the server takes as "stop"; the promise then rejects with an AbortError.
+ */
+export async function stream(url, body, onEvent, signal) {
+  let res;
+  if (signal) {
+    try {
+      res = await fetch(apiUrl(url), { method: 'POST', signal, headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw e;
+      throw new Error(OFFLINE);
+    }
+  } else {
+    res = await send('POST', url, body);
+  }
   if (!res.ok || !res.body) {
     const d = await res.json().catch(() => ({}));
     if (res.status === 401 && d.code === 'auth') window.dispatchEvent(new Event('hub:signedout'));

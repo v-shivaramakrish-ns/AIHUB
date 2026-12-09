@@ -708,7 +708,8 @@ test('deployment gate converts source format and refuses what it cannot convert'
     assert.strictEqual(auth.config.origins[0], 'https://new-host.example.com');
     auth.config.origins = ['https://old-host.example.com']; // as if the server had just started with the old setting
     hosting.applyAtStartup();
-    assert.deepStrictEqual(auth.config.origins, ['https://new-host.example.com']);
+    // The saved website is added to the trusted list; the one it was started with stays trusted too.
+    assert.deepStrictEqual(auth.config.origins, ['https://new-host.example.com', 'https://old-host.example.com']);
 
     const repoDir = fs.mkdtempSync(path.join(TMP, 'hosting-'));
     execFileSync('git', ['init', '-q', repoDir]);
@@ -774,6 +775,229 @@ test('deployment gate converts source format and refuses what it cannot convert'
     assert(!fs.existsSync(ws2.dir), 'the worktree is removed');
     assert.strictEqual(g(['branch', '--list', ws2.branch], work), '', 'the branch is removed');
     assert(fs.existsSync(path.join(work, 'README.md')), 'the project itself is untouched');
+  });
+  await atest('admin console: SDK tool calls become timeline rows with readable paths', async () => {
+    const cons = require('../server/lib/console');
+    const dir = path.join(TMP, 'some-worktree');
+    const a = (name, args, status = 'running', result) => cons.activityOf({ type: 'tool_call', call_id: 'c1', name, args, status, result }, dir);
+    const read = a('read', { path: path.join(dir, 'client', 'src', 'App.jsx') });
+    assert.deepStrictEqual([read.id, read.kind, read.path, read.status, read.label], ['c1', 'read', 'client/src/App.jsx', 'running', 'Read client/src/App.jsx']);
+    const edit = a('edit', { path: 'server/x.js' }, 'completed');
+    assert.deepStrictEqual([edit.kind, edit.status, edit.label], ['edit', 'done', 'Edited server/x.js']);
+    assert.strictEqual(a('write', { path: 'new.txt' }).change, 'write');
+    assert.strictEqual(a('delete', { path: 'old.txt' }).kind, 'edit');
+    const shell = a('shell', { command: 'npm run check' });
+    assert.deepStrictEqual([shell.kind, shell.label], ['shell', 'npm run check']);
+    for (const n of ['grep', 'glob', 'semSearch']) assert.strictEqual(a(n, { pattern: 'x', globPattern: '*.js', query: 'x' }).kind, 'search', n);
+    assert.strictEqual(a('readLints', { paths: [] }).kind, 'read');
+    assert.strictEqual(a('updateTodos', {}).kind, 'tool');
+    assert.strictEqual(a('somethingNew', {}).label, 'Used somethingNew');
+    assert.strictEqual(a('edit', { path: 'a.js' }, 'error').status, 'error');
+    assert.strictEqual(a('edit', { path: 'a.js' }, 'completed', { status: 'error', error: {} }).status, 'error');
+    assert.strictEqual(a('read', {}).label, 'Read a file', 'arguments may still be missing while a call starts');
+  });
+  await atest('admin console: a turn streams activity, text and usage, keeps them on the reply, and logs the tokens', async () => {
+    const cons = require('../server/lib/console');
+    const ctx = require('../server/lib/context');
+    const ai = require('../server/lib/ai');
+    const { execFileSync } = require('child_process');
+    const g = (args, cwd) => execFileSync('git', args, { cwd, stdio: 'pipe' }).toString().trim();
+    const root = fs.mkdtempSync(path.join(TMP, 'console-turn-'));
+    const bare = path.join(root, 'origin.git');
+    const work = path.join(root, 'project');
+    g(['init', '--bare', '-b', 'main', bare]);
+    g(['init', '-b', 'main', work]);
+    g(['config', 'user.email', 'test@example.com'], work);
+    g(['config', 'user.name', 'Test'], work);
+    fs.writeFileSync(path.join(work, 'README.md'), 'hello\n');
+    g(['add', '-A'], work);
+    g(['commit', '-m', 'init'], work);
+    g(['remote', 'add', 'origin', bare], work);
+    g(['push', '-u', 'origin', 'main'], work);
+    const admin = { id: 'console-admin', profile: 'Admin' };
+    await ctx.run(admin, async () => {
+      const id = 'aaaa1111bbbb2222';
+      const ws = await cons.openWorkspace(work, id, 'Change the readme');
+      cons._test.saveReq({ id, title: 'Change the readme', status: 'ready', branch: ws.branch, dir: ws.dir, base: ws.base, sha: null, files: [], checks: null, messages: [], error: null, createdAt: new Date().toISOString() });
+      // A stand-in for the Cursor SDK agent: no network, no sign-in.
+      const finishing = {
+        async send() {
+          return {
+            supports: () => true,
+            cancel: async () => {},
+            async *stream() {
+              yield { type: 'thinking', text: 'hmm', thinking_duration_ms: 1200 };
+              yield { type: 'tool_call', call_id: 't1', name: 'read', status: 'running', args: { path: path.join(ws.dir, 'README.md') } };
+              yield { type: 'tool_call', call_id: 't1', name: 'read', status: 'completed', args: { path: path.join(ws.dir, 'README.md') } };
+              fs.appendFileSync(path.join(ws.dir, 'README.md'), 'more\n');
+              yield { type: 'tool_call', call_id: 't2', name: 'edit', status: 'completed', args: { path: 'README.md' } };
+              yield { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'Changed ' }, { type: 'text', text: 'the readme.' }] } };
+            },
+            wait: async () => ({ id: 'run1', status: 'finished', result: 'Changed the readme.', durationMs: 1500, model: { id: 'fake-model' }, usage: { inputTokens: 100, outputTokens: 20, cacheReadTokens: 0, cacheWriteTokens: 0, totalTokens: 120 } }),
+          };
+        },
+        [Symbol.asyncDispose]: async () => {},
+      };
+      cons._test.agents.set(id, { agent: finishing, model: 'fake-model', last: Date.now(), turns: 1, primed: '' });
+      const events = [];
+      const r = await cons.sendMessage(id, 'Change the readme', (e) => events.push(e));
+      const acts = events.filter((e) => e.type === 'activity');
+      assert(acts.some((e) => e.kind === 'thinking' && e.status === 'done' && /Thought for 1s/.test(e.label)), 'thinking shows as one row');
+      const t1 = acts.filter((e) => e.id === 't1');
+      assert.deepStrictEqual(t1.map((e) => e.status), ['running', 'done']);
+      assert.strictEqual(t1[1].path, 'README.md');
+      assert(t1[1].at && t1[1].endedAt, 'rows carry their start and end time');
+      assert.strictEqual(events.filter((e) => e.type === 'text').map((e) => e.text).join(''), 'Changed the readme.');
+      const usage = events.find((e) => e.type === 'usage');
+      assert.strictEqual(usage.model, 'fake-model');
+      assert.strictEqual(usage.usage.totalTokens, 120);
+      assert.strictEqual(usage.durationMs, 1500);
+
+      assert.strictEqual(r.status, 'ready');
+      assert.deepStrictEqual(r.files, ['README.md']);
+      const saved = cons._test.readAll().find((x) => x.id === id);
+      const reply = saved.messages[saved.messages.length - 1];
+      assert.strictEqual(reply.role, 'assistant');
+      assert.strictEqual(reply.text, 'Changed the readme.');
+      assert.strictEqual(reply.usage.totalTokens, 120, 'the tokens survive a reload');
+      assert.strictEqual(reply.model, 'fake-model');
+      assert(reply.activity.length >= 3 && reply.activity.every((x) => x.status !== 'running'));
+      const logged = ai.readUsage()[0];
+      assert.strictEqual(logged.conversationId, `console-${id}`);
+      assert.strictEqual(logged.usage.totalTokens, 120);
+      assert.strictEqual(logged.preview, 'Change the readme');
+      assert.strictEqual((await cons.detail(id)).tokens, 120);
+      assert((await cons.status()).usage.consoleTokens >= 120, 'this month counts the console turn');
+    });
+  });
+  await atest('admin console: Stop cancels the agent run and the checks, lets go of the request, and Delete cleans up', async () => {
+    const cons = require('../server/lib/console');
+    const ctx = require('../server/lib/context');
+    const ai = require('../server/lib/ai');
+    const { execFileSync } = require('child_process');
+    const g = (args, cwd) => execFileSync('git', args, { cwd, stdio: 'pipe' }).toString().trim();
+    const root = fs.mkdtempSync(path.join(TMP, 'console-stop-'));
+    const bare = path.join(root, 'origin.git');
+    const work = path.join(root, 'project');
+    g(['init', '--bare', '-b', 'main', bare]);
+    g(['init', '-b', 'main', work]);
+    g(['config', 'user.email', 'test@example.com'], work);
+    g(['config', 'user.name', 'Test'], work);
+    fs.writeFileSync(path.join(work, 'README.md'), 'hello\n');
+    g(['add', '-A'], work);
+    g(['commit', '-m', 'init'], work);
+    g(['remote', 'add', 'origin', bare], work);
+    g(['push', '-u', 'origin', 'main'], work);
+    const mainBefore = g(['--git-dir', bare, 'rev-parse', 'main'], root);
+    const admin = { id: 'console-admin-2', profile: 'Admin' };
+    const open = async (id, title) => {
+      const ws = await cons.openWorkspace(work, id, title);
+      cons._test.saveReq({ id, title, status: 'ready', branch: ws.branch, dir: ws.dir, base: ws.base, sha: null, files: [], checks: null, messages: [], error: null, createdAt: new Date().toISOString() });
+      return ws;
+    };
+    // An agent whose run never ends by itself and whose cancel does not answer either: Stop must still let go.
+    const hanging = (calls) => ({
+      async send() {
+        return {
+          supports: (op) => op === 'cancel',
+          cancel: async () => { calls.cancelled += 1; },
+          async *stream() {
+            yield { type: 'tool_call', call_id: 'e1', name: 'edit', status: 'running', args: { path: 'client/src/x.js' } };
+            await new Promise(() => {});
+          },
+          wait: () => new Promise(() => {}),
+          usage: { inputTokens: 5, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0, totalTokens: 6 },
+        };
+      },
+      [Symbol.asyncDispose]: async () => { calls.disposed += 1; },
+    });
+    await ctx.run(admin, async () => {
+      // 1. Stop during an agent turn.
+      const id = 'cccc3333dddd4444';
+      const ws = await open(id, 'Edit x');
+      const calls = { cancelled: 0, disposed: 0 };
+      cons._test.agents.set(id, { agent: hanging(calls), model: 'fake-model', last: Date.now(), turns: 1, primed: '' });
+      let stopping = null;
+      const started = Date.now();
+      const turnDone = cons.sendMessage(id, 'Edit x', (e) => { if (e.type === 'activity' && e.id === 'e1' && !stopping) stopping = cons.stopRequest(id); });
+      await assert.rejects(cons.sendMessage(id, 'Another', () => {}), (e) => e.status === 409 && /busy/.test(e.message), 'one action at a time');
+      const r = await turnDone;
+      const after = await stopping;
+      assert(Date.now() - started < 10000, 'the stop does not wait for the SDK');
+      assert.strictEqual(r.status, 'stopped');
+      assert.strictEqual(after.status, 'stopped');
+      const last = r.messages[r.messages.length - 1];
+      assert.deepStrictEqual([last.role, last.text, last.stopped], ['assistant', 'Stopped.', true]);
+      assert.strictEqual(last.activity.find((x) => x.id === 'e1').status, 'stopped');
+      assert.strictEqual(calls.cancelled, 1, 'the SDK run was asked to cancel');
+      assert(!cons._test.agents.has(id), 'the next message starts a fresh agent');
+      assert.strictEqual(calls.disposed, 1);
+      assert(!cons._test.busy.has(id) && !cons._test.live.has(id), 'the request is free again');
+      assert.strictEqual((await cons.detail(id)).status, 'stopped', 'shown as stopped by the admin, not as interrupted');
+      assert.strictEqual(ai.readUsage()[0].usage.totalTokens, 6, 'tokens used before the stop are logged');
+
+      // 2. Stop during the checks: the check process is killed.
+      const pidFile = path.join(ws.dir, 'check.pid');
+      const slow = [{ id: 'check', label: 'Slow step', cmd: 'node -e "require(\'fs\').writeFileSync(\'check.pid\', String(process.pid)); setTimeout(function () {}, 120000)"' }];
+      let stopChecks = null;
+      const t0 = Date.now();
+      const waitPid = async () => { for (let i = 0; i < 100 && !fs.existsSync(pidFile); i++) await new Promise((res) => setTimeout(res, 100)); };
+      const rc = await cons.checks(id, (e) => {
+        if (e.type === 'check' && e.status === 'running' && !stopChecks) stopChecks = waitPid().then(() => cons.stopRequest(id));
+      }, { list: slow });
+      await stopChecks;
+      assert(Date.now() - t0 < 20000, 'the checks stop quickly');
+      assert.strictEqual(rc.status, 'stopped');
+      assert.strictEqual(rc.checks.results[0].status, 'stopped');
+      assert(cons.checksCover(rc, rc.checks.tree), 'a stopped check run never allows publishing');
+      assert.strictEqual(rc.messages[rc.messages.length - 1].text, 'Stopped.');
+      assert(!cons._test.busy.has(id));
+      const pid = Number(fs.readFileSync(pidFile, 'utf8'));
+      let gone = false;
+      for (let i = 0; i < 50 && !gone; i++) {
+        try { process.kill(pid, 0); await new Promise((res) => setTimeout(res, 100)); } catch { gone = true; }
+      }
+      assert(gone, 'the check process was killed');
+
+      // 3. Delete: the worktree, the branch and the record go; nothing is pushed.
+      await cons.deleteRequest(id, { repo: work });
+      assert(!fs.existsSync(ws.dir), 'the worktree is removed');
+      assert.strictEqual(g(['branch', '--list', ws.branch], work), '', 'the branch is removed');
+      assert(!cons._test.readAll().some((x) => x.id === id), 'the record is removed');
+      await assert.rejects(cons.deleteRequest(id, { repo: work }), (e) => e.status === 404);
+
+      // 4. Delete while running: it is stopped first, then removed.
+      const id2 = 'eeee5555ffff6666';
+      const ws2 = await open(id2, 'Running one');
+      const calls2 = { cancelled: 0, disposed: 0 };
+      cons._test.agents.set(id2, { agent: hanging(calls2), model: 'fake-model', last: Date.now(), turns: 1, primed: '' });
+      let del = null;
+      const running = cons.sendMessage(id2, 'Go', (e) => { if (e.type === 'activity' && !del) del = cons.deleteRequest(id2, { repo: work }); });
+      assert.strictEqual((await running).status, 'stopped');
+      assert.deepStrictEqual(await del, { deleted: true, id: id2 });
+      assert(!fs.existsSync(ws2.dir));
+      assert(!cons._test.readAll().some((x) => x.id === id2));
+      assert.strictEqual(calls2.cancelled, 1);
+
+      // 5. A published request is only taken off the list; Clear finished leaves unfinished work alone.
+      const t = new Date().toISOString();
+      const rec = (rid, st) => ({ id: rid, title: rid, status: st, branch: null, dir: null, base: null, sha: null, files: [], checks: null, messages: [], createdAt: t });
+      cons._test.saveReq(rec('pub1', 'published'));
+      cons._test.saveReq(rec('gone1', 'discarded'));
+      cons._test.saveReq(rec('open1', 'ready'));
+      await cons.deleteRequest('pub1', { repo: work });
+      assert.strictEqual(g(['--git-dir', bare, 'rev-parse', 'main'], root), mainBefore, 'nothing on main changed');
+      assert.deepStrictEqual(await cons.clearFinished({ repo: work }), { removed: 1 });
+      assert.deepStrictEqual(cons._test.readAll().map((x) => x.id), ['open1']);
+      const missing = await cons.stopRequest('open1');
+      assert.strictEqual(missing.status, 'ready', 'stopping a request that is not running changes nothing');
+    });
+  });
+  test('admin console: stop, delete and clear-finished routes use the admin console access check', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'index.js'), 'utf8');
+    for (const r of ["consoleRoute('POST', '/api/console/requests/:id/stop'", "consoleRoute('DELETE', '/api/console/requests/:id'", "consoleRoute('POST', '/api/console/clear-finished'"]) {
+      assert(src.includes(r), `${r} is registered with consoleRoute`);
+    }
   });
   fs.rmSync(TMP, { recursive: true, force: true });
   console.log(failures ? `\n${failures} test(s) failed` : '\nAll tests passed');

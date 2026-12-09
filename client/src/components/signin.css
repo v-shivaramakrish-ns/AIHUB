@@ -144,10 +144,10 @@
 }
 
 /* ---------- Compact, two columns: this computer on the left, the checks on the right. No scrolling. ---------- */
-.su-modal { width: min(860px, 100%); padding: 0; max-height: calc(100vh - 24px); overflow: hidden; border-radius: 24px; }
+.su-modal { width: min(940px, 100%); padding: 0; max-height: calc(100vh - 24px); overflow-y: auto; border-radius: 24px; }
 .su-modal:has(.su-single) { width: min(560px, 100%); padding: 28px 28px 22px; overflow-y: auto; }
 .su-sky { display: none; }
-.su-split { display: grid; grid-template-columns: 300px minmax(0, 1fr); height: 396px; }
+.su-split { display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: 396px; }
 .su-side { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 26px 22px 16px 26px; background: linear-gradient(170deg, #f4f0ff 0%, #fdf1f6 62%, #fff4ec 100%); border-right: 1px solid #ece7fb; }
 .su-side .su-head { margin: 0; padding-right: 0; gap: 12px; }
 .su-side .su-head h2 { font-size: 19px; }
@@ -183,7 +183,7 @@
 /* The checks: two columns, read left to right, then down. A short line joins each pair and fills when the left one passes. */
 .su-path { position: relative; z-index: 1; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 22px; align-content: start; }
 .su-step { position: relative; min-width: 0; }
-.su-card { display: flex; align-items: center; gap: 10px; height: 58px; padding: 0 10px 0 10px; border-radius: 14px; border: 1px solid #ece8f8; background: #fff; transition: background 0.25s, border-color 0.25s, box-shadow 0.25s; }
+.su-card { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 0 10px 0 10px; border-radius: 14px; border: 1px solid #ece8f8; background: #fff; transition: background 0.25s, border-color 0.25s, box-shadow 0.25s; }
 .su-step:hover > .su-card { box-shadow: 0 10px 22px -18px rgba(60, 40, 140, 0.6); }
 .su-step.ok > .su-card { background: #f6fcf9; border-color: #cdeedd; }
 .su-step.bad > .su-card { background: #fff6f7; border-color: #f7c5ce; }
@@ -191,9 +191,10 @@
 .su-step.run > .su-card { background: #f5f2ff; border-color: #d9d0ff; }
 .su-node { width: 32px; height: 32px; font-size: 12.5px; }
 .su-txt { flex: 1; min-width: 0; }
-.su-card b { display: flex; align-items: center; gap: 6px; font-size: 13.5px; line-height: 1.25; color: #14102b; white-space: nowrap; }
+.su-card b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; line-height: 1.25; color: #14102b; }
+.su-card b em { vertical-align: 1px; margin-left: 6px; }
 .su-card em { font-style: normal; font-size: 9px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 6px; border-radius: 999px; background: #f0edfb; color: #7a7497; }
-.su-detail { display: block; margin-top: 1px; font-size: 12px; line-height: 1.35; color: #675f86; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.su-detail { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin-top: 1px; font-size: 12px; line-height: 1.35; color: #675f86; overflow: hidden; }
 .su-step.ok .su-detail { color: #3d7a63; }
 .su-step.bad .su-detail { color: #b3203a; }
 .su-step.warn .su-detail { color: #8f5a00; }

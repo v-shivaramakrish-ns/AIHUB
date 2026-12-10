@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { useDismiss } from '../lib.js';
 import { Icon } from '../ui.jsx';
+import Pal from './Pal.jsx';
 
 /** What needs a Cursor account, in the words shown to a guest. */
 const NEEDS = [
@@ -32,7 +33,7 @@ export default function GuestAiChip() {
       {open && (
         <div className="gai-pop" role="dialog" aria-label="Sign in with Cursor">
           <div className="gai-head">
-            <span className="gai-ic"><Icon name="sparkles" size={18} /></span>
+            <Pal name="einstein" face size={42} className="gai-face" fallback={<span className="gai-ic"><Icon name="sparkles" size={18} /></span>} />
             <div><h4>Sign in with Cursor</h4><p>You are using Stratos as a guest.</p></div>
           </div>
           <p className="gai-why">The AI features run on your own Cursor account. Cursor provides the models and your plan covers the usage, so Stratos needs you to sign in before it can use them. As a guest there is nothing to sign in with, so these features stay off.</p>

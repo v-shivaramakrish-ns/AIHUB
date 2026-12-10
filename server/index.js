@@ -712,6 +712,7 @@ process.on('uncaughtException', (e) => console.error(`Uncaught exception: ${e &&
 server.listen(PORT, HOST, () => {
   const link = `http://localhost:${PORT}`;
   warm(tools);
+  update.startWatch(); // looks for a new version on its own, so the menu can show it
   const resumed = jobs.resumeAtStartup();
   if (resumed) console.log(`  Resuming ${resumed} unfinished job(s) from before the restart.`);
   const c = auth.config;

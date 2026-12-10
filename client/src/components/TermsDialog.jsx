@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../ui.jsx';
+import Pal from './Pal.jsx';
 
 /**
  * What Stratos does when someone signs in, in plain words. One list per way of signing in, so a guest is never told
@@ -74,8 +75,12 @@ export default function TermsDialog({ mode, onAccept, onCancel }) {
     <motion.div className="tm-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
       <motion.div className="tm-card" role="dialog" aria-modal="true" aria-labelledby="tm-title" initial={{ opacity: 0, y: 22, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12 }} transition={{ type: 'spring', stiffness: 380, damping: 30 }}>
         <header className="tm-head">
-          <span className="tm-ic"><Icon name={mode === 'guest' ? 'user' : 'sparkles'} size={20} /></span>
-          <div><h3 id="tm-title">{t.title}</h3><p>{t.lead}</p></div>
+          <div className="tm-head-copy">
+            <div className="tm-kicker">{mode === 'guest' ? 'Guest access' : 'Cursor sign-in'}</div>
+            <h3 id="tm-title">{t.title}</h3>
+            <p>{t.lead}</p>
+          </div>
+          <Pal name={mode === 'guest' ? 'astro' : 'einstein'} size={108} className="tm-pal" />
         </header>
         <div className="tm-body" ref={body} onScroll={check} tabIndex={0}>
           <div className="tm-glance">

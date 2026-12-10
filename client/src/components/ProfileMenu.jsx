@@ -33,7 +33,7 @@ export default function ProfileMenu() {
 
   return (
     <div className="menu-anchor" ref={ref} data-tour="profile">
-      <button className="avatar" title={user} onClick={() => (open ? close() : setOpen(true))} aria-haspopup="menu" aria-expanded={open}>{initials(user)}</button>
+      <button className={`avatar ${upd?.available ? 'has-update' : ''}`} title={upd?.available ? `${user} · an update is ready` : user} onClick={() => (open ? close() : setOpen(true))} aria-haspopup="menu" aria-expanded={open}>{initials(user)}</button>
       {open && (
         <div className="menu" role="menu">
           <div className="menu-sec row" style={{ alignItems: 'center' }}>
@@ -74,7 +74,7 @@ export default function ProfileMenu() {
           <button className="menu-item" onClick={() => go('/updates')}>
             <Icon name="refresh" size={16} />
             <span className="grow">Updates</span>
-            {upd?.available && <small style={{ color: 'var(--accent)', fontWeight: 600 }}>Update available</small>}
+            {upd?.available && <span className="upd-badge" title={`${upd.behind} change${upd.behind === 1 ? '' : 's'} ready to install. Open Updates to install.`} aria-label={`${upd.behind} update${upd.behind === 1 ? '' : 's'} ready`}>{upd.behind > 9 ? '9+' : upd.behind}</span>}
           </button>
           {health?.adminConsole && <button className="menu-item" onClick={() => go('/admin-console')}><Icon name="terminal" size={16} />Admin Console</button>}
           <div className="divider" />

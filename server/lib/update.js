@@ -87,6 +87,15 @@ async function status({ root = ROOT, fresh = false } = {}) {
   return result;
 }
 
+// Stratos looks for an update on its own: once shortly after it starts, then every half hour. It only reports the
+// update (the menu shows a badge); installing still waits for the person to press Update now.
+const WATCH_MS = 30 * 60 * 1000;
+function startWatch() {
+  const run = () => status({ fresh: true }).catch(() => { /* offline or GitHub unreachable: try again next time */ });
+  setTimeout(run, 20 * 1000).unref();
+  setInterval(run, WATCH_MS).unref();
+}
+
 /** The last update step, for the page after a restart. */
 function progress({ root = ROOT } = {}) {
   try { return JSON.parse(fs.readFileSync(stateFile(root), 'utf8')); } catch { return { phase: 'idle' }; }
@@ -162,4 +171,4 @@ function runUpdate(root = ROOT) {
   return { from: before.slice(0, 7), to: after.slice(0, 7), changed: changed.length };
 }
 
-module.exports = { status, progress, start, runUpdate, record, check, ROOT };
+module.exports = { status, progress, start, runUpdate, record, check, startWatch, ROOT };

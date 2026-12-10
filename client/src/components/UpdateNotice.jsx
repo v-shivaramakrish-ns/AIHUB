@@ -38,6 +38,11 @@ export function useUpdateFlow() {
   }, []);
 
   useEffect(() => { refresh(false); }, [refresh]);
+  // The server looks for updates on its own; this keeps the screen in step with it without a page reload.
+  useEffect(() => {
+    const t = setInterval(() => refresh(false), 10 * 60 * 1000);
+    return () => clearInterval(t);
+  }, [refresh]);
 
   /** Reads how far the update is. While Stratos is stopped the update program answers on the same address. */
   const readProgress = useCallback(async (direct) => {

@@ -278,3 +278,17 @@
 .tm-gl.on .tm-gi { background: #dcf5e6; color: #14804a; }
 .tm-gl.off .tm-gi { background: #fde6df; color: #c2492b; }
 .tm-gl.off { color: #7a7497; }
+
+/* Acknowledge form: one character, aligned text, a clear agreement box */
+.tm-head { align-items: flex-end; gap: 8px; padding: 18px 22px 0; border-bottom: 0; }
+.tm-head-copy { flex: 1; min-width: 0; padding: 6px 0 16px; }
+.tm-kicker { margin-bottom: 4px; font-size: 11px; font-weight: 750; letter-spacing: 0.1em; text-transform: uppercase; color: #6d4aff; }
+.tm-pal { margin: 0 4px -2px 0; }
+.tm-glance { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; align-items: start; }
+.tm-glance-t { grid-column: 1 / -1; margin-bottom: 4px; }
+.tm-item { align-items: flex-start; }
+.tm-n { margin-top: 1px; }
+.tm-check { padding: 12px 14px; border-radius: 14px; border: 1.5px solid #e4dff4; background: #fff; transition: border-color .15s, background .15s; }
+.tm-check:has(input:checked) { border-color: #6d4aff; background: #f6f3ff; }
+.tm-check.off { background: #f7f6fb; }
+@media (max-width: 640px) { .tm-pal { display: none; } .tm-glance { grid-template-columns: 1fr; } .tm-head { padding-bottom: 14px; border-bottom: 1px solid #eeeaf8; } }

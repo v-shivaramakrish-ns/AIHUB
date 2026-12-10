@@ -268,3 +268,13 @@
 .tm-btn.go { border-color: transparent; background: #0e0a1f; color: #fff; }
 .tm-btn.go:hover:not(:disabled) { background: #1d1740; }
 .tm-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+
+/* "What you get" summary at the top of the terms */
+.tm-glance { margin: 12px 0 6px; padding: 14px 16px; border-radius: 16px; background: #f7f5ff; border: 1px solid #e6e2f4; }
+.tm-glance-t { margin-bottom: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6d4aff; }
+.tm-gl { display: flex; align-items: flex-start; gap: 10px; padding: 5px 0; font-size: 13px; line-height: 1.5; color: #2c2748; }
+.tm-gl em { font-style: normal; font-weight: 650; color: #b4533a; }
+.tm-gi { flex: none; width: 20px; height: 20px; margin-top: 1px; display: grid; place-items: center; border-radius: 50%; }
+.tm-gl.on .tm-gi { background: #dcf5e6; color: #14804a; }
+.tm-gl.off .tm-gi { background: #fde6df; color: #c2492b; }
+.tm-gl.off { color: #7a7497; }

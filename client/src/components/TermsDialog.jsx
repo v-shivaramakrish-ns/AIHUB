@@ -19,6 +19,12 @@ const SECTIONS = {
       { icon: 'users', head: 'Your company\'s sign-in record', text: 'If your company set up a login flow for Stratos, your name, email and the time you signed in are sent to it, so your profile can be looked up.' },
       { icon: 'shield', head: 'Your responsibility', text: 'Use only orgs you are allowed to use, and check what the AI writes before you rely on it or deploy it. Findings, scores and estimates are guidance and not a substitute for your own review.' },
     ],
+    glance: [
+      [true, 'Stratos AI assistant: ask questions and pull records from your org, like an Agentforce agent'],
+      [true, 'AI fixes in Code Review, AI-written test cases and effort estimates'],
+      [true, 'Your Salesforce CLI logins, picked up automatically on this computer'],
+      [true, 'PMD code review, impact analysis, deployments and reports'],
+    ],
     accept: 'I have read and I acknowledge that Stratos will connect to my Cursor account, the Salesforce CLI and PMD on this computer as described above.',
     go: 'Continue to Cursor',
   },
@@ -31,6 +37,12 @@ const SECTIONS = {
       { icon: 'code', head: 'PMD and Java', text: 'Code reviews run PMD with Java on this computer. Your code is scanned here and is not sent anywhere.' },
       { icon: 'db', head: 'What is saved, and where', text: 'Reports, run history and settings are saved in a guest workspace folder on this computer. Anyone who continues as a guest on this computer uses the same guest workspace.' },
       { icon: 'shield', head: 'Your responsibility', text: 'Use only orgs you are allowed to use. Findings, scores and estimates are guidance and not a substitute for your own review.' },
+    ],
+    glance: [
+      [false, 'Stratos AI assistant and pulling records by asking in plain words'],
+      [false, 'AI fixes in Code Review, AI-written test cases and effort estimates'],
+      [true, 'PMD code review, impact analysis, deployments and reports'],
+      [true, 'Salesforce orgs that you log in to yourself from the Connections page'],
     ],
     accept: 'I have read and I acknowledge that, as a guest, Stratos will use the Salesforce CLI and PMD on this computer as described above, and that AI features are not available.',
     go: 'Continue as guest',
@@ -66,6 +78,15 @@ export default function TermsDialog({ mode, onAccept, onCancel }) {
           <div><h3 id="tm-title">{t.title}</h3><p>{t.lead}</p></div>
         </header>
         <div className="tm-body" ref={body} onScroll={check} tabIndex={0}>
+          <div className="tm-glance">
+            <div className="tm-glance-t">{mode === 'guest' ? 'What you get as a guest' : 'What you get with Cursor'}</div>
+            {t.glance.map(([yes, text]) => (
+              <div key={text} className={`tm-gl ${yes ? 'on' : 'off'}`}>
+                <span className="tm-gi"><Icon name={yes ? 'check' : 'x'} size={12} stroke={2.6} /></span>
+                <span>{text}{!yes && <em> Not available</em>}</span>
+              </div>
+            ))}
+          </div>
           {t.items.map((it, i) => (
             <section key={it.head} className="tm-item">
               <span className="tm-n"><Icon name={it.icon} size={15} /></span>

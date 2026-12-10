@@ -7,6 +7,7 @@ import NotificationBell from './components/NotificationBell.jsx';
 import CloudPicker from './components/CloudPicker.jsx';
 import AiAssistant from './components/AiAssistant.jsx';
 import RunningTray from './components/RunningTray.jsx';
+import GuestAiChip from './components/GuestAiChip.jsx';
 import ReviewFile from './pages/ReviewFile.jsx';
 import Tour from './components/Tour.jsx';
 import UpdateNotice from './components/UpdateNotice.jsx';
@@ -246,6 +247,7 @@ export default function App() {
             <Icon name="search" size={15} /><span>Search or jump to…</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>
           <RunningTray />
+          <GuestAiChip />
           <NotificationBell />
           <ProfileMenu />
         </header>

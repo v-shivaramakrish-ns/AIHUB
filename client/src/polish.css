@@ -163,3 +163,27 @@ a.code-link.line:hover { background: color-mix(in srgb, var(--accent) 22%, var(-
 
 /* Salesforce orgs panel on Connections */
 .conn-orgs { display: flex; align-items: flex-start; gap: 16px; margin-bottom: var(--gap); padding: 18px 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--e1); }
+
+/* Guest: the AI chip in the top bar and its sign-in card */
+.gai-anchor { position: relative; }
+.gai-btn { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--accent) 55%, var(--border)); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); color: var(--text); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.gai-btn:hover { border-style: solid; border-color: var(--accent); }
+.gai-btn svg { color: var(--accent); }
+.gai-lock { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--surface-2, var(--border)); }
+.gai-lock svg { color: var(--muted, currentColor); }
+.gai-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: min(380px, 92vw); padding: 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--e4); animation: pop 0.14s ease-out; }
+.gai-head { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.gai-ic { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; color: #fff; background: linear-gradient(135deg, #fe7c39, #e669a2 55%, #7c5cff); }
+.gai-head h4 { margin: 0; font-size: 15.5px; }
+.gai-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted, inherit); }
+.gai-why { margin: 0 0 12px; font-size: 13px; line-height: 1.6; }
+.gai-list-t { margin-bottom: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted, inherit); }
+.gai-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.gai-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.45; }
+.gai-list li svg { flex: none; margin-top: 3px; color: var(--accent); }
+.gai-ok { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.5; background: color-mix(in srgb, var(--ok, #1a9a5b) 10%, var(--surface)); }
+.gai-ok svg { flex: none; margin-top: 2px; color: var(--ok, #1a9a5b); }
+.gai-go { width: 100%; height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
+.gai-go:hover:not(:disabled) { filter: brightness(1.08); }
+.gai-go:disabled { opacity: 0.6; cursor: wait; }
+.gai-fine { margin: 8px 0 0; font-size: 11.5px; text-align: center; color: var(--muted, inherit); }

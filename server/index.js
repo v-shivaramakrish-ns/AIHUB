@@ -501,11 +501,11 @@ consoleRoute('GET', '/api/console', async () => consoleLib.status());
 consoleRoute('GET', '/api/console/requests/:id', async ({ params }) => consoleLib.detail(params.id));
 consoleRoute('POST', '/api/console/requests', async ({ body, res }) => {
   consoleLib.assertLocal();
-  return streamConsole(res, null, (write) => consoleLib.createRequest({ message: body.message, title: body.title }, write));
+  return streamConsole(res, null, (write) => consoleLib.createRequest({ message: body.message, title: body.title, mode: body.mode }, write));
 });
 consoleRoute('POST', '/api/console/requests/:id/message', async ({ params, body, res }) => {
   consoleLib.assertLocal();
-  return streamConsole(res, params.id, (write) => consoleLib.sendMessage(params.id, body.message, write));
+  return streamConsole(res, params.id, (write) => consoleLib.sendMessage(params.id, body.message, write, { mode: body.mode }));
 });
 consoleRoute('POST', '/api/console/requests/:id/checks', async ({ params, res }) => {
   consoleLib.assertLocal();

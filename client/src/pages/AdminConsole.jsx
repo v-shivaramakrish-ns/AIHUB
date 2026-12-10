@@ -7,7 +7,7 @@ import { downloadSetup } from '../setupDownload.js';
 import './admin-console.css';
 
 // The Admin Console: a chat with the Cursor agent that changes this project. Each change works on its own git branch,
-// is checked, and only goes to GitHub (and so to Vercel) when the admin publishes it. Runs only on this computer.
+// is checked, and only goes to GitHub when the admin publishes it. Runs only on this computer.
 const STATUS = {
   working: ['Working', 'var(--accent)'],
   ready: ['Ready to review', 'var(--warn)'],
@@ -26,10 +26,27 @@ const CHECK_STEPS = [
   { id: 'build', label: 'Client build', cmd: 'npm --prefix client run build' },
 ];
 const KIND_ICON = { thinking: 'sparkles', read: 'file', edit: 'pencil', search: 'search', shell: 'terminal', tool: 'wrench' };
-const EXAMPLES = [
-  'Change the dashboard heading font to a rounder typeface',
-  'Make the Publish button on the deployment gate page green',
-  'Add a short note about the Suggestions sheet to the Roadmap page',
+// What the admin can start with. Each card puts a message in the box with what to fill in marked <like this>.
+const LAB = [
+  {
+    group: 'Build', hint: 'The agent builds it on its own branch. You review the diff, run the checks, then publish to Git.', items: [
+      { icon: 'plus', title: 'Add a new automation tool', text: 'A new tool with its own page in the menu', mode: 'change', prompt: 'Add a new automation tool called <name> that <what it should do>. Build it the way the existing tools in server/tools are built: the server side, a page in the menu, and a self-test. Tell me which files you add.' },
+      { icon: 'pencil', title: 'Add something to a page', text: 'A section, a setting, a button or some text', mode: 'change', prompt: 'On the <page name> page, add <what you want>. Keep the style the same as the rest of the page.' },
+    ],
+  },
+  {
+    group: 'Fix and improve', hint: 'Describe what you see. The agent finds the cause and changes only what is needed.', items: [
+      { icon: 'wrench', title: 'Fix a problem', text: 'Something looks wrong or does not work', mode: 'change', prompt: 'On the <page name> page, <what goes wrong>. Find the cause and fix it.' },
+      { icon: 'flask', title: 'Add tests', text: 'Cover a feature with self-tests', mode: 'change', prompt: 'Add self-tests for <feature or file> in scripts/selftest.js, in the same style as the existing tests.' },
+    ],
+  },
+  {
+    group: 'Research', hint: 'Read only. The agent looks through the code and reports. No files change.', items: [
+      { icon: 'search', title: 'How does it work?', text: 'Which files are involved and where to change it', mode: 'research', prompt: 'Explain how <feature> works, which files are involved, and where I would change it.' },
+      { icon: 'sparkles', title: 'Review for risks', text: 'Bugs, security and unclear wording', mode: 'research', prompt: 'Review <file or feature> for bugs, security problems or unclear text, and list what you would change first.' },
+      { icon: 'message', title: 'What should I build next?', text: 'Ideas for useful tools, with the files each touches', mode: 'research', prompt: 'Look at the tools in this project and suggest three useful automation tools I could add next, with a one-line reason and the files each would touch.' },
+    ],
+  },
 ];
 const MAX_FILE_LINES = 800;
 const MAX_LOG = 400;
@@ -295,7 +312,7 @@ function Review({ d, checkRows, busy, onCheck, onKeep, onPublish, onDiscard, onR
       <div className="ac-review-body">
         <section className="ac-section">
           {d.branch && <span className="ac-chip mono" title="The branch this change lives on"><Icon name="gitBranch" size={12} />{d.branch}</span>}
-          {d.publishedAt && <p className="ac-note">Published {timeAgo(d.publishedAt)}. Vercel updates the web page a minute or two later.</p>}
+          {d.publishedAt && <p className="ac-note">Published {timeAgo(d.publishedAt)}. It is on main in Git now, and people get it when they update Stratos.</p>}
           {d.error && <p className="ac-note bad">{d.error}</p>}
         </section>
 
@@ -304,7 +321,7 @@ function Review({ d, checkRows, busy, onCheck, onKeep, onPublish, onDiscard, onR
           {files.length === 0 ? <p className="ac-note">No changes yet. They show up here as soon as the agent edits something.</p> : (
             <div className="ac-chips">{files.map((f) => <span key={f} className="ac-chip file mono" title={f}>{f}</span>)}</div>
           )}
-          {d.serverChanged && <p className="ac-note">This changes the server or scripts. Those reach people only when they pull the project, not from Vercel.</p>}
+          {d.serverChanged && <p className="ac-note">This changes the server or scripts. People get those only when they update Stratos on their computer.</p>}
         </section>
 
         <section className="ac-section">
@@ -444,6 +461,9 @@ export default function AdminConsole() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [dev, setDev] = useStored('ac.devView', false);
+  // 'change': the agent edits files on its own branch. 'research': it only reads and reports.
+  const [mode, setMode] = useStored('ac.mode', 'change');
+  const boxRef = useRef(null);
   const [now, setNow] = useState(() => Date.now());
   const threadRef = useRef(null);
   const ctrlRef = useRef(null);
@@ -538,8 +558,8 @@ export default function AdminConsole() {
     setDraft('');
     // The message shows at once; the server keeps the saved version.
     setDetail((d) => ({ ...(d || { id: selected, title: text, messages: [], files: [], status: 'working' }), status: 'working', messages: [...((d && d.messages) || []), { role: 'user', text, at: new Date().toISOString() }] }));
-    if (selected) streamAction('agent', `/api/console/requests/${selected}/message`, { message: text }, selected);
-    else streamAction('agent', '/api/console/requests', { message: text }, null);
+    if (selected) streamAction('agent', `/api/console/requests/${selected}/message`, { message: text, mode }, selected);
+    else streamAction('agent', '/api/console/requests', { message: text, mode }, null);
   };
 
   const checks = () => streamAction('checks', `/api/console/requests/${selected}/checks`, {}, selected);
@@ -624,9 +644,9 @@ export default function AdminConsole() {
   const keep = () => act('Keeping the change on this computer…', `/api/console/requests/${selected}/keep`, null, {});
   const publish = () => {
     const d = detail;
-    const server = d.serverChanged ? ' It also changes the server, which reaches people only when they pull the project.' : '';
+    const server = d.serverChanged ? ' It also changes the server, so people need to restart Stratos after they update.' : '';
     return act('Publishing to main…', `/api/console/requests/${selected}/publish`,
-      `Publish "${d.title}" to main on GitHub? Vercel then deploys the web page, so everyone who opens the site gets this change a minute or two later.${server}`);
+      `Publish "${d.title}" to Git (main on GitHub)? Everyone gets this change the next time they update Stratos.${server}`);
   };
   const discard = () => act('Discarding…', `/api/console/requests/${selected}/discard`,
     'Discard this request? Its branch and folder are removed. Nothing has been published.');
@@ -636,6 +656,20 @@ export default function AdminConsole() {
     if (r && r.id) setSelected(r.id);
   };
   const newRequest = () => { setSelected(null); setDetail(null); setDraft(''); setError(''); };
+
+  /** Puts a suggested message in the box, switches to its mode, and selects the first <blank> so it can be typed over. */
+  const pickIdea = (it) => {
+    setMode(it.mode || 'change');
+    setDraft(it.prompt);
+    setTimeout(() => {
+      const el = boxRef.current;
+      if (!el) return;
+      el.focus();
+      const i = it.prompt.indexOf('<');
+      const j = it.prompt.indexOf('>', i);
+      if (i >= 0 && j > i) el.setSelectionRange(i, j + 1);
+    }, 0);
+  };
 
   if (health && !health.adminConsole) {
     return health.hosted ? (
@@ -668,6 +702,24 @@ export default function AdminConsole() {
   const lastActivity = [...messages].reverse().find((m) => m.activity && m.activity.length);
   const consoleLines = liveHere ? run.log
     : lastActivity ? lastActivity.activity.map((a) => ({ at: a.at, kind: a.kind, text: `${String(a.status).padEnd(7)} ${a.label}` })) : [];
+
+  // What to do next, as clickable suggestions above the box: run something now, or put a ready message in the box.
+  const nextSteps = (() => {
+    if (!detail || !detail.id || finished || liveHere || remoteBusy || busy) return [];
+    const files = detail.files || [];
+    const steps = [];
+    if (files.length && detail.coverReason) steps.push({ label: 'Run the checks', icon: 'play', run: checks, help: 'Runs the self-test and the client build on these exact files' });
+    if (files.length && !detail.coverReason) steps.push({ label: 'Publish to Git', icon: 'rocket', run: publish, help: 'The checks passed. Pushes this change to main on GitHub', primary: true });
+    if (files.length) {
+      steps.push({ label: 'Explain what you changed', icon: 'message', prompt: 'Explain what you changed in plain words and what I should check.', mode: 'research' });
+      steps.push({ label: 'Add tests for it', icon: 'flask', prompt: 'Add self-tests for what you changed in scripts/selftest.js.', mode: 'change' });
+      steps.push({ label: 'What could go wrong?', icon: 'search', prompt: 'What could go wrong with this change? List the risks and how to check each one.', mode: 'research' });
+    } else {
+      steps.push({ label: 'Go ahead and make that change', icon: 'pencil', prompt: 'Go ahead and make the change you described.', mode: 'change' });
+      steps.push({ label: 'Suggest another approach', icon: 'sparkles', prompt: 'Suggest another approach and the trade-offs.', mode: 'research' });
+    }
+    return steps;
+  })();
 
   return (
     <>
@@ -724,6 +776,7 @@ export default function AdminConsole() {
             <div className="ac-head-main">
               <h2 title={detail && detail.title}>{detail && detail.id ? detail.title : 'New request'}</h2>
               <div className="ac-head-meta">
+                <span className="ac-powered" title="Requests are done by the Cursor agent, using your Cursor sign-in"><Icon name="sparkles" size={11} />Cursor agent</span>
                 {liveStatus && <StatusTag status={liveStatus} />}
                 {status && status.repo && !detail && <span className="small muted">Starts from the latest main on GitHub</span>}
               </div>
@@ -741,13 +794,29 @@ export default function AdminConsole() {
 
           <div className="ac-thread" ref={threadRef}>
             {messages.length === 0 && !run && (
-              <div className="ac-welcome">
-                <span className="ac-welcome-ico"><Icon name="sparkles" size={22} /></span>
-                <h3>What should change?</h3>
-                <p className="muted">Ask in plain words. The agent works on its own branch, you run the checks and review the diff, and nothing goes live until you publish it.</p>
-                <div className="ac-examples">
-                  {EXAMPLES.map((ex) => <button key={ex} type="button" className="ac-example" onClick={() => setDraft(ex)}><Icon name="arrowRight" size={13} />{ex}</button>)}
+              <div className="ac-lab">
+                <div className="ac-lab-head">
+                  <span className="ac-welcome-ico"><Icon name="sparkles" size={22} /></span>
+                  <div>
+                    <h3>Stratos Lab</h3>
+                    <p>Work with the Cursor agent on this project: build a tool, fix something, or investigate first. Each job gets its own branch, and nothing reaches Git until you publish it.</p>
+                  </div>
                 </div>
+                {LAB.map((g) => (
+                  <section key={g.group} className="ac-lab-group">
+                    <h4>{g.group}</h4>
+                    <p className="ac-lab-hint">{g.hint}</p>
+                    <div className="ac-lab-cards">
+                      {g.items.map((it) => (
+                        <button key={it.title} type="button" className="ac-lab-card" onClick={() => pickIdea(it)}>
+                          <span className="ac-lab-ico"><Icon name={it.icon} size={16} /></span>
+                          <span className="ac-lab-t"><b>{it.title}</b><small>{it.text}</small></span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+                <p className="ac-lab-foot">Or type your own request below. Not sure how to word it? Pick a card, then change the parts in &lt;angle brackets&gt;.</p>
               </div>
             )}
             {messages.map((m, i) => <Message key={`${i}-${m.at || ''}`} m={m} dev={dev} />)}
@@ -779,18 +848,36 @@ export default function AdminConsole() {
           )}
 
           <form className="ac-composer" onSubmit={send}>
-            <div className={`ac-box ${liveHere ? 'busy' : ''}`}>
+            {nextSteps.length > 0 && (
+              <div className="ac-next" aria-label="Suggested next steps">
+                <span className="ac-next-l">Suggested next</span>
+                {nextSteps.map((s) => (
+                  <button key={s.label} type="button" className={`ac-next-chip ${s.primary ? 'primary' : ''}`} title={s.help || 'Puts this message in the box. Press Enter to send it.'}
+                    onClick={() => (s.run ? s.run() : pickIdea(s))}>
+                    <Icon name={s.icon} size={13} />{s.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className={`ac-box ${liveHere ? 'busy' : ''} ${mode === 'research' ? 'research' : ''}`}>
               <textarea
+                ref={boxRef}
                 value={draft}
                 rows={2}
-                placeholder={finished ? 'This request is finished. Start a new request for another change.' : selected ? 'Ask for the next change, or ask for a fix…' : 'Describe the change you want…'}
+                placeholder={finished ? 'This request is finished. Start a new request for another change.'
+                  : mode === 'research' ? 'Ask a question about the project. The agent only reads and reports…'
+                    : selected ? 'Ask for the next change, or ask for a fix…' : 'Describe what to build or change…'}
                 disabled={!!(status && !status.available) || !!finished}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
               />
               <div className="ac-box-foot">
                 <span className="ac-model mono" title="The model the agent uses (change it in Settings)"><Icon name="cpu" size={12} />{(status && status.model) || 'agent'}</span>
-                <span className="ac-hint">Enter to send · Shift+Enter for a new line</span>
+                <div className="ac-seg" role="group" aria-label="What the agent may do">
+                  <button type="button" className={mode === 'change' ? 'on' : ''} aria-pressed={mode === 'change'} onClick={() => setMode('change')} title="The agent may edit files on this request's own branch">Change</button>
+                  <button type="button" className={mode === 'research' ? 'on' : ''} aria-pressed={mode === 'research'} onClick={() => setMode('research')} title="The agent only reads the code and reports. No files change">Research</button>
+                </div>
+                <span className="ac-hint">{mode === 'research' ? 'Research: reads and reports, changes no files.' : 'Change: edits files on its own branch.'} Enter to send.</span>
                 {canStop ? (
                   <Button type="button" size="sm" variant="danger" icon="stop" loading={!!(run && run.stopping)} onClick={() => stop(liveHere ? run.id : selected)}>Stop</Button>
                 ) : (

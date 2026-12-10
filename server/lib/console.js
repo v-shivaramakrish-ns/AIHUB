@@ -1,8 +1,8 @@
 'use strict';
 // Admin Console. The admin asks for a change in plain words, and a Cursor agent makes it on its own git branch in its
 // own worktree of this project. The console then runs the checks (npm run check and the client build), shows the diff,
-// and the admin decides: keep the branch on this computer, or publish it to main on GitHub, which deploys the web page
-// to Vercel. Publishing needs a passing check run on exactly the same files, and it refuses when main has moved on.
+// and the admin decides: keep the branch on this computer, or publish it to main on GitHub, where everyone gets it when
+// they update. Publishing needs a passing check run on exactly the same files, and it refuses when main has moved on.
 // Only on the computer where Stratos runs: a hosted server never offers it.
 const crypto = require('crypto');
 const fs = require('fs');
@@ -32,6 +32,11 @@ const SYSTEM = [
   'Do not touch secrets, the URLs in server/flows.json, data/, node_modules, or anything outside this folder.',
   'Do not run git commit, git push, git reset, git checkout or git merge: the console commits after the admin reviews the diff.',
   'Do not start the server. When you finish, reply with a short plain summary of what you changed and anything the admin should check.',
+].join(' ');
+
+const RESEARCH = [
+  'Research only for this message: do not edit, create, rename or delete any file, and do not run commands that change anything.',
+  'Read the code, then answer with what you found, the file paths involved, and a short suggested plan the admin can approve as a next message.',
 ].join(' ');
 
 const agents = new Map(); // request id -> { agent, model, last, turns, primed }
@@ -216,7 +221,7 @@ async function keep(r, message) {
 }
 
 /**
- * Publish: push the request's commit to main on GitHub. Vercel deploys the web page from main. Refuses when there are
+ * Publish: push the request's commit to main on GitHub. Refuses when there are
  * no changes, when the checks are not for these exact files, or when main has moved on since the request started.
  */
 async function publish(r, { repo = REPO, syncLocal = true } = {}) {
@@ -347,7 +352,7 @@ function activityOf(ev, dir) {
  * `on.text` gets reply text, `on.activity` gets timeline rows. Resolves with { text, usage, durationMs, model }.
  * Throws a stop error as soon as the admin presses Stop.
  */
-async function askAgent(r, message, l, on) {
+async function askAgent(r, message, l, on, mode) {
   if (l.stopped) throw stopError();
   const user = ctx.user();
   let e = agents.get(r.id);
@@ -372,6 +377,8 @@ async function askAgent(r, message, l, on) {
   const parts = [];
   if (e.turns === 0) parts.push(SYSTEM);
   if (e.turns === 0 && e.primed) parts.push(`Earlier in this request:\n${e.primed}`);
+  // Research mode: the agent investigates and reports, and leaves every file as it is.
+  if (mode === 'research') parts.push(RESEARCH);
   parts.push(`Admin: ${message}`);
   e.turns += 1;
 
@@ -548,7 +555,7 @@ async function detail(id) {
  * while the agent works. The request is held from the first step, so a Stop sent while the branch is being prepared
  * still reaches it.
  */
-async function createRequest({ message, title }, onEvent, { repo = REPO } = {}) {
+async function createRequest({ message, title, mode }, onEvent, { repo = REPO } = {}) {
   assertLocal();
   const text = String(message || '').trim();
   if (text.length < 3) throw bad('Describe the change in a sentence or two.');
@@ -563,14 +570,14 @@ async function createRequest({ message, title }, onEvent, { repo = REPO } = {}) 
     r.messages.push({ role: 'user', text, at: now() });
     saveReq(r);
     onEvent({ type: 'request', id });
-    await turn(r, text, l, onEvent);
+    await turn(r, text, l, onEvent, mode);
     return r;
   } finally {
     end(l);
   }
 }
 
-async function sendMessage(id, message, onEvent) {
+async function sendMessage(id, message, onEvent, { mode } = {}) {
   assertLocal();
   const text = String(message || '').trim();
   const first = getReq(id);
@@ -580,7 +587,7 @@ async function sendMessage(id, message, onEvent) {
   try {
     const r = getReq(id);
     r.messages.push({ role: 'user', text, at: now() });
-    return await turn(r, text, l, onEvent);
+    return await turn(r, text, l, onEvent, mode);
   } finally {
     end(l);
   }
@@ -591,7 +598,7 @@ async function sendMessage(id, message, onEvent) {
  * kept on the reply, with the tokens it used, so the chat looks the same after a reload. Afterwards the changed files
  * are refreshed for review.
  */
-async function turn(r, text, l, onEvent) {
+async function turn(r, text, l, onEvent, mode) {
   const emit = (ev) => { if (onEvent) { try { onEvent(ev); } catch { /* a closed page must not end the turn */ } } };
   r.status = 'working';
   r.error = null;
@@ -608,7 +615,7 @@ async function turn(r, text, l, onEvent) {
   };
   const settle = () => trail.map((x) => (x.status === 'running' ? { ...x, status: l.stopped ? 'stopped' : 'error' } : x));
   try {
-    const out = await askAgent(r, text, l, { text: (t) => emit({ type: 'text', text: t }), activity: track });
+    const out = await askAgent(r, text, l, { text: (t) => emit({ type: 'text', text: t }), activity: track }, mode);
     const use = { model: out.model, durationMs: out.durationMs, usage: out.usage || null };
     logUsage(r, use, text);
     emit({ type: 'usage', ...use, at: now() });

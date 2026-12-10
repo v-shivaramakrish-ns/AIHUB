@@ -870,6 +870,50 @@ test('deployment gate converts source format and refuses what it cannot convert'
       assert((await cons.status()).usage.consoleTokens >= 120, 'this month counts the console turn');
     });
   });
+  await atest('admin console: research mode tells the agent to only read and report', async () => {
+    const cons = require('../server/lib/console');
+    const ctx = require('../server/lib/context');
+    const { execFileSync } = require('child_process');
+    const g = (args, cwd) => execFileSync('git', args, { cwd, stdio: 'pipe' }).toString().trim();
+    const root = fs.mkdtempSync(path.join(TMP, 'console-research-'));
+    const bare = path.join(root, 'origin.git');
+    const work = path.join(root, 'project');
+    g(['init', '--bare', '-b', 'main', bare]);
+    g(['init', '-b', 'main', work]);
+    g(['config', 'user.email', 'test@example.com'], work);
+    g(['config', 'user.name', 'Test'], work);
+    fs.writeFileSync(path.join(work, 'README.md'), 'hello\n');
+    g(['add', '-A'], work);
+    g(['commit', '-m', 'init'], work);
+    g(['remote', 'add', 'origin', bare], work);
+    g(['push', '-u', 'origin', 'main'], work);
+    await ctx.run({ id: 'console-admin-research', profile: 'Admin' }, async () => {
+      const id = 'cccc3333dddd4444';
+      const ws = await cons.openWorkspace(work, id, 'Ask about the readme');
+      cons._test.saveReq({ id, title: 'Ask about the readme', status: 'ready', branch: ws.branch, dir: ws.dir, base: ws.base, sha: null, files: [], checks: null, messages: [], error: null, createdAt: new Date().toISOString() });
+      const sent = [];
+      // A stand-in for the Cursor SDK agent that remembers what it was asked.
+      const agent = {
+        async send(msg) {
+          sent.push(msg);
+          return {
+            supports: () => true,
+            cancel: async () => {},
+            async *stream() { yield { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'ok' }] } }; },
+            wait: async () => ({ id: 'r', status: 'finished', result: 'ok', durationMs: 10, model: { id: 'fake-model' }, usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } }),
+          };
+        },
+        [Symbol.asyncDispose]: async () => {},
+      };
+      cons._test.agents.set(id, { agent, model: 'fake-model', last: Date.now(), turns: 1, primed: '' });
+      await cons.sendMessage(id, 'How does the readme work?', () => {}, { mode: 'research' });
+      await cons.sendMessage(id, 'Now change the readme', () => {});
+      assert(/Research only/.test(sent[0]) && /Admin: How does the readme work\?/.test(sent[0]), 'research mode asks the agent to only read and report');
+      assert(!/Research only/.test(sent[1]), 'a normal message does not');
+      await cons.deleteRequest(id, { repo: work });
+    });
+  });
+
   await atest('admin console: Stop cancels the agent run and the checks, lets go of the request, and Delete cleans up', async () => {
     const cons = require('../server/lib/console');
     const ctx = require('../server/lib/context');

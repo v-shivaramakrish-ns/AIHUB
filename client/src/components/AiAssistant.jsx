@@ -4,6 +4,7 @@ import { api, stream } from '../lib.js';
 import { Icon } from '../ui.jsx';
 import ActionDock from './ActionDock.jsx';
 import Markdown from './Markdown.jsx';
+import MicButton from './MicButton.jsx';
 import Pal from './Pal.jsx';
 import './aipanel.css';
 
@@ -261,6 +262,7 @@ export default function AiAssistant() {
             <textarea ref={input} rows={1} value={text} placeholder={skill ? skill.placeholder || 'Add details…' : 'Ask anything about Salesforce…'}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(text); } }} />
+            <MicButton get={() => text} set={setText} disabled={busy} />
             <button type="button" className="aip-send" disabled={!text.trim() || busy} onClick={() => send(text)} title="Send (Enter)" aria-label="Send">
               {busy ? <span className="aip-spin" /> : <Icon name="send" size={16} stroke={2.1} />}
             </button>

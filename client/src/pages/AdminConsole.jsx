@@ -3,6 +3,7 @@ import { api, stream, timeAgo, useStored } from '../lib.js';
 import { useApp } from '../store.jsx';
 import { Button, Card, Icon } from '../ui.jsx';
 import Markdown from '../components/Markdown.jsx';
+import MicButton from '../components/MicButton.jsx';
 import { downloadSetup } from '../setupDownload.js';
 import './admin-console.css';
 
@@ -1009,6 +1010,7 @@ export default function AdminConsole({ full = false }) {
                   <button type="button" className={mode === 'research' ? 'on' : ''} aria-pressed={mode === 'research'} onClick={() => setMode('research')} title="The agent only reads the code and reports. No files change">Research</button>
                 </div>
                 <span className="grow" />
+                <MicButton small get={() => draft} set={setDraft} disabled={!!run || !!busy || !!finished || !!(status && !status.available)} />
                 {canStop ? (
                   <Button type="button" size="sm" variant="danger" icon="stop" loading={!!(run && run.stopping)} onClick={() => stop(liveHere ? run.id : selected)}>Stop</Button>
                 ) : (

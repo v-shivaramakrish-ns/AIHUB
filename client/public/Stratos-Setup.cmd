@@ -1,8 +1,9 @@
 @echo off
 rem Stratos one-click setup. Double-click this file any time. The first time it gets Stratos, installs what it needs,
-rem registers the Start Stratos button on the website and opens the website. Later it checks Stratos: if Stratos runs
-rem properly it only starts it (nothing is reinstalled). If it does not, it stops Stratos, gets the latest code,
-rem installs it again and starts it. After this, updates come from the browser.
+rem registers the Start Stratos button on the website and opens the website. Every time after that it gets the latest
+rem version from Git when there is one (installing only what changed), then starts Stratos on it. Edits made by hand to
+rem Stratos files are saved as a patch in data\system\hand-changes and undone, so they never block the update.
+rem If Stratos is already running, the Updates page in Stratos does the same thing from the browser.
 setlocal
 title Stratos setup
 set "REPO=__REPO__"
@@ -19,12 +20,14 @@ if errorlevel 1 goto :fail
 call :need node OpenJS.NodeJS.LTS "Node.js"
 if errorlevel 1 goto :fail
 
-rem Already set up? Then only check that it runs. Nothing is reinstalled unless it does not run properly.
+rem Already set up? Then get the latest version if there is one and start Stratos on it. Everything is only
+rem reinstalled when Stratos does not run properly.
 if not exist "%HOME_DIR%\scripts\launch.js" goto :install
 if not exist "%HOME_DIR%\client\dist\index.html" goto :install
 if not exist "%HOME_DIR%\node_modules" goto :install
 if not exist "%HOME_DIR%\client\node_modules" goto :install
-echo Stratos is already set up. Checking that it runs...
+echo Stratos is already set up. Checking GitHub for the latest version...
+call :get_latest
 call :start_and_wait
 if not errorlevel 1 goto :ready
 echo Stratos is not running properly. Installing it again...
@@ -75,7 +78,7 @@ echo.
 echo Opening %WEBSITE%
 start "" "%WEBSITE%"
 echo.
-echo Done. Stratos is running. Next time, double-click this file or press Start Stratos on the website.
+echo Done. Stratos is running on the latest version. Next time, double-click this file again: it gets the latest version and starts Stratos.
 echo.
 pause
 exit /b 0
@@ -105,6 +108,28 @@ echo Installing %~3...
 winget install --id %2 -e --silent --accept-package-agreements --accept-source-agreements
 call :refresh_path
 where %1 >nul 2>nul || echo %~3 did not install. Stratos shows how to install it when you sign in.
+exit /b 0
+
+rem Gets the latest Stratos when GitHub has a newer version: stops Stratos, saves and undoes edits made by hand, then installs
+rem only what changed. It never stops the setup: if GitHub cannot be reached or the update fails, Stratos starts as it is.
+:get_latest
+cd /d "%HOME_DIR%"
+git fetch --quiet origin main >nul 2>nul
+if errorlevel 1 (echo Could not reach GitHub, so Stratos starts as it is. & exit /b 0)
+set "BEHIND=0"
+for /f %%c in ('git rev-list --count HEAD..origin/main 2^>nul') do set "BEHIND=%%c"
+if "%BEHIND%"=="0" (echo Stratos is already the latest version. & exit /b 0)
+echo A newer Stratos is available. Updating it...
+call :stop
+call :save_hand_edits
+node -e "require('./server/lib/update').runUpdate(process.cwd())"
+if errorlevel 1 (echo The update did not finish, so Stratos starts on the version it had. The reason is in data\system\update.log. & exit /b 0)
+echo Updated to the latest version.
+exit /b 0
+
+rem Saves edits made by hand to Stratos files as a patch in data\system\hand-changes, then undoes them so the update can go through.
+:save_hand_edits
+powershell -NoProfile -Command "$files = @(git status --porcelain --untracked-files=no | ForEach-Object { $_.Substring(3).Trim() } | Where-Object { $_ -and $_ -notin @('package-lock.json','client/package-lock.json') }); if ($files.Count -gt 0) { $d = Join-Path (Get-Location) 'data\system\hand-changes'; New-Item -ItemType Directory -Force -Path $d | Out-Null; $f = Join-Path $d ((Get-Date -Format 'yyyy-MM-ddTHH-mm-ss') + '.patch'); $patch = (git diff -- $files | Out-String); [IO.File]::WriteAllText($f, $patch); git checkout -- $files; Write-Host ('Saved your hand edits to ' + $f + ' and undid them for the update.') }"
 exit /b 0
 
 rem Stops the Stratos server (only a Node program on port 4317) so its files can be replaced.

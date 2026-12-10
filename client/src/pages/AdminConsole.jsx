@@ -30,7 +30,7 @@ const KIND_ICON = { thinking: 'sparkles', read: 'file', edit: 'pencil', search: 
 const LAB = [
   {
     group: 'Build', hint: 'The agent builds it on its own branch. You review the diff, run the checks, then publish to Git.', items: [
-      { icon: 'plus', title: 'Add a new automation tool', text: 'A new tool with its own page in the menu', mode: 'change', prompt: 'Add a new automation tool called <name> that <what it should do>. Build it the way the existing tools in server/tools are built: the server side, a page in the menu, and a self-test. Tell me which files you add.' },
+      { icon: 'plus', title: 'Add a new automation tool', text: 'Answer a few questions: where it goes, which clouds, who uses it', mode: 'change', wizard: true, prompt: 'Add a new automation tool called <name> that <what it should do>. Build it the way the existing tools in server/tools are built: the server side, a page in the menu, and a self-test. Tell me which files you add.' },
       { icon: 'pencil', title: 'Add something to a page', text: 'A section, a setting, a button or some text', mode: 'change', prompt: 'On the <page name> page, add <what you want>. Keep the style the same as the rest of the page.' },
     ],
   },
@@ -71,23 +71,25 @@ function upsert(rows, row) {
 }
 
 /** One plain sentence saying what the live run is doing right now. */
-function stateLine(run) {
+function stateLine(run, now) {
   if (run.stopping) return 'Stopping…';
   if (run.kind === 'checks') {
     const c = run.checks.find((x) => x.status === 'running');
     return c ? `Running checks: ${c.label}…` : 'Running checks…';
   }
+  // How long since the last word from the server, so a slow step does not look like a hang.
+  const quiet = now && run.lastAt && now - run.lastAt >= 10000 ? ` (no news for ${fmtDur(now - run.lastAt)}, still working)` : '';
   const cur = [...run.rows].reverse().find((x) => x.status === 'running');
   if (cur) {
-    if (cur.kind === 'thinking') return 'Thinking…';
-    if (cur.kind === 'read') return cur.path ? `Reading ${cur.path}…` : 'Reading files…';
-    if (cur.kind === 'edit') return cur.path ? `Editing ${cur.path}…` : 'Editing files…';
-    if (cur.kind === 'search') return 'Searching the code…';
-    if (cur.kind === 'shell') return 'Running a command…';
-    return `${cur.label}…`;
+    if (cur.kind === 'thinking') return `Thinking…${quiet}`;
+    if (cur.kind === 'read') return `${cur.path ? `Reading ${cur.path}` : 'Reading files'}…${quiet}`;
+    if (cur.kind === 'edit') return `${cur.path ? `Editing ${cur.path}` : 'Editing files'}…${quiet}`;
+    if (cur.kind === 'search') return `Searching the code…${quiet}`;
+    if (cur.kind === 'shell') return `Running a command…${quiet}`;
+    return `${cur.label}…${quiet}`;
   }
   if (run.text) return 'Writing the reply…';
-  return 'Working…';
+  return `Working…${quiet}`;
 }
 
 function StatusTag({ status }) {
@@ -141,7 +143,7 @@ function WorkBlock({ rows, live, startedAt, durationMs, state, dev, now }) {
       )}
       {open && (
         <div className={`ac-work-rows ${dev ? 'raw' : ''}`}>
-          {rows.length === 0 ? <div className="ac-act muted"><span className="ac-act-label">Waiting for the agent…</span></div>
+          {rows.length === 0 ? <div className="ac-act muted"><span className="ac-act-label">Sending your request to Stratos…</span></div>
             : rows.map((a) => <ActivityRow key={a.id} a={a} dev={dev} />)}
         </div>
       )}
@@ -296,17 +298,28 @@ function Diff({ text }) {
   );
 }
 
-function Review({ d, checkRows, busy, onCheck, onKeep, onPublish, onDiscard, onRevert }) {
+function Review({ d, checkRows, busy, onCheck, onKeep, onPublish, onDiscard, onRevert, open, onFold }) {
   const live = !!checkRows;
   const checks = checkRows || (d.checks && d.checks.results) || [];
   const finished = FINISHED.includes(d.status);
   const canChange = !finished && !busy;
   const files = d.files || [];
   const canPublish = canChange && !d.coverReason && files.length > 0;
+  if (!open) {
+    return (
+      <aside className="ac-review rail" aria-label="Review this change">
+        <button type="button" className="ac-rail-btn" onClick={onFold} title="Show the review" aria-expanded="false">
+          <Icon name="chevRight" size={14} /><span>Review{files.length ? ` (${files.length} file${files.length === 1 ? '' : 's'})` : ''}</span>
+        </button>
+      </aside>
+    );
+  }
   return (
     <aside className="ac-review" aria-label="Review this change">
       <div className="ac-pane-head">
+        <button type="button" className="ac-fold" onClick={onFold} title="Fold the review away" aria-expanded="true" aria-label="Fold the review away"><Icon name="chevDown" size={14} /></button>
         <b>Review</b>
+        <span className="grow" />
         <StatusTag status={d.status} />
       </div>
       <div className="ac-review-body">
@@ -450,9 +463,83 @@ function HostingSettings() {
   );
 }
 
-export default function AdminConsole() {
-  const { health, toast } = useApp();
+/**
+ * Questions about where a new tool goes, so the agent does not have to guess. Fills in the message for the agent from the
+ * answers: menu group, dashboard Launchpad, which clouds, who may use it, org and AI needs.
+ */
+const MENU_GROUPS = ['Deliver', 'Quality', 'Code & health', 'Insights', 'Setup'];
+function PlacementWizard({ clouds, onSend, onFill, onSkip, onCancel }) {
+  const [f, setF] = useState({ name: '', what: '', menu: 'suggest', launchpad: 'suggest', scope: 'all', picked: [], org: 'suggest', ai: 'suggest', who: 'everyone' });
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const togglePick = (id) => set('picked', f.picked.includes(id) ? f.picked.filter((x) => x !== id) : [...f.picked, id]);
+  const ok = f.name.trim() && f.what.trim() && (f.scope === 'all' || f.picked.length);
+  const yn = (v, yes, no, ask) => (v === 'yes' ? yes : v === 'no' ? no : ask);
+  const text = () => {
+    const names = clouds.filter((c) => f.picked.includes(c.id)).map((c) => c.name);
+    return [
+      `Add a new automation tool called "${f.name.trim()}". What it does: ${f.what.trim()}`,
+      `Menu: ${f.menu === 'none' ? 'no menu item' : f.menu === 'suggest' ? 'choose the best menu group and tell me which you chose' : `put it in the ${f.menu} group of the left menu`}.`,
+      `Dashboard: ${yn(f.launchpad, 'show it on the dashboard Launchpad', 'do not show it on the dashboard', 'decide whether it belongs on the dashboard Launchpad and tell me')}.`,
+      `Clouds: ${f.scope === 'all' ? 'it works for all clouds' : `only for ${names.join(', ')}; hide it for the other clouds`}.`,
+      `Salesforce org: ${yn(f.org, 'it needs a connected org', 'it does not need an org', 'say whether it needs a connected org')}.`,
+      `AI: ${yn(f.ai, 'it uses the Cursor agent', 'it does not use AI', 'say whether AI helps here')}.`,
+      `Who can use it: ${f.who === 'everyone' ? 'everyone who signs in' : 'admins only'}.`,
+      'Build it the way the existing tools in server/tools are built: the server side, the page, the menu entry and a self-test. Tell me which files you add.',
+    ].join('\n');
+  };
+  const choice = (key, options) => (
+    <div className="ac-wz-opts" role="radiogroup">
+      {options.map(([v, label]) => <button key={v} type="button" role="radio" aria-checked={f[key] === v} className={`ac-wz-opt ${f[key] === v ? 'on' : ''}`} onClick={() => set(key, v)}>{label}</button>)}
+    </div>
+  );
+  return (
+    <div className="ac-wizard">
+      <div className="ac-wz-head">
+        <div><h3>Add a new automation tool</h3><p>Answer these so the agent puts the tool in the right place. Anything you leave on “You decide” is chosen by the agent, who tells you what it picked.</p></div>
+        <button type="button" className="ac-mini" onClick={onCancel} aria-label="Close"><Icon name="x" size={13} /></button>
+      </div>
+      <div className="ac-wz-grid">
+        <label className="ac-wz-f wide"><b>Name</b><input className="input" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="For example: Permission set checker" /></label>
+        <label className="ac-wz-f wide"><b>What does it do?</b><textarea className="input" rows={3} value={f.what} onChange={(e) => set('what', e.target.value)} placeholder="One or two sentences. What goes in, what comes out." /></label>
+        <div className="ac-wz-f"><b>Where in the menu?</b>
+          <select className="input" value={f.menu} onChange={(e) => set('menu', e.target.value)}>
+            <option value="suggest">You decide</option>
+            {MENU_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
+            <option value="none">No menu item</option>
+          </select>
+        </div>
+        <div className="ac-wz-f"><b>On the dashboard Launchpad?</b>{choice('launchpad', [['yes', 'Yes'], ['no', 'No'], ['suggest', 'You decide']])}</div>
+        <div className="ac-wz-f wide"><b>Which clouds?</b>
+          {choice('scope', [['all', 'All clouds'], ['some', 'Only some clouds']])}
+          {f.scope === 'some' && (
+            <div className="ac-wz-opts">
+              {clouds.map((c) => <button key={c.id} type="button" aria-pressed={f.picked.includes(c.id)} className={`ac-wz-opt ${f.picked.includes(c.id) ? 'on' : ''}`} onClick={() => togglePick(c.id)}>{c.name}</button>)}
+            </div>
+          )}
+        </div>
+        <div className="ac-wz-f"><b>Needs a connected Salesforce org?</b>{choice('org', [['yes', 'Yes'], ['no', 'No'], ['suggest', 'You decide']])}</div>
+        <div className="ac-wz-f"><b>Uses AI?</b>{choice('ai', [['yes', 'Yes'], ['no', 'No'], ['suggest', 'You decide']])}</div>
+        <div className="ac-wz-f"><b>Who can use it?</b>{choice('who', [['everyone', 'Everyone'], ['admins', 'Admins only']])}</div>
+      </div>
+      <div className="ac-wz-foot">
+        <Button size="sm" variant="primary" icon="send" disabled={!ok} title={ok ? '' : 'Give it a name, say what it does, and pick the clouds'} onClick={() => onSend(text())}>Send to the agent</Button>
+        <Button size="sm" icon="pencil" disabled={!ok} onClick={() => onFill(text())}>Put it in the message box to edit</Button>
+        <button type="button" className="ac-link small" onClick={onSkip}>Skip. Let the agent ask me instead</button>
+      </div>
+    </div>
+  );
+}
+
+export default function AdminConsole({ full = false }) {
+  const { health, toast, registry } = useApp();
   const [status, setStatus] = useState(null);
+  // The model for this chat: empty means the one chosen in Settings. The list is what the Cursor sign-in offers.
+  const [pickedModel, setPickedModel] = useStored('ac.model', '');
+  const [models, setModels] = useState([]);
+  const [wizard, setWizard] = useState(false);
+  // The two side panes fold away to a thin rail, so the chat can have the whole width.
+  const [listOpen, setListOpen] = useStored('ac.listOpen', true);
+  const [reviewOpen, setReviewOpen] = useStored('ac.reviewOpen', true);
   const [selected, setSelected] = useState(null);
   const [detail, setDetail] = useState(null);
   const [draft, setDraft] = useState('');
@@ -473,6 +560,7 @@ export default function AdminConsole() {
 
   const allowed = !!(health && health.adminConsole);
   useEffect(() => { if (allowed) loadStatus(); }, [allowed, loadStatus]);
+  useEffect(() => { if (allowed) api.get('/api/ai/models').then((l) => setModels(Array.isArray(l) ? l : [])).catch(() => {}); }, [allowed]);
   useEffect(() => { if (selected) loadDetail(selected); else setDetail(null); }, [selected, loadDetail]);
 
   // The elapsed timers tick once a second while something runs.
@@ -503,6 +591,8 @@ export default function AdminConsole() {
 
   /** Applies one event from the server while an action streams. */
   const handle = (ev) => {
+    // Every event shows the run is alive; the page says how long it has been quiet.
+    setRun((r) => (r ? { ...r, lastAt: Date.now() } : r));
     if (ev.type === 'request') {
       setSelected(ev.id);
       setRun((r) => r && log({ ...r, id: ev.id }, 'request', `started ${ev.id}`));
@@ -540,7 +630,7 @@ export default function AdminConsole() {
     const ctrl = new AbortController();
     ctrlRef.current = ctrl;
     setError('');
-    setRun({ kind, id, startedAt: Date.now(), rows: [], text: '', checks: [], usage: null, log: [], stopping: false });
+    setRun({ kind, id, startedAt: Date.now(), lastAt: Date.now(), rows: [], text: '', checks: [], usage: null, log: [], stopping: false });
     try {
       await stream(url, body, handle, ctrl.signal);
     } catch (e) {
@@ -551,15 +641,19 @@ export default function AdminConsole() {
     }
   };
 
-  const send = (e) => {
-    e?.preventDefault?.();
-    const text = draft.trim();
+  const send = (e) => { e?.preventDefault?.(); sendText(draft.trim()); };
+  const model = pickedModel && (!models.length || models.some((m) => m.id === pickedModel)) ? pickedModel : '';
+
+  const sendText = (text) => {
     if (!text || run || busy) return;
     setDraft('');
+    setWizard(false);
     // The message shows at once; the server keeps the saved version.
     setDetail((d) => ({ ...(d || { id: selected, title: text, messages: [], files: [], status: 'working' }), status: 'working', messages: [...((d && d.messages) || []), { role: 'user', text, at: new Date().toISOString() }] }));
-    if (selected) streamAction('agent', `/api/console/requests/${selected}/message`, { message: text, mode }, selected);
-    else streamAction('agent', '/api/console/requests', { message: text, mode }, null);
+    const chosen = model || (status && status.model) || '';
+    const body = { message: text, mode, ...(chosen ? { model: chosen } : {}) };
+    if (selected) streamAction('agent', `/api/console/requests/${selected}/message`, body, selected);
+    else streamAction('agent', '/api/console/requests', body, null);
   };
 
   const checks = () => streamAction('checks', `/api/console/requests/${selected}/checks`, {}, selected);
@@ -660,6 +754,7 @@ export default function AdminConsole() {
   /** Puts a suggested message in the box, switches to its mode, and selects the first <blank> so it can be typed over. */
   const pickIdea = (it) => {
     setMode(it.mode || 'change');
+    if (it.wizard) { setWizard(true); return; }
     setDraft(it.prompt);
     setTimeout(() => {
       const el = boxRef.current;
@@ -715,6 +810,8 @@ export default function AdminConsole() {
       steps.push({ label: 'Add tests for it', icon: 'flask', prompt: 'Add self-tests for what you changed in scripts/selftest.js.', mode: 'change' });
       steps.push({ label: 'What could go wrong?', icon: 'search', prompt: 'What could go wrong with this change? List the risks and how to check each one.', mode: 'research' });
     } else {
+      const lastReply = [...((detail && detail.messages) || [])].reverse().find((m) => m.role === 'assistant');
+      if (lastReply && /\?/.test(lastReply.text || '')) steps.push({ label: 'Use your suggested defaults', icon: 'check', prompt: 'Use the defaults you suggested for all of your questions, and go ahead.', mode: 'change', primary: true });
       steps.push({ label: 'Go ahead and make that change', icon: 'pencil', prompt: 'Go ahead and make the change you described.', mode: 'change' });
       steps.push({ label: 'Suggest another approach', icon: 'sparkles', prompt: 'Suggest another approach and the trade-offs.', mode: 'research' });
     }
@@ -724,13 +821,21 @@ export default function AdminConsole() {
   return (
     <>
       <HostingSettings />
-      <div className={`ac ${showReview ? '' : 'no-review'}`}>
-        <aside className="ac-list" aria-label="Requests">
-          <div className="ac-pane-head">
-            <b>Requests</b>
-            <Button size="sm" icon="plus" onClick={newRequest} disabled={!!liveHere && !selected}>New</Button>
-          </div>
-          <div className="ac-list-body">
+      <div className={`ac ${full ? 'full' : ''} ${showReview ? '' : 'no-review'} ${listOpen ? '' : 'l-rail'} ${showReview && !reviewOpen ? 'r-rail' : ''}`}>
+        <aside className={`ac-list ${listOpen ? '' : 'rail'}`} aria-label="Requests">
+          {!listOpen ? (
+            <button type="button" className="ac-rail-btn" onClick={() => setListOpen(true)} title="Show the requests" aria-expanded="false">
+              <Icon name="chevRight" size={14} /><span>Requests{reqs.length ? ` (${reqs.length})` : ''}</span>
+            </button>
+          ) : (
+            <div className="ac-pane-head">
+              <button type="button" className="ac-fold" onClick={() => setListOpen(false)} title="Fold the requests away" aria-expanded="true" aria-label="Fold the requests away"><Icon name="chevDown" size={14} /></button>
+              <b>Requests</b>
+              <span className="grow" />
+              <Button size="sm" icon="plus" onClick={newRequest} disabled={!!liveHere && !selected}>New</Button>
+            </div>
+          )}
+          {listOpen && <div className="ac-list-body">
             {reqs.length === 0 && (
               <div className="ac-empty small">
                 <Icon name="message" size={20} />
@@ -763,8 +868,8 @@ export default function AdminConsole() {
                 </div>
               );
             })}
-          </div>
-          {clearable > 0 && (
+          </div>}
+          {listOpen && clearable > 0 && (
             <div className="ac-list-foot">
               <button type="button" className="ac-link small" onClick={clearFinished}><Icon name="trash" size={12} />Clear finished ({clearable})</button>
             </div>
@@ -781,19 +886,35 @@ export default function AdminConsole() {
                 {status && status.repo && !detail && <span className="small muted">Starts from the latest main on GitHub</span>}
               </div>
             </div>
-            <div className="ac-meter mono" title={`This request: ${fmtNum(reqTokens)} tokens. This month: ${fmtNum(month.tokens)} tokens in all, ${fmtNum(month.consoleTokens)} in the Admin Console.`}>
+            <div className="ac-meter mono" title={`Tokens used. This request: ${fmtNum(reqTokens)}. This month: ${fmtNum(month.tokens)} in all, ${fmtNum(month.consoleTokens)} in the Admin Console.`}>
+              <span className="ac-meter-h">Tokens</span>
               {detail && detail.id && <span>request <b>{fmtTokens(reqTokens)}</b></span>}
+              <span>console <b>{fmtTokens(month.consoleTokens)}</b></span>
               <span>month <b>{fmtTokens(month.tokens)}</b></span>
             </div>
             <button type="button" className={`ac-toggle ${dev ? 'on' : ''}`} aria-pressed={!!dev} title="Show the raw timeline lines" onClick={() => setDev(!dev)}>
               <Icon name="terminal" size={13} />Console
             </button>
+            {!full && (
+              <a className="ac-toggle" href="#/admin-console/full" target="_blank" rel="noopener noreferrer" title="Open the Admin Console in its own browser tab, with the whole window to work in">
+                <Icon name="external" size={13} />New tab
+              </a>
+            )}
           </div>
           {status && (status.warnings || []).map((w) => <div key={w} className="ac-warn">{w}</div>)}
           {error && <div className="ac-error" role="alert"><span className="grow">{error}</span><button type="button" className="ac-mini" onClick={() => setError('')} aria-label="Dismiss"><Icon name="x" size={12} /></button></div>}
 
           <div className="ac-thread" ref={threadRef}>
-            {messages.length === 0 && !run && (
+            {messages.length === 0 && !run && wizard && (
+              <PlacementWizard
+                clouds={(registry && registry.clouds) || []}
+                onCancel={() => setWizard(false)}
+                onSend={(t) => sendText(t)}
+                onFill={(t) => { setDraft(t); setWizard(false); setTimeout(() => boxRef.current && boxRef.current.focus(), 0); }}
+                onSkip={() => { setWizard(false); const it = LAB[0].items[0]; setDraft(it.prompt); setTimeout(() => boxRef.current && boxRef.current.focus(), 0); }}
+              />
+            )}
+            {messages.length === 0 && !run && !wizard && (
               <div className="ac-lab">
                 <div className="ac-lab-head">
                   <span className="ac-welcome-ico"><Icon name="sparkles" size={22} /></span>
@@ -823,14 +944,14 @@ export default function AdminConsole() {
             {liveHere && run.kind === 'agent' && (
               <div className="ac-turn assistant live">
                 <div className="ac-who"><span className="ac-dot live" />Agent</div>
-                <WorkBlock rows={run.rows} live startedAt={run.startedAt} state={stateLine(run)} dev={dev} now={now} />
+                <WorkBlock rows={run.rows} live startedAt={run.startedAt} state={stateLine(run, now)} dev={dev} now={now} />
                 <div className="ac-live-text">{run.text ? <Markdown text={run.text} /> : <span className="ac-caret" />}</div>
                 {run.usage && <UsageLine model={run.usage.model} usage={run.usage.usage} durationMs={run.usage.durationMs} />}
               </div>
             )}
             {liveHere && run.kind === 'checks' && (
               <div className="ac-turn sys live">
-                <div className="ac-who"><span className="spin ac-spin" />{stateLine(run)}<span className="ac-work-time mono">{fmtDur(now - run.startedAt)}</span></div>
+                <div className="ac-who"><span className="spin ac-spin" />{stateLine(run, now)}<span className="ac-work-time mono">{fmtDur(now - run.startedAt)}</span></div>
                 <CheckSteps rows={run.checks} live showOutput />
               </div>
             )}
@@ -872,17 +993,28 @@ export default function AdminConsole() {
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
               />
               <div className="ac-box-foot">
-                <span className="ac-model mono" title="The model the agent uses (change it in Settings)"><Icon name="cpu" size={12} />{(status && status.model) || 'agent'}</span>
+                {models.length > 0 ? (
+                  <label className="ac-model" title="The model the agent uses for your next message. Leave it on Settings default to use the one chosen in Settings.">
+                    <Icon name="cpu" size={12} />
+                    <select aria-label="Model" value={model} disabled={!!run} onChange={(e) => setPickedModel(e.target.value)}>
+                      <option value="">{`Settings default${status && status.model ? ` (${(models.find((m) => m.id === status.model) || { name: status.model }).name})` : ''}`}</option>
+                      {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                    </select>
+                  </label>
+                ) : (
+                  <span className="ac-model mono" title="The model the agent uses (change it in Settings)"><Icon name="cpu" size={12} />{(status && status.model) || 'agent'}</span>
+                )}
                 <div className="ac-seg" role="group" aria-label="What the agent may do">
                   <button type="button" className={mode === 'change' ? 'on' : ''} aria-pressed={mode === 'change'} onClick={() => setMode('change')} title="The agent may edit files on this request's own branch">Change</button>
                   <button type="button" className={mode === 'research' ? 'on' : ''} aria-pressed={mode === 'research'} onClick={() => setMode('research')} title="The agent only reads the code and reports. No files change">Research</button>
                 </div>
-                <span className="ac-hint">{mode === 'research' ? 'Research: reads and reports, changes no files.' : 'Change: edits files on its own branch.'} Enter to send.</span>
+                <span className="grow" />
                 {canStop ? (
                   <Button type="button" size="sm" variant="danger" icon="stop" loading={!!(run && run.stopping)} onClick={() => stop(liveHere ? run.id : selected)}>Stop</Button>
                 ) : (
                   <Button size="sm" variant="primary" icon="send" disabled={!draft.trim() || !!busy || !!run || !!finished}>Send</Button>
                 )}
+                <span className="ac-hint">{mode === 'research' ? 'Research: reads and reports, changes no files.' : 'Change: edits files on its own branch.'} Enter to send, Shift+Enter for a new line.</span>
               </div>
             </div>
           </form>
@@ -893,6 +1025,7 @@ export default function AdminConsole() {
             d={{ ...detail, status: liveStatus || detail.status }}
             checkRows={liveHere && run.kind === 'checks' ? run.checks : null}
             busy={busy || liveHere || remoteBusy}
+            open={reviewOpen} onFold={() => setReviewOpen(!reviewOpen)}
             onCheck={checks} onKeep={keep} onPublish={publish} onDiscard={discard} onRevert={revert}
           />
         )}

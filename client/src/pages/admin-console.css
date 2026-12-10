@@ -1,8 +1,11 @@
 /* Admin Console: requests on the left, the chat with the agent in the middle, the review of the change on the right.
    The three panes have different backgrounds (left --bg, chat --surface, review --surface-2) so they stay easy to tell
    apart in the light, dark and dim themes. Only the theme variables from styles.css are used. */
-.ac { --mono: ui-monospace, 'Cascadia Code', Consolas, monospace; display: grid; grid-template-columns: 272px minmax(0, 1fr) 400px; height: calc(100vh - 170px); min-height: 560px; border: 1px solid var(--border-2); border-radius: 16px; overflow: hidden; background: var(--surface); }
-.ac.no-review { grid-template-columns: 272px minmax(0, 1fr); }
+.ac { --mono: ui-monospace, 'Cascadia Code', Consolas, monospace; --lw: 272px; --rw: 400px; display: grid; grid-template-columns: var(--lw) minmax(0, 1fr) var(--rw); height: calc(100vh - 170px); min-height: 560px; border: 1px solid var(--border-2); border-radius: 16px; overflow: hidden; background: var(--surface); transition: grid-template-columns 0.2s ease; }
+.ac.no-review { grid-template-columns: var(--lw) minmax(0, 1fr); }
+/* A pane folded away leaves a thin rail with a button to open it again. */
+.ac.l-rail { --lw: 44px; }
+.ac.r-rail { --rw: 44px; }
 .ac .mono, .ac code, .ac pre { font-family: var(--mono); }
 .ac .grow { flex: 1; min-width: 0; }
 
@@ -51,11 +54,13 @@
 .ac-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--t); }
 
 /* ---------- chat ---------- */
-.ac-head { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px 8px 18px; border-bottom: 1px solid var(--border); }
-.ac-head-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.ac-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 48px; padding: 8px 14px 8px 18px; border-bottom: 1px solid var(--border); }
+.ac-head-main { flex: 1 1 240px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .ac-head h2 { font-size: 16px; font-weight: 700; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-head-meta { display: flex; align-items: center; gap: 8px; flex: none; }
-.ac-meter { display: flex; gap: 10px; font-size: 11.5px; color: var(--faint); white-space: nowrap; }
+.ac-meter { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11.5px; color: var(--faint); white-space: nowrap; }
+.ac-meter-h { font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.ac-toggle { text-decoration: none; }
 .ac-meter b { color: var(--text); font-weight: 600; }
 .ac-toggle { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--border-2); background: var(--surface-2); color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .ac-toggle:hover { color: var(--text); }
@@ -171,7 +176,7 @@
 /* suggested next steps above the box */
 .ac-next { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
 .ac-next-l { margin-right: 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
-.ac-next-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--border-2); background: var(--surface-2); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: border-color 0.12s, background 0.12s; }
+.ac-next-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 4px 11px; white-space: normal; text-align: left; border-radius: 99px; border: 1px solid var(--border-2); background: var(--surface-2); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: border-color 0.12s, background 0.12s; }
 .ac-next-chip:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--border-2)); background: var(--accent-soft); }
 .ac-next-chip.primary { color: #fff; border-color: transparent; background: var(--accent); }
 .ac-next-chip.primary:hover { background: var(--accent-hover); }
@@ -196,9 +201,57 @@
 .ac-box.busy { border-color: color-mix(in srgb, var(--accent) 35%, var(--border-2)); }
 .ac-box textarea { display: block; width: 100%; resize: none; min-height: 52px; max-height: 220px; padding: 11px 13px 4px; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; line-height: 1.5; }
 .ac-box textarea:disabled { color: var(--muted); }
-.ac-box-foot { display: flex; align-items: center; gap: 10px; padding: 4px 8px 8px 12px; }
-.ac-model { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; background: var(--hover); color: var(--muted); font-size: 11.5px; }
-.ac-hint { flex: 1; font-size: 11.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-box-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 8px 8px 12px; }
+.ac-model { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; padding: 2px 8px; border-radius: 6px; background: var(--hover); color: var(--muted); font-size: 11.5px; }
+.ac-model select { min-width: 0; max-width: 210px; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-weight: 600; text-overflow: ellipsis; cursor: pointer; }
+.ac-model select:disabled { cursor: default; opacity: 0.7; }
+.ac-model select option { color: initial; background: initial; }
+/* The hint sits on its own line under the buttons, so nothing is squeezed or overlaps in a narrow window. */
+.ac-hint { order: 9; flex: 1 1 100%; font-size: 11.5px; line-height: 1.4; color: var(--faint); }
+
+/* ---------- side panes that fold away ---------- */
+.ac-fold { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.ac-fold:hover { background: var(--hover); color: var(--text); }
+.ac-list .ac-fold svg { transform: rotate(90deg); }
+.ac-review .ac-fold svg { transform: rotate(-90deg); }
+.ac-pane-head { justify-content: flex-start; }
+.ac-pane-head > .ac-fold { margin-left: -6px; }
+.ac-rail-btn { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; height: 100%; padding: 14px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.ac-rail-btn:hover { background: var(--hover); color: var(--text); }
+.ac-rail-btn span { writing-mode: vertical-rl; }
+.ac-review.rail .ac-rail-btn svg { transform: rotate(180deg); }
+
+/* ---------- placement questions for a new tool ---------- */
+.ac-wizard { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid var(--border-2); border-radius: 14px; background: var(--surface-2); animation: ac-in 0.25s ease-out both; }
+.ac-wz-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ac-wz-head h3 { margin: 0 0 4px; font-size: 17px; }
+.ac-wz-head p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
+.ac-wz-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.ac-wz-f { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; }
+.ac-wz-f.wide { grid-column: 1 / -1; }
+.ac-wz-f > b { font-size: 12.5px; }
+.ac-wz-f .input { width: 100%; }
+.ac-wz-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.ac-wz-opt { min-height: 28px; padding: 3px 11px; border-radius: 99px; border: 1px solid var(--border-2); background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.ac-wz-opt:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--border-2)); }
+.ac-wz-opt.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, var(--border-2)); background: var(--accent-soft); }
+.ac-wz-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+
+/* ---------- the Admin Console on a page of its own ---------- */
+.ac-fullpage { display: flex; flex-direction: column; height: 100vh; background: var(--bg); color: var(--text); overflow: hidden; }
+.ac-fullbar { display: flex; align-items: center; gap: 12px; flex: none; height: 52px; padding: 0 18px; border-bottom: 1px solid var(--border-2); background: var(--surface); }
+.ac-fullbrand { display: inline-flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; }
+.ac-fullbar-t { padding-left: 12px; border-left: 1px solid var(--border-2); font-size: 14px; font-weight: 600; color: var(--muted); }
+.ac-fullpage > .ac-hosting { flex: none; margin: 10px 16px 0; }
+.ac-fullpage > .ac { flex: 1; min-height: 0; height: auto; margin: 10px 16px 16px; }
+.ac.full { --lw: 300px; --rw: 560px; }
+.ac.full.l-rail { --lw: 44px; }
+.ac.full.r-rail { --rw: 44px; }
+.ac.full .ac-thread > * { max-width: 1000px; }
+.ac.full .ac-lab { max-width: 1000px; }
+.ac.full .ac-composer, .ac.full .ac-review-foot { padding-right: 22px; }
+.ac.full .ac-composer { padding-left: 22px; }
+.ac.full .ac-composer > * { max-width: 1000px; margin-left: auto; margin-right: auto; }
 
 /* ---------- review ---------- */
 .ac-review-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 16px; }
@@ -256,10 +309,21 @@
 /* ---------- narrow screens: one column ---------- */
 @media (max-width: 1100px) {
   .ac, .ac.no-review { grid-template-columns: 1fr; height: auto; min-height: 0; }
-  .ac-list { border-right: 0; border-bottom: 1px solid var(--border-2); max-height: 150px; }
+  .ac-list { border-right: 0; border-bottom: 1px solid var(--border-2); max-height: 190px; }
+  .ac-list.rail, .ac-review.rail { max-height: none; }
   .ac-chat { min-height: 480px; height: calc(100vh - 250px); }
   .ac-review { border-left: 0; border-top: 1px solid var(--border-2); }
   .ac-review-body { overflow: visible; }
-  .ac-hint { display: none; }
-  .ac-meter { display: none; }
+  /* One column: the panes are accordions. A folded one is a single bar you press to open it. */
+  .ac-list .ac-fold svg, .ac-review .ac-fold svg { transform: none; }
+  .ac-rail-btn { flex-direction: row; height: auto; padding: 12px 16px; justify-content: flex-start; }
+  .ac-rail-btn span { writing-mode: horizontal-tb; }
+  .ac-rail-btn svg, .ac-review.rail .ac-rail-btn svg { transform: rotate(90deg); }
+  .ac-composer { padding-right: 22px; }
+  .ac-review-foot { padding-right: 14px; }
+}
+@media (max-width: 640px) {
+  .ac-head { padding-left: 12px; padding-right: 10px; }
+  .ac-thread { padding: 14px 12px 18px; }
+  .ac-composer { padding-left: 12px; padding-right: 12px; }
 }

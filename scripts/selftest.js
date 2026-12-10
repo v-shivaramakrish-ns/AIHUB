@@ -889,7 +889,11 @@ test('deployment gate converts source format and refuses what it cannot convert'
     g(['push', '-u', 'origin', 'main'], work);
     await ctx.run({ id: 'console-admin-research', profile: 'Admin' }, async () => {
       const id = 'cccc3333dddd4444';
-      const ws = await cons.openWorkspace(work, id, 'Ask about the readme');
+      const stages = [];
+      const ws = await cons.openWorkspace(work, id, 'Ask about the readme', (sid, label, st) => stages.push(`${sid}:${st}`));
+      assert(['ws-fetch:running', 'ws-fetch:done', 'ws-branch:running', 'ws-branch:done', 'ws-deps:running', 'ws-deps:done'].every((s) => stages.includes(s)),
+        'preparing the branch reports each stage so the page can show what is happening');
+      assert(/numbered list of those questions/.test(cons.SYSTEM) && /clouds\/registry\.json/.test(cons.SYSTEM), 'the agent is told to ask about placement and where things live');
       cons._test.saveReq({ id, title: 'Ask about the readme', status: 'ready', branch: ws.branch, dir: ws.dir, base: ws.base, sha: null, files: [], checks: null, messages: [], error: null, createdAt: new Date().toISOString() });
       const sent = [];
       // A stand-in for the Cursor SDK agent that remembers what it was asked.
@@ -1016,7 +1020,7 @@ test('deployment gate converts source format and refuses what it cannot convert'
       const calls2 = { cancelled: 0, disposed: 0 };
       cons._test.agents.set(id2, { agent: hanging(calls2), model: 'fake-model', last: Date.now(), turns: 1, primed: '' });
       let del = null;
-      const running = cons.sendMessage(id2, 'Go', (e) => { if (e.type === 'activity' && !del) del = cons.deleteRequest(id2, { repo: work }); });
+      const running = cons.sendMessage(id2, 'Go', (e) => { if (e.type === 'activity' && e.id === 'e1' && !del) del = cons.deleteRequest(id2, { repo: work }); });
       assert.strictEqual((await running).status, 'stopped');
       assert.deepStrictEqual(await del, { deleted: true, id: id2 });
       assert(!fs.existsSync(ws2.dir));

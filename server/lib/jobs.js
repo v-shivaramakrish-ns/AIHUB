@@ -188,4 +188,6 @@ function resumeAtStartup() {
   return n;
 }
 
-module.exports = { register, create, get, list, cancel, retry, remove, kick, resumeAll, resumeAtStartup, attachment, defs };
+const runningCount = () => running.size;
+
+module.exports = { runningCount, register, create, get, list, cancel, retry, remove, kick, resumeAll, resumeAtStartup, attachment, defs };

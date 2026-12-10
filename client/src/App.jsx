@@ -146,6 +146,29 @@ export default function App() {
     default: view = <Dashboard />;
   }
 
+  // The Admin Console on a page of its own (opened from its "New tab" button): no menu, the whole window for the work.
+  if (page === 'admin-console' && route[1] === 'full') {
+    return (
+      <div className="ac-fullpage">
+        <header className="ac-fullbar">
+          <a href="#/" className="ac-fullbrand" title="Open Stratos"><Logo size={26} /><b>Stratos</b></a>
+          <span className="ac-fullbar-t">Admin Console</span>
+          <div className="spacer" />
+          <a className="ac-toggle" href="#/admin-console"><Icon name="chevRight" size={13} />Back to Stratos</a>
+        </header>
+        <AdminConsole full />
+        <div className="toasts">
+          {toasts.map((t) => (
+            <div key={t.id} className="toast" role="status">
+              <span className="grow">{t.text}</span>
+              <button className="toast-x" onClick={() => dismissToast(t.id)} title="Dismiss" aria-label="Dismiss"><Icon name="x" size={14} stroke={2.4} /></button>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`app ${sidebarOpen ? '' : 'collapsed'}`}>
       <aside className="sidebar" aria-hidden={!sidebarOpen} data-tour="sidebar">

@@ -27,6 +27,19 @@ function running() {
   });
 }
 
+/** What the running Stratos says about itself ({ commit, busy }), or null when it does not answer. */
+function health() {
+  return new Promise((resolve) => {
+    const req = http.get({ host: '127.0.0.1', port: PORT, path: '/healthz', timeout: 1500 }, (res) => {
+      let raw = '';
+      res.on('data', (c) => { raw += c; });
+      res.on('end', () => { try { resolve(JSON.parse(raw)); } catch { resolve(null); } });
+    });
+    req.on('timeout', () => { req.destroy(); resolve(null); });
+    req.on('error', () => resolve(null));
+  });
+}
+
 /** The website saved for this computer (written by the setup and by the Admin Console). */
 function savedOrigins() {
   try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).origins || []; } catch { return []; }
@@ -56,7 +69,12 @@ function stopRunning() {
     await stopRunning();
     for (let i = 0; i < 50 && (await running()); i++) await sleep(300);
   } else if (await running()) {
-    return;
+    // Newer code on disk than the running Stratos has in memory (after an update): restart it, but never while it is busy.
+    const live = await health();
+    const onDisk = require('../server/lib/head').headCommit(ROOT);
+    if (!(live && live.commit && onDisk && live.commit !== onDisk && live.busy === false)) return;
+    await stopRunning();
+    for (let i = 0; i < 50 && (await running()); i++) await sleep(300);
   }
   const fromEnv = (process.env.STRATOS_ALLOWED_ORIGINS || '').split(/[,\s;]+/).filter(Boolean);
   let origins = fromEnv.length ? fromEnv : savedOrigins();

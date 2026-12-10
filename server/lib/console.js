@@ -32,6 +32,10 @@ const SYSTEM = [
   'Do not touch secrets, the URLs in server/flows.json, data/, node_modules, or anything outside this folder.',
   'Do not run git commit, git push, git reset, git checkout or git merge: the console commits after the admin reviews the diff.',
   'Do not start the server. When you finish, reply with a short plain summary of what you changed and anything the admin should check.',
+  'Where things live: the left menu is NAV in client/src/App.jsx (groups Deliver, Quality, Code & health, Insights and Setup; an item with `needs` shows only for clouds that have that capability);',
+  'the dashboard Launchpad is in client/src/pages/Dashboard.jsx; tools are in server/tools/<name>/index.js; the clouds are listed in clouds/registry.json.',
+  'When you are asked to add a tool, page or feature and the request does not say where it goes (the dashboard Launchpad or a menu group), which clouds it is for (all or specific ones),',
+  'who may use it, or whether it needs a connected Salesforce org, do not guess. Reply first with a short numbered list of those questions, each with the default you suggest, and wait for the answer before you change any file.',
 ].join(' ');
 
 const RESEARCH = [
@@ -176,14 +180,21 @@ function unlinkDeps(dir) {
 }
 
 // ---------- workspace: one branch and one worktree per request, always based on the latest origin/main ----------
-async function openWorkspace(repo, id, title) {
+/** `step(id, label, status)` is told each stage as it starts and ends, so the page can show what is happening. */
+async function openWorkspace(repo, id, title, step = () => {}) {
+  step('ws-fetch', 'Fetching the latest main from GitHub', 'running');
   await git(['fetch', 'origin', 'main'], repo);
   const base = await gitOut(['rev-parse', 'origin/main'], repo);
+  step('ws-fetch', `Fetched the latest main (${base.slice(0, 7)})`, 'done');
   const dir = path.join(workRoot(), id);
   const branch = branchFor(title, id);
+  step('ws-branch', `Creating branch ${branch} and its own working folder`, 'running');
   fs.mkdirSync(workRoot(), { recursive: true });
   await git(['worktree', 'add', '-b', branch, dir, base], repo);
+  step('ws-branch', `Created branch ${branch}`, 'done');
+  step('ws-deps', 'Linking the installed packages so the checks can run', 'running');
   linkDeps(repo, dir);
+  step('ws-deps', 'Linked the installed packages', 'done');
   return { dir, branch, base };
 }
 
@@ -352,24 +363,31 @@ function activityOf(ev, dir) {
  * `on.text` gets reply text, `on.activity` gets timeline rows. Resolves with { text, usage, durationMs, model }.
  * Throws a stop error as soon as the admin presses Stop.
  */
-async function askAgent(r, message, l, on, mode) {
+async function askAgent(r, message, l, on, opts = {}) {
   if (l.stopped) throw stopError();
+  const mode = opts.mode;
   const user = ctx.user();
+  // The model the admin picked for this message, or the one set in Settings. A different model means a fresh agent.
+  const wanted = typeof opts.model === 'string' && /^[\w.\-:]{1,60}$/.test(opts.model) ? opts.model : null;
   let e = agents.get(r.id);
+  // Asking for another model than the running agent uses starts a fresh agent (it is given the earlier messages again).
+  if (e && wanted && e.model !== wanted) { closeAgent(r.id); e = undefined; }
+  const model = wanted || (e && e.model) || store.getSettings().aiModel || ai.DEFAULT_MODEL;
   if (!e) {
+    on.activity({ id: 'agent-sdk', kind: 'tool', label: 'Loading the Cursor SDK', status: 'running' });
     const s = ai.loadSdk();
     if (!s) throw bad('The Cursor SDK is not installed. In the Stratos folder run: npm install', 500);
+    on.activity({ id: 'agent-sdk', kind: 'tool', label: 'Loaded the Cursor SDK', status: 'done' });
     const earlier = (r.messages || []).filter((m) => m.role === 'user' || m.role === 'assistant').slice(-8)
       .map((m) => `${m.role === 'user' ? 'Admin' : 'Assistant'}: ${m.text}`).join('\n').slice(-4000);
-    const model = store.getSettings().aiModel || ai.DEFAULT_MODEL;
-    on.activity({ id: 'agent-start', kind: 'tool', label: 'Starting the agent', status: 'running' });
+    on.activity({ id: 'agent-start', kind: 'tool', label: `Connecting to the Cursor agent (${model}) in this request's folder`, status: 'running' });
     const agent = await orStop(l, s.Agent.create({
       ...ai.keyOpt(user),
       model: { id: model },
       name: 'Stratos admin console',
       local: { cwd: r.dir, settingSources: [] },
     }), disposeAgent);
-    on.activity({ id: 'agent-start', kind: 'tool', label: 'Started the agent', status: 'done' });
+    on.activity({ id: 'agent-start', kind: 'tool', label: `Connected to the Cursor agent (${model})`, status: 'done' });
     e = { agent, model, last: Date.now(), turns: 0, primed: earlier };
     agents.set(r.id, e);
   }
@@ -393,14 +411,17 @@ async function askAgent(r, message, l, on, mode) {
     on.activity({ id: thinking.id, kind: 'thinking', label: `Thought for ${secs}s`, status: 'done' });
     thinking = null;
   };
+  on.activity({ id: 'agent-send', kind: 'tool', label: 'Sent your message to the agent. Waiting for its first step', status: 'running' });
   const run = await orStop(l, e.agent.send(parts.join('\n\n')), cancelRun);
   l.run = run;
   const it = run.stream()[Symbol.asyncIterator]();
+  let first = true;
   try {
     for (;;) {
       const step = await orStop(l, it.next());
       if (step.done) break;
       const ev = step.value || {};
+      if (first) { first = false; on.activity({ id: 'agent-send', kind: 'tool', label: 'The agent has started working', status: 'done' }); }
       if (ev.type === 'thinking') {
         if (!thinking) {
           thinking = { id: `think-${++thinks}`, at: Date.now() };
@@ -555,7 +576,7 @@ async function detail(id) {
  * while the agent works. The request is held from the first step, so a Stop sent while the branch is being prepared
  * still reaches it.
  */
-async function createRequest({ message, title, mode }, onEvent, { repo = REPO } = {}) {
+async function createRequest({ message, title, mode, model }, onEvent, { repo = REPO } = {}) {
   assertLocal();
   const text = String(message || '').trim();
   if (text.length < 3) throw bad('Describe the change in a sentence or two.');
@@ -563,21 +584,20 @@ async function createRequest({ message, title, mode }, onEvent, { repo = REPO } 
   const id = newId();
   const l = begin(id, true);
   try {
-    onEvent({ type: 'activity', id: 'workspace', kind: 'tool', label: 'Preparing a fresh branch from the latest main', status: 'running', at: now() });
-    const ws = await openWorkspace(repo, id, label);
-    onEvent({ type: 'activity', id: 'workspace', kind: 'tool', label: `Created branch ${ws.branch}`, status: 'done', at: now() });
+    const stage = (sid, text, status) => { try { onEvent({ type: 'activity', id: sid, kind: 'tool', label: text, status, at: now() }); } catch { /* a closed page must not stop the work */ } };
+    const ws = await openWorkspace(repo, id, label, stage);
     const r = newRecord(id, label, ws);
     r.messages.push({ role: 'user', text, at: now() });
     saveReq(r);
     onEvent({ type: 'request', id });
-    await turn(r, text, l, onEvent, mode);
+    await turn(r, text, l, onEvent, { mode, model });
     return r;
   } finally {
     end(l);
   }
 }
 
-async function sendMessage(id, message, onEvent, { mode } = {}) {
+async function sendMessage(id, message, onEvent, { mode, model } = {}) {
   assertLocal();
   const text = String(message || '').trim();
   const first = getReq(id);
@@ -587,7 +607,7 @@ async function sendMessage(id, message, onEvent, { mode } = {}) {
   try {
     const r = getReq(id);
     r.messages.push({ role: 'user', text, at: now() });
-    return await turn(r, text, l, onEvent, mode);
+    return await turn(r, text, l, onEvent, { mode, model });
   } finally {
     end(l);
   }
@@ -598,7 +618,7 @@ async function sendMessage(id, message, onEvent, { mode } = {}) {
  * kept on the reply, with the tokens it used, so the chat looks the same after a reload. Afterwards the changed files
  * are refreshed for review.
  */
-async function turn(r, text, l, onEvent, mode) {
+async function turn(r, text, l, onEvent, opts = {}) {
   const emit = (ev) => { if (onEvent) { try { onEvent(ev); } catch { /* a closed page must not end the turn */ } } };
   r.status = 'working';
   r.error = null;
@@ -615,7 +635,7 @@ async function turn(r, text, l, onEvent, mode) {
   };
   const settle = () => trail.map((x) => (x.status === 'running' ? { ...x, status: l.stopped ? 'stopped' : 'error' } : x));
   try {
-    const out = await askAgent(r, text, l, { text: (t) => emit({ type: 'text', text: t }), activity: track }, mode);
+    const out = await askAgent(r, text, l, { text: (t) => emit({ type: 'text', text: t }), activity: track }, opts);
     const use = { model: out.model, durationMs: out.durationMs, usage: out.usage || null };
     logUsage(r, use, text);
     emit({ type: 'usage', ...use, at: now() });
@@ -783,6 +803,7 @@ setInterval(() => {
 }, 5 * 60 * 1000).unref();
 
 module.exports = {
+  busyCount: () => busy.size,
   // requests
   status, detail, createRequest, sendMessage, checks, keepRequest, publishRequest, discardRequest, revertRequest, stopRequest, deleteRequest, clearFinished,
   assertLocal, assertAdmin,

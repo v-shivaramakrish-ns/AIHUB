@@ -36,6 +36,7 @@ const pkg = require('../package.json');
 
 const { port: PORT, host: HOST, hosted: HOSTED } = auth.config;
 const DIST = path.join(__dirname, '..', 'client', 'dist');
+const STARTED_COMMIT = require('./lib/head').headCommit(path.join(__dirname, '..'));
 const MAX_BODY = 120 * 1024 * 1024;
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2' };
@@ -501,11 +502,11 @@ consoleRoute('GET', '/api/console', async () => consoleLib.status());
 consoleRoute('GET', '/api/console/requests/:id', async ({ params }) => consoleLib.detail(params.id));
 consoleRoute('POST', '/api/console/requests', async ({ body, res }) => {
   consoleLib.assertLocal();
-  return streamConsole(res, null, (write) => consoleLib.createRequest({ message: body.message, title: body.title, mode: body.mode }, write));
+  return streamConsole(res, null, (write) => consoleLib.createRequest({ message: body.message, title: body.title, mode: body.mode, model: body.model }, write));
 });
 consoleRoute('POST', '/api/console/requests/:id/message', async ({ params, body, res }) => {
   consoleLib.assertLocal();
-  return streamConsole(res, params.id, (write) => consoleLib.sendMessage(params.id, body.message, write, { mode: body.mode }));
+  return streamConsole(res, params.id, (write) => consoleLib.sendMessage(params.id, body.message, write, { mode: body.mode, model: body.model }));
 });
 consoleRoute('POST', '/api/console/requests/:id/checks', async ({ params, res }) => {
   consoleLib.assertLocal();
@@ -615,7 +616,8 @@ const server = http.createServer(async (req, res) => {
     });
     return res.end();
   }
-  if (url.pathname === '/healthz') return send(res, 200, { ok: true });
+  // `commit` is the code this Stratos started with, `busy` is true while a job or an Admin Console request is running.
+  if (url.pathname === '/healthz') return send(res, 200, { ok: true, commit: STARTED_COMMIT, busy: consoleLib.busyCount() + jobs.runningCount() > 0 });
   if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
   const r = routes.find((x) => x.method === req.method && x.re.test(url.pathname));
   if (!r) return send(res, 404, { error: 'Not found' });

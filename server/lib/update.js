@@ -73,13 +73,10 @@ async function check(root) {
     .map((l) => l.replace(/^\s*\S+\s+/, '').trim()).filter((f) => !LOCKFILES.includes(f));
   let fastForward = true;
   try { await git(root, ['merge-base', '--is-ancestor', 'HEAD', `origin/${BRANCH}`]); } catch { fastForward = false; }
+  // Hand edits no longer block the update: they are saved to data/system/hand-changes first, then undone for the update.
   let reason = '';
-  if (dirty.length) {
-    const shown = dirty.slice(0, 3).join(', ') + (dirty.length > 3 ? ` and ${dirty.length - 3} more` : '');
-    reason = `Some files in this copy were changed by hand (${shown}), so Stratos will not overwrite them. Undo those changes, then try again.`;
-  }
-  else if (!fastForward) reason = 'This copy has commits that are not in the repository, so it cannot be updated automatically.';
-  return { ...base, changes, canUpdate: !reason, reason };
+  if (!fastForward) reason = 'This copy has commits that are not in the repository, so it cannot be updated automatically.';
+  return { ...base, changes, handEdits: dirty, canUpdate: !reason, reason };
 }
 
 /** The current state. Cached for a few minutes so every sign-in does not reach GitHub. */
@@ -129,6 +126,18 @@ function runUpdate(root = ROOT) {
   const before = gitSync(root, ['rev-parse', 'HEAD']);
   record(root, { phase: 'pulling', from: before.slice(0, 7), message: 'Downloading the latest version.' });
   for (const f of LOCKFILES) { try { gitSync(root, ['checkout', '--', f]); } catch { /* not changed, or not in this copy */ } }
+  // Edits made by hand to tracked files are saved as a patch, then undone so the pull can go through.
+  const edited = gitSync(root, ['status', '--porcelain', '--untracked-files=no']).split('\n').filter(Boolean)
+    .map((l) => l.replace(/^\s*\S+\s+/, '').trim()).filter((f) => f && !LOCKFILES.includes(f));
+  if (edited.length) {
+    const patch = gitSync(root, ['diff', '--', ...edited]);
+    const dir = path.join(root, 'data', 'system', 'hand-changes');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${new Date().toISOString().replace(/[:.]/g, '-')}.patch`);
+    fs.writeFileSync(file, `${patch}\n`);
+    record(root, { phase: 'pulling', message: `Saved your hand edits to ${path.relative(root, file)}, then undid them for the update.` });
+    gitSync(root, ['checkout', '--', ...edited]);
+  }
   gitSync(root, ['pull', '--ff-only', 'origin', BRANCH]);
   const after = gitSync(root, ['rev-parse', 'HEAD']);
   const changed = before === after ? [] : gitSync(root, ['diff', '--name-only', before, after]).split('\n').filter(Boolean);

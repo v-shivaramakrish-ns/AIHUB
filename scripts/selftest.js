@@ -622,7 +622,7 @@ test('deployment gate converts source format and refuses what it cannot convert'
       ctx.run({ id: 'x', profile: 'Admin' }, () => cons.assertAdmin());
     } finally { delete process.env.STRATOS_ADMIN_GATE; }
   });
-  await atest('automatic updates: a Git copy sees a newer version, refuses hand edits, and pulls the update', async () => {
+  await atest('automatic updates: a Git copy sees a newer version, keeps hand edits as a patch, and pulls the update', async () => {
     const upd = require('../server/lib/update');
     const { execFileSync } = require('child_process');
     const g = (args, cwd) => execFileSync('git', args, { cwd, stdio: 'pipe' }).toString().trim();
@@ -654,19 +654,18 @@ test('deployment gate converts source format and refuses what it cannot convert'
 
     fs.writeFileSync(path.join(copy, 'README.md'), 'edited by hand\n');
     s = await upd.status({ root: copy, fresh: true });
-    assert.strictEqual(s.canUpdate, false);
-    assert.match(s.reason, /changed by hand/);
-    await assert.rejects(upd.start({ root: copy }), /changed by hand/);
-
-    g(['checkout', '--', 'README.md'], copy);
-    s = await upd.status({ root: copy, fresh: true });
+    // Hand edits do not block the update: they are listed, saved as a patch, undone, and the update goes through.
     assert.strictEqual(s.canUpdate, true);
+    assert.deepStrictEqual(s.handEdits, ['README.md']);
 
     const r = upd.runUpdate(copy);
     assert.strictEqual(g(['rev-parse', 'HEAD'], copy), g(['rev-parse', 'main'], bare));
     // Git on Windows may write CRLF line endings, so compare the text without them.
     assert.strictEqual(fs.readFileSync(path.join(copy, 'README.md'), 'utf8').replace(/\r\n/g, '\n'), 'two\n');
     assert.strictEqual(r.changed, 1);
+    const saved = fs.readdirSync(path.join(copy, 'data', 'system', 'hand-changes'));
+    assert.strictEqual(saved.length, 1, 'the hand edit is kept as a patch');
+    assert.match(fs.readFileSync(path.join(copy, 'data', 'system', 'hand-changes', saved[0]), 'utf8'), /edited by hand/);
     s = await upd.status({ root: copy, fresh: true });
     assert.strictEqual(s.available, false);
 

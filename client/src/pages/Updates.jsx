@@ -62,6 +62,7 @@ export default function Updates() {
           )}
         </div>
         {ready && !info.canUpdate && <div className="upd-warn" style={{ marginTop: 12 }}>{info.reason}</div>}
+        {ready && info.canUpdate && info.handEdits?.length > 0 && <div className="small muted" style={{ marginTop: 12 }}>Your hand edits to {info.handEdits.slice(0, 3).join(', ')}{info.handEdits.length > 3 ? ` and ${info.handEdits.length - 3} more` : ''} are saved as a patch in data/system/hand-changes, then undone for the update.</div>}
         {ready && info.canUpdate && <div className="small muted" style={{ marginTop: 12 }}>Stratos restarts to install it, then this page reloads by itself. It takes a few minutes.</div>}
       </Card>
 

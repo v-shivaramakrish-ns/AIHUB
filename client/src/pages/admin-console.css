@@ -1,8 +1,8 @@
 /* Admin Console: requests on the left, the chat with the agent in the middle, the review of the change on the right.
    The three panes have different backgrounds (left --bg, chat --surface, review --surface-2) so they stay easy to tell
    apart in the light, dark and dim themes. Only the theme variables from styles.css are used. */
-.ac { --mono: ui-monospace, 'Cascadia Code', Consolas, monospace; display: grid; grid-template-columns: 260px minmax(0, 1fr) 380px; height: calc(100vh - 170px); min-height: 560px; border: 1px solid var(--border-2); border-radius: 16px; overflow: hidden; background: var(--surface); }
-.ac.no-review { grid-template-columns: 260px minmax(0, 1fr); }
+.ac { --mono: ui-monospace, 'Cascadia Code', Consolas, monospace; display: grid; grid-template-columns: 272px minmax(0, 1fr) 400px; height: calc(100vh - 170px); min-height: 560px; border: 1px solid var(--border-2); border-radius: 16px; overflow: hidden; background: var(--surface); }
+.ac.no-review { grid-template-columns: 272px minmax(0, 1fr); }
 .ac .mono, .ac code, .ac pre { font-family: var(--mono); }
 .ac .grow { flex: 1; min-width: 0; }
 
@@ -20,7 +20,7 @@
 .ac-review { background: var(--surface-2); border-left: 1px solid var(--border-2); }
 
 .ac-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 8px 12px 8px 14px; border-bottom: 1px solid var(--border); font-size: 13px; }
-.ac-pane-head b { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.ac-pane-head b { font-size: 12.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text); }
 
 /* ---------- requests list ---------- */
 .ac-list-body { flex: 1; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
@@ -30,7 +30,7 @@
 .ac-item.on { background: var(--surface); border-color: var(--border-2); }
 .ac-item.on::before { content: ''; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent); }
 .ac-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 9px 10px; background: none; border: 0; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
-.ac-item-t { font-weight: 600; font-size: 13px; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ac-item-t { font-weight: 600; font-size: 13.5px; line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .ac-item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--faint); }
 .ac-item-meta small { font-size: 11px; }
 .ac-item-acts { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding: 7px 6px 0 0; }
@@ -53,7 +53,7 @@
 /* ---------- chat ---------- */
 .ac-head { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px 8px 18px; border-bottom: 1px solid var(--border); }
 .ac-head-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
-.ac-head h2 { font-size: 14.5px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-head h2 { font-size: 16px; font-weight: 700; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-head-meta { display: flex; align-items: center; gap: 8px; flex: none; }
 .ac-meter { display: flex; gap: 10px; font-size: 11.5px; color: var(--faint); white-space: nowrap; }
 .ac-meter b { color: var(--text); font-weight: 600; }
@@ -171,11 +171,12 @@
 /* ---------- review ---------- */
 .ac-review-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 16px; }
 .ac-review-foot { padding: 12px 88px 14px 14px; border-top: 1px solid var(--border); background: var(--surface-2); display: flex; flex-direction: column; gap: 6px; }
-.ac-section { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-.ac-section h4 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.ac-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 0 0; border-top: 1px solid var(--border); }
+.ac-review-body > .ac-section:first-child { padding-top: 0; border-top: 0; }
+.ac-section h4 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text); }
 .ac-section-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ac-count { padding: 0 6px; border-radius: 99px; background: var(--hover); color: var(--muted); font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; }
-.ac-note { font-size: 12.5px; color: var(--muted); margin: 0; }
+.ac-note { font-size: 13px; line-height: 1.55; color: var(--muted); margin: 0; }
 .ac-note.bad { color: var(--bad); }
 .ac-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .ac-badge { font-size: 10.5px; font-weight: 700; padding: 0 6px; border-radius: 99px; }
@@ -201,8 +202,8 @@
 .ac-diff .hunk { color: var(--muted); background: var(--accent-soft); }
 
 /* ---------- website and Git repository, above the console ---------- */
-.ac-hosting { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--border-2); border-radius: 12px; background: var(--surface-2); }
-.ac-hosting > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; font-size: 13.5px; }
+.ac-hosting { margin: 0 0 12px; padding: 8px 14px; border: 1px solid var(--border-2); border-radius: 12px; background: var(--surface-2); }
+.ac-hosting > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; font-size: 13px; min-height: 28px; }
 .ac-hosting-sum { margin-left: auto; font-weight: 500; font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; font-family: ui-monospace, Consolas, monospace; }
 .ac-hosting-body { display: grid; gap: 14px; margin-top: 12px; }
 .ac-hosting-row { display: grid; gap: 6px; }

@@ -41,6 +41,8 @@ if not defined NEEDS_UPDATE (
   goto :start
 )
 
+echo Saving your hand edits, if any, so the update can go through...
+powershell -NoProfile -Command "$files = @(git status --porcelain --untracked-files=no | ForEach-Object { $_.Substring(3).Trim() } | Where-Object { $_ -and $_ -notin @('package-lock.json','client/package-lock.json') }); if ($files.Count -gt 0) { $d = Join-Path (Get-Location) 'data\system\hand-changes'; New-Item -ItemType Directory -Force -Path $d | Out-Null; $f = Join-Path $d ((Get-Date -Format 'yyyy-MM-ddTHH-mm-ss') + '.patch'); $patch = (git diff -- $files | Out-String); [IO.File]::WriteAllText($f, $patch); git checkout -- $files; Write-Host ('Saved your hand edits to ' + $f + ' and undid them for the update.') }"
 echo Installing the latest version. This can take a few minutes if packages changed...
 node -e "require('./server/lib/update').runUpdate(process.cwd())"
 if errorlevel 1 goto :update_failed

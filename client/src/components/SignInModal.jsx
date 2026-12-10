@@ -4,6 +4,7 @@ import { API_BASE, api, probeHelper } from '../lib.js';
 import { Icon, Logo } from '../ui.jsx';
 import { CursorMark } from './Brand.jsx';
 import Pal from './Pal.jsx';
+import TermsDialog from './TermsDialog.jsx';
 import './signin.css';
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -37,6 +38,11 @@ const LOAD = [
   { key: 'tools', label: 'Tools and clouds', file: 'registry.json', icon: 'cpu', url: '/api/registry' },
   { key: 'assistant', label: 'AI assistant', file: 'assistant.skills', icon: 'sparkles', url: '/api/ai/status' },
 ];
+
+/** A guest has no Cursor, so the Cursor rows are left out of their loading screen. */
+const GUEST_LOAD = LOAD.filter((r) => !['open', 'approve', 'assistant'].includes(r.key));
+/** Checks that only the Cursor sign-in needs. A guest can come in without them. */
+const CURSOR_ONLY = ['sdk', 'cursor'];
 
 /** The command that starts Stratos allowing this website, for the person's operating system. */
 function startCommand() {
@@ -202,9 +208,9 @@ const R = 46;
 const CIRC = 2 * Math.PI * R;
 
 /** The screen shown from the moment Sign in is pressed: an orb that fills as everything loads, and the files it loads. */
-function Stage({ phase, rows, url, popupBlocked, onCancel }) {
-  const done = LOAD.filter((r) => rows[r.key] === 'ok').length;
-  const pct = Math.round((done / LOAD.length) * 100);
+function Stage({ phase, rows, url, popupBlocked, onCancel, list = LOAD }) {
+  const done = list.filter((r) => rows[r.key] === 'ok').length;
+  const pct = Math.round((done / list.length) * 100);
   const copy = {
     opening: ['Opening Cursor', 'A small window is opening so you can sign in with your Cursor account.'],
     waiting: ['Approve the sign-in', 'Finish in the Cursor window. It closes by itself and brings you back here.'],
@@ -229,7 +235,7 @@ function Stage({ phase, rows, url, popupBlocked, onCancel }) {
         </motion.div>
       </AnimatePresence>
       <ul className="su-lrows" aria-label="Loading steps">
-        {LOAD.map((r, i) => <LoadRow key={r.key} row={r} status={rows[r.key] || 'idle'} index={i} />)}
+        {list.map((r, i) => <LoadRow key={r.key} row={r} status={rows[r.key] || 'idle'} index={i} />)}
       </ul>
       {phase === 'waiting' && (
         <div className="su-wait">
@@ -259,6 +265,8 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
   const [url, setUrl] = useState('');
   const [rows, setRows] = useState({});
   const [popupBlocked, setPopupBlocked] = useState(false);
+  const [terms, setTerms] = useState(null); // 'cursor' or 'guest' while the terms popup is open
+  const [mode, setMode] = useState('cursor'); // which way is being signed in
   const [acting, setActing] = useState('');
   const [actMsg, setActMsg] = useState({});
   const token = useRef(0);
@@ -305,6 +313,8 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
   const required = steps.filter((s) => !s.optional);
   const passed = steps.filter((s) => res[s.id].status === 'ok').length;
   const ready = started && required.every((s) => res[s.id].status === 'ok');
+  // A guest does not need Cursor, so only the Cursor checks may be missing. A shared server has no guest sign-in.
+  const guestReady = started && !(info && info.hosted) && required.filter((s) => !CURSOR_ONLY.includes(s.id)).every((s) => res[s.id].status === 'ok');
   const running = steps.some((s) => res[s.id].status === 'run');
   const failed = required.filter((s) => res[s.id].status === 'bad');
   const optionalMissing = steps.filter((s) => s.optional && res[s.id].status === 'warn');
@@ -361,14 +371,14 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
   const fail = useCallback((message) => { stop(); closeTab(); setPhase('error'); setError(friendly(message)); }, []);
 
   /** Signed in: load what the workspace needs while the person watches, so it is all ready when they arrive. */
-  const done = useCallback(async (session) => {
+  const done = useCallback(async (session, list = LOAD) => {
     stop(); closeTab();
     setPhase('loading');
     mark('approve', 'ok');
     mark('session', 'run');
     await pause(650);
     mark('session', 'ok');
-    const warm = LOAD.filter((r) => r.url);
+    const warm = list.filter((r) => r.url);
     warm.forEach((r) => mark(r.key, 'run'));
     await Promise.all(warm.map((r, i) => Promise.all([
       Promise.race([api.get(r.url).catch(() => null), pause(12000)]),
@@ -393,8 +403,24 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
     }, 1500);
   }, [done, fail]);
 
+  /** Guest: no Cursor window. The terms were acknowledged, so the server opens a guest workspace straight away. */
+  const startGuest = async () => {
+    setError('');
+    setMode('guest');
+    setRows({});
+    setPhase('loading');
+    try {
+      const r = await api.post('/api/auth/guest', { acknowledged: true });
+      if (!r.signedIn) throw new Error('The guest sign-in did not start. Try again.');
+      await done(r, GUEST_LOAD);
+    } catch (e) {
+      fail(e.message);
+    }
+  };
+
   const start = async () => {
     setError('');
+    setMode('cursor');
     setRows({ open: 'run' });
     setPhase('opening');
     setPopupBlocked(false);
@@ -406,7 +432,7 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
     } catch { tab.current = null; }
     if (!tab.current) setPopupBlocked(true);
     try {
-      const r = await api.post('/api/auth/login');
+      const r = await api.post('/api/auth/login', { acknowledged: true });
       if (r.signedIn) { mark('open', 'ok'); return done(r); }
       loginId.current = r.loginId;
       setUrl(r.url || '');
@@ -466,8 +492,8 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
                     <p>This takes a few seconds. You do not need to do anything else.</p>
                   </div>
                 </header>
-                <Stage phase={phase} rows={rows} url={url} popupBlocked={popupBlocked} onCancel={cancel} />
-                <p className="su-foot"><Icon name="lock" size={13} />Stratos never sees your Cursor password. Only your account can open your reports.</p>
+                <Stage phase={phase} rows={rows} url={url} popupBlocked={popupBlocked} onCancel={cancel} list={mode === 'guest' ? GUEST_LOAD : LOAD} />
+                <p className="su-foot"><Icon name="lock" size={13} />{mode === 'guest' ? 'As a guest you add your own Salesforce orgs. Nothing is sent to Cursor.' : 'Stratos never sees your Cursor password. Only your account can open your reports.'}</p>
               </motion.div>
             ) : (
               <motion.div key="checks" className="su-split" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
@@ -488,13 +514,23 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
                     </div>
                     <div className="su-count">{passed} of {steps.length} passed</div>
                     <div className="su-actions">
-                      {ready ? (
+                      {ready || guestReady ? (
                         <>
-                          <motion.button type="button" className="su-btn go" onClick={start} disabled={blocked} whileTap={{ scale: 0.985 }}>
+                          <motion.button type="button" className="su-btn go" onClick={() => setTerms('cursor')} disabled={blocked || !ready} title={ready ? undefined : 'The Cursor checks have not passed yet. Fix them, or continue as a guest.'} whileTap={{ scale: 0.985 }}>
                             <CursorMark />
                             <span>Sign in with Cursor</span>
                             <Icon name="arrowRight" size={17} />
                           </motion.button>
+                          {guestReady && (
+                            <>
+                              <div className="su-or"><span>or</span></div>
+                              <motion.button type="button" className="su-btn alt" onClick={() => setTerms('guest')} whileTap={{ scale: 0.985 }}>
+                                <Icon name="user" size={17} />
+                                <span>Continue as guest</span>
+                              </motion.button>
+                              <p className="su-guest-note">Guests have no AI and add their own Salesforce orgs.</p>
+                            </>
+                          )}
                           <button type="button" className="su-link" onClick={() => run(0)} disabled={running || !!acting}><Icon name="refresh" size={13} />Validate again</button>
                         </>
                       ) : (
@@ -510,7 +546,7 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
                     <div className="su-note bad" role="alert">
                       <Icon name="alert" size={16} />
                       <span><b>The sign-in did not finish.</b> {error}</span>
-                      <button type="button" onClick={start}>Try again</button>
+                      <button type="button" onClick={mode === 'guest' ? startGuest : start}>Try again</button>
                     </div>
                   )}
 
@@ -564,6 +600,9 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
             )}
           </AnimatePresence>
         </motion.div>
+        <AnimatePresence>
+          {terms && <TermsDialog key={terms} mode={terms} onCancel={() => setTerms(null)} onAccept={() => { const m = terms; setTerms(null); if (m === 'guest') startGuest(); else start(); }} />}
+        </AnimatePresence>
       </motion.div>
     </MotionConfig>
   );

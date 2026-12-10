@@ -1,6 +1,7 @@
 'use strict';
 // Cursor-powered assistant. Uses the Cursor SDK (optional dependency) with no built-in tools,
-// so the model can only answer in text: it never reads files or runs commands on this machine.
+// so the model can only answer in text: it never reads files or runs commands on this machine. The one thing it can
+// ask for is a read-only look at the selected org's data, run by Stratos (see runTool below).
 // Each signed-in person talks to Cursor with their own key (taken from their Cursor sign-in), so usage and
 // conversations never mix between people. The key lives in the sign-in session in memory only.
 const fs = require('fs');
@@ -33,18 +34,22 @@ function keyOpt(session) { return session && session.apiKey ? { apiKey: session.
 function requireUser() {
   const u = ctx.user();
   if (!u) throw Object.assign(new Error('Sign in with Cursor to use the assistant.'), { status: 401, code: 'auth' });
+  // A guest has no Cursor account. This is not an expired sign-in (code 'auth' would send them to the login page).
+  if (u.guest) throw Object.assign(new Error('Sign in with Cursor to use the AI features. As a guest you can use everything else.'), { status: 403, code: 'cursor' });
   return u;
 }
 
 /** Assistant state for the signed-in user. Being signed in to Stratos means being signed in to Cursor. */
 async function status() {
   const s = loadSdk();
-  if (!s) return { sdk: false, reason: 'The Cursor SDK is not installed. Run: npm install', detail: sdkError };
   const u = ctx.user();
+  if (u && u.guest) return { sdk: !!s, connected: false, guest: true, via: null, email: null };
+  if (!s) return { sdk: false, reason: 'The Cursor SDK is not installed. Run: npm install', detail: sdkError };
   return {
     sdk: true,
     version: sdkVersion(),
-    connected: !!u,
+    connected: !!u && !u.guest,
+    guest: !!(u && u.guest),
     admin: !!(u && u.admin),
     via: u ? (u.admin ? 'Admin sign-in (uses the Cursor sign-in stored on this computer, if any)' : 'Cursor sign-in') : null,
     email: u ? u.email : null,
@@ -56,7 +61,7 @@ const modelCache = new Map();
 async function models() {
   const s = loadSdk();
   const u = ctx.user();
-  if (!s || !u) return [];
+  if (!s || !u || u.guest) return [];
   const hit = modelCache.get(u.id);
   if (hit && Date.now() - hit.at < 60 * 60 * 1000) return hit.list;
   const list = (await s.Cursor.models.list(keyOpt(u)).catch((e) => { throw expired(e); })).map((m) => ({ id: m.id, name: m.displayName || m.name || m.id }));
@@ -113,7 +118,8 @@ setInterval(async () => {
 
 // Replies are shown as rich Markdown (headings, bold, lists, tables, code) with clickable follow-up ideas.
 const PREAMBLE = [
-  'You are Stratos AI, a friendly, sharp Salesforce delivery assistant inside Stratos, used by developers, admins, architects, managers and directors. You have no tools: answer from knowledge and the context given.',
+  'You are Stratos AI, a friendly, sharp Salesforce delivery assistant inside Stratos, used by developers, admins, architects, managers and directors. You have no tools of your own: answer from knowledge and the context given.',
+  'You CAN read data from the org the user has selected, read only. When the user asks for records, counts or field names from their org, reply with ONLY one marker line, for example [[soql: SELECT Id, Name FROM Account LIMIT 10]], or [[describe: Account]] to learn an object\'s real field names, and nothing else. Stratos runs it in their org and sends you the result, and then you answer from it (a table works well). Use real API names, never invent a field (describe first when unsure), keep LIMIT at 50 or less unless asked, and only read what the user asked for. Never say you cannot access the org: if you need data, request it this way. Never write anything to the org.',
   'Write Markdown that is quick to scan.',
   'Open with a short, direct answer or a warm one-line acknowledgement, and talk like a helpful colleague (say "you"), never like a manual.',
   'Put **bold** titles on their own line for each part of the answer (or ## headings for longer answers), and bold the key terms that must not be missed.',
@@ -130,6 +136,71 @@ const PREAMBLE_PLAIN = [
   'Prefer Salesforce best practice (bulkified Apex, Flow over legacy automation, least-privilege access). Say so when you are unsure.',
 ].join(' ');
 
+// ---- Reading org data for the assistant ----
+// The assistant has no tools of its own. When someone asks for records, it replies with a marker line such as
+// [[soql: SELECT Id, Name FROM Account LIMIT 10]] or [[describe: Account]]. Stratos runs that read-only request in the
+// person's selected org (through the same access rules as every other page), hides the marker from the chat, and sends
+// the result back so the assistant can answer. Nothing is ever written to the org.
+const TOOL_RE = /\[\[\s*(soql|describe)\s*:([\s\S]*?)\]\]/i;
+const TOOL_START = /^\[\[\s*(soql|describe)\s*:/i;
+const MAX_TOOL_ROUNDS = 3;
+const MAX_ROWS = 100;
+const MAX_CHARS = 7000;
+
+/** Passes text through but keeps back any [[soql: ...]] or [[describe: ...]] marker, so people never see it. */
+function holdTools(emit) {
+  let buf = '';
+  const push = (t) => {
+    buf += t;
+    for (;;) {
+      const i = buf.indexOf('[[');
+      if (i < 0) { const keep = buf.endsWith('[') ? 1 : 0; emit(buf.slice(0, buf.length - keep)); buf = buf.slice(buf.length - keep); return; }
+      if (i > 0) { emit(buf.slice(0, i)); buf = buf.slice(i); }
+      const end = buf.indexOf(']]');
+      if (end < 0) { if (buf.length > 4000) { emit(buf); buf = ''; } return; }
+      const marker = buf.slice(0, end + 2);
+      buf = buf.slice(end + 2);
+      if (!TOOL_START.test(marker)) emit(marker);
+    }
+  };
+  const flush = () => { if (buf && !TOOL_START.test(buf)) emit(buf); buf = ''; };
+  return { push, flush };
+}
+
+const stripAttributes = (v) => {
+  if (Array.isArray(v)) return v.map(stripAttributes);
+  if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) if (k !== 'attributes') o[k] = stripAttributes(x); return o; }
+  return v;
+};
+
+/** Runs one read-only request for the assistant and returns the text to send back. Problems come back as text too, so the assistant can fix its query. */
+async function runTool(org, kind, arg) {
+  if (!org) return 'No org is connected, so nothing could be read. Tell the user to connect an org on the Connected orgs page.';
+  const sf = require('./sf');
+  try {
+    const c = await sf.getConn(org);
+    const where = c.alias || c.username;
+    if (kind === 'describe') {
+      const name = String(arg).trim().replace(/[^\w]/g, '');
+      if (!name) return 'The describe request had no object name.';
+      const d = await sf.describe(c, name);
+      const fields = (d.fields || []).slice(0, 250).map((f) => `${f.name} (${f.type}${f.referenceTo && f.referenceTo.length ? ` to ${f.referenceTo.join('/')}` : ''})`);
+      return `Fields of ${d.name} in ${where} (${(d.fields || []).length} in all${(d.fields || []).length > 250 ? ', first 250 shown' : ''}): ${fields.join(', ')}`.slice(0, MAX_CHARS);
+    }
+    let q = String(arg).trim().replace(/;+\s*$/, '');
+    if (!/^select\s/i.test(q) || q.includes(';')) return 'Only a single read-only SELECT query can be run. Nothing was run.';
+    if (!/\blimit\s+\d+\s*$/i.test(q)) q += ' LIMIT 50';
+    const records = await sf.query(c, q, { max: 200 });
+    const rows = records.slice(0, MAX_ROWS).map(stripAttributes);
+    let json = JSON.stringify(rows);
+    let shown = rows.length;
+    while (json.length > MAX_CHARS && shown > 1) { shown = Math.ceil(shown / 2); json = JSON.stringify(rows.slice(0, shown)); }
+    return `Query run in ${where}: ${q}\n${records.length} record(s) returned${shown < records.length ? `, first ${shown} shown` : ''}.\n${json}`;
+  } catch (e) {
+    return `That could not be read from the org: ${String(e.message || e).slice(0, 400)}. If a field or object name was wrong, look it up with [[describe: ObjectName]] and try again, otherwise explain the problem to the user.`;
+  }
+}
+
 /** Turns an authentication failure into a message people can act on. */
 function expired(e) {
   if (!/unauthor|unauthenticated|401|api key|expired|invalid token|permission denied/i.test(e.message)) return e;
@@ -142,10 +213,10 @@ function expired(e) {
 /**
  * Sends a message and streams text back through `onText`. Resolves with { text, usage, durationMs, model }.
  */
-async function chat({ conversationId, message, context, model, plain }, onText) {
+async function chat({ conversationId, message, context, model, plain, org }, onText, onEvent) {
+  const user = requireUser();
   const s = loadSdk();
   if (!s) throw new Error('The Cursor SDK is not installed. Run: npm install');
-  const user = requireUser();
   if (!message || !String(message).trim()) throw new Error('Message is empty');
   fs.mkdirSync(WORKSPACE, { recursive: true });
   const id = String(conversationId || `c${Date.now().toString(36)}`).replace(/[^\w-]/g, '').slice(0, 40) || `c${Date.now().toString(36)}`;
@@ -161,29 +232,48 @@ async function chat({ conversationId, message, context, model, plain }, onText) 
   c.last = Date.now();
   const parts = [];
   if (c.turns === 0) parts.push(plain ? PREAMBLE_PLAIN : PREAMBLE);
+  // Which org "my org" means. Said again only when it changes, so the model never has to guess.
+  const orgKey = !plain && org ? String(org) : '';
+  if (orgKey && c.org !== orgKey) { parts.push(`The org the user has selected in Stratos: ${orgKey}. Queries you request run in this org.`); c.org = orgKey; }
+  if (!orgKey && !plain && c.turns === 0) parts.push('The user has no org connected right now, so you cannot read records. If they ask for records, tell them to connect one on the Connected orgs page.');
   if (context) parts.push(`Context from the hub:\n${String(context).slice(0, 4000)}`);
   parts.push(c.turns === 0 || context ? `User: ${message}` : message);
   c.turns += 1;
 
   const started = Date.now();
-  let streamed = '';
-  let result;
+  let visible = '';
+  const emit = (t) => { if (t) { visible += t; onText(t); } };
+  const usage = {};
+  let last;
+  let outgoing = parts.join('\n\n');
   try {
-    const run = await c.agent.send(parts.join('\n\n'));
-    for await (const ev of run.stream()) {
-      if (ev.type === 'assistant') {
-        for (const b of ev.message.content) if (b.type === 'text' && b.text) { streamed += b.text; onText(b.text); }
+    // The assistant may ask for org data (a read-only query) a few times before it answers.
+    for (let round = 0; ; round += 1) {
+      const hold = holdTools(emit);
+      let streamed = '';
+      const run = await c.agent.send(outgoing);
+      for await (const ev of run.stream()) {
+        if (ev.type === 'assistant') {
+          for (const b of ev.message.content) if (b.type === 'text' && b.text) { streamed += b.text; hold.push(b.text); }
+        }
       }
+      last = await run.wait();
+      hold.flush();
+      if (last.status === 'error') throw new Error((last.error && last.error.message) || 'The assistant run failed');
+      for (const [k, v] of Object.entries(last.usage || {})) if (typeof v === 'number') usage[k] = (usage[k] || 0) + v;
+      const call = plain ? null : TOOL_RE.exec(last.result || streamed);
+      if (!call || round > MAX_TOOL_ROUNDS) break;
+      if (onEvent) onEvent({ type: 'status', text: call[1].toLowerCase() === 'describe' ? `Looking up the fields of ${call[2].trim()}…` : 'Reading records from your org…' });
+      const answer = await runTool(orgKey, call[1].toLowerCase(), call[2]);
+      if (visible.trim() && !/\s$/.test(visible)) emit('\n\n');
+      outgoing = `Result from Stratos:\n${answer}\n\n${round >= MAX_TOOL_ROUNDS ? 'Answer the user now with what you have. Do not request more data.' : 'Now answer the user from this result (a short table works well), or request one more query if you really need it.'}`;
     }
-    result = await run.wait();
   } catch (e) {
     throw expired(e);
   }
-  if (result.status === 'error') throw expired(new Error((result.error && result.error.message) || 'The assistant run failed'));
-  const usage = result.usage || null;
-  const entry = { at: new Date().toISOString(), conversationId: id, model: modelId, durationMs: result.durationMs || Date.now() - started, usage, preview: String(message).slice(0, 80) };
+  const entry = { at: new Date().toISOString(), conversationId: id, model: modelId, durationMs: (last && last.durationMs) || Date.now() - started, usage: Object.keys(usage).length ? usage : null, preview: String(message).slice(0, 80) };
   recordUsage(entry);
-  return { conversationId: id, text: result.result || streamed, usage, durationMs: entry.durationMs, model: modelId };
+  return { conversationId: id, text: visible, usage: entry.usage, durationMs: entry.durationMs, model: modelId };
 }
 
 /** One-shot JSON helper for tools (e.g. story sizing refinement). */
@@ -194,4 +284,4 @@ async function ask(prompt, { model } = {}) {
   return { ...r, text: r.text || text };
 }
 
-module.exports = { status, models, skills, chat, ask, closeChat, closeAllChats, readUsage, recordUsage, loadSdk, resetSdk, keyOpt, DEFAULT_MODEL };
+module.exports = { holdTools, runTool, status, models, skills, chat, ask, closeChat, closeAllChats, readUsage, recordUsage, loadSdk, resetSdk, keyOpt, DEFAULT_MODEL };

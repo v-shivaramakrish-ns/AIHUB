@@ -1,6 +1,7 @@
 'use strict';
-// Sign-in with Cursor. The only way into Stratos is a Cursor account: the browser sign-in is done by the Cursor SDK,
-// the name and email shown in the app come from that account, and the Cursor key stays in server memory.
+// Sign-in with Cursor, or as a guest. The browser sign-in is done by the Cursor SDK, the name and email shown in the app
+// come from that account, and the Cursor key stays in server memory. A guest (personal computers only) has no Cursor
+// account, so no AI, and sees only the Salesforce orgs they log in to themselves.
 //
 // Two ways to run:
 //   local   (default)  127.0.0.1 only. The Cursor SDK keeps the sign-in in the user's own profile, so it survives restarts.
@@ -131,7 +132,7 @@ const cookieFor = (req, sid) => `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=La
 const clearCookie = (req) => `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureReq(req) ? '; Secure' : ''}`;
 
 /** What the browser may know about a session. Never includes the key. */
-const publicUser = (s) => ({ id: s.id, name: s.name, email: s.email, admin: !!s.admin, profile: s.profile || 'Developer' });
+const publicUser = (s) => ({ id: s.id, name: s.name, email: s.email, admin: !!s.admin, guest: !!s.guest, profile: s.guest ? 'Guest' : s.profile || 'Developer' });
 /** True only for people the users sheet marks Admin. The password sign-in (`admin`) is a separate thing and does not count. */
 const isAdminProfile = (s) => !!s && s.profile === 'Admin';
 /**
@@ -139,7 +140,21 @@ const isAdminProfile = (s) => !!s && s.profile === 'Admin';
  * connected yet and nobody can be marked Admin. Set STRATOS_ADMIN_GATE=1 to require the Admin profile again. The console
  * is never offered on a hosted server, whatever this says.
  */
-const canUseAdminConsole = (s) => !!s && (!truthy(process.env.STRATOS_ADMIN_GATE) || isAdminProfile(s));
+const canUseAdminConsole = (s) => !!s && !s.guest && (!truthy(process.env.STRATOS_ADMIN_GATE) || isAdminProfile(s));
+
+// ---------- sign in as a guest (no Cursor) ----------
+/**
+ * A guest has no Cursor account: no AI, and no Salesforce logins other than the ones they add themselves. They get a
+ * workspace of their own on this computer. A shared (hosted) server never offers it, because it has an allow list.
+ */
+function guestLogin(cfg = config) {
+  if (cfg.hosted) throw Object.assign(new Error('Guest sign-in is not available on a shared server. Sign in with Cursor.'), { status: 403 });
+  const s = create({ email: null, first: 'Guest', cursorUserId: 'guest' });
+  s.id = 'uguest';
+  s.guest = true;
+  s.profile = 'Guest';
+  return s;
+}
 
 // ---------- sign in as admin (no Cursor) ----------
 const adminFails = new Map();
@@ -275,7 +290,7 @@ async function logout(session) {
   await ai.closeAllChats(session.id).catch(() => {});
   const sdk = ai.loadSdk();
   // On a personal computer, signing out also forgets the stored Cursor sign-in, so the next visit starts from the login screen.
-  if (!config.hosted && sdk && !session.admin) { try { await sdk.Cursor.auth.logout(); } catch { /* nothing stored */ } }
+  if (!config.hosted && sdk && !session.admin && !session.guest) { try { await sdk.Cursor.auth.logout(); } catch { /* nothing stored */ } }
 }
 
 // ---------- request checks ----------
@@ -303,5 +318,5 @@ function hostOk(req) {
 
 module.exports = {
   config, buildConfig, isAllowed, orgVisible, nameFromEmail, displayName, userIdFor,
-  create, fromRequest, publicUser, isAdminProfile, canUseAdminConsole, cookieFor, clearCookie, startLogin, pollLogin, cancelLogin, logout, adminLogin, originOk, corsOrigin, hostOk, reachCursor,
+  create, fromRequest, publicUser, isAdminProfile, canUseAdminConsole, cookieFor, clearCookie, startLogin, pollLogin, cancelLogin, logout, adminLogin, guestLogin, originOk, corsOrigin, hostOk, reachCursor,
 };

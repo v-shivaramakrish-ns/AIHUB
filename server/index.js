@@ -108,14 +108,15 @@ store.onRunSaved((run) => sharepoint.mirrorRun(run, (r) => { const build = repor
 const publicInfo = () => ({ name: 'Stratos', version: pkg.version, hosted: HOSTED, accessConfigured: auth.config.accessConfigured, adminLogin: auth.config.adminLogin, adminPassword: !!process.env.STRATOS_ADMIN_PASSWORD });
 /** Finishes a sign-in: starts the session cookie and, on a personal computer, adopts data saved before sign-in existed. */
 async function openSession(req, res, session) {
-  if (!HOSTED && !session.admin) store.adoptLegacyData(session.id);
+  if (!HOSTED && !session.admin && !session.guest) store.adoptLegacyData(session.id);
   // The users sheet gives the profile: Developer for everyone, Admin only where the owner changed the row by hand.
-  // recordLogin never throws and gives up after a few seconds, so a broken flow cannot block sign-in.
-  const login = await flows.recordLogin(auth.publicUser(session));
+  // recordLogin never throws and gives up after a few seconds, so a broken flow cannot block sign-in. A guest has no
+  // account to look up.
+  const login = session.guest ? { profile: 'Guest', source: 'guest', configured: false } : await flows.recordLogin(auth.publicUser(session));
   session.profile = login.profile;
   session.profileSource = login.source; // 'sheet', 'remembered' or 'default'
   session.loginFlow = login.configured; // whether the login flow is set up at all
-  ctx.run(session, () => store.log('signed-in', { via: session.admin ? 'admin' : 'cursor', profile: session.profile, profileFrom: login.source }));
+  ctx.run(session, () => store.log('signed-in', { via: session.admin ? 'admin' : session.guest ? 'guest' : 'cursor', profile: session.profile, profileFrom: login.source, terms: session.terms || null }));
   // A website on another address cannot keep this server's cookie, so it is given the session to send as a bearer token.
   if (auth.corsOrigin(req)) return { ...publicInfo(), signedIn: true, user: auth.publicUser(session), token: session.sid };
   res.setHeader('Set-Cookie', auth.cookieFor(req, session.sid));
@@ -129,9 +130,17 @@ route('GET', '/api/auth/session', async ({ req }) => {
 route('GET', '/api/auth/checks/:id', async ({ params }) => precheck.run(params.id, { tools }), { public: true });
 // The one-click fix for a missing Cursor SDK. It only runs when the SDK is really missing (see precheck.installSdk).
 route('POST', '/api/auth/fix/install-sdk', async () => precheck.installSdk(), { public: true });
-route('POST', '/api/auth/login', async ({ req, res }) => {
+// The version of the terms people acknowledge before signing in. Raise it when the terms change.
+const TERMS_VERSION = '2026-12';
+route('POST', '/api/auth/guest', async ({ req, res, body }) => {
+  if (!body || body.acknowledged !== true) throw Object.assign(new Error('Read the terms and tick the box to continue.'), { status: 400 });
+  const session = auth.guestLogin();
+  session.terms = { version: TERMS_VERSION, mode: 'guest', at: new Date().toISOString() };
+  return openSession(req, res, session);
+}, { public: true });
+route('POST', '/api/auth/login', async ({ req, res, body }) => {
   const r = await auth.startLogin();
-  if (r.done) return openSession(req, res, r.session);
+  if (r.done) { r.session.terms = { version: TERMS_VERSION, mode: 'cursor', acknowledged: !!(body && body.acknowledged), at: new Date().toISOString() }; return openSession(req, res, r.session); }
   return { ...publicInfo(), signedIn: false, loginId: r.id, url: r.url };
 }, { public: true });
 route('GET', '/api/auth/login/:id', async ({ req, res, params }) => {
@@ -150,7 +159,7 @@ route('POST', '/api/auth/logout', async ({ req, res }) => {
 route('GET', '/api/health', async () => {
   const s = store.getSettings();
   const u = ctx.user();
-  return { ok: true, name: 'Stratos', version: pkg.version, node: process.version, hosted: HOSTED, adminConsole: !HOSTED && auth.canUseAdminConsole(u), profile: u.profile || 'Developer', profileSource: u.profileSource || 'default', loginFlow: !!u.loginFlow, user: u.name, email: u.email, preferences: s.preferences, notifications: s.notifications, aiModel: s.aiModel || ai.DEFAULT_MODEL, tools: Object.keys(tools) };
+  return { ok: true, name: 'Stratos', version: pkg.version, node: process.version, hosted: HOSTED, adminConsole: !HOSTED && auth.canUseAdminConsole(u), guest: !!u.guest, profile: u.profile || 'Developer', profileSource: u.profileSource || 'default', loginFlow: !!u.loginFlow, user: u.name, email: u.email, preferences: s.preferences, notifications: s.notifications, aiModel: s.aiModel || ai.DEFAULT_MODEL, tools: Object.keys(tools) };
 });
 // ---------- ideas and feedback (everyone's go to data/system/ideas.jsonl so the owner can read them) ----------
 const IDEA_CATEGORIES = ['High Value', 'Good to Have', 'Nice to Have', 'Exploratory Idea'];
@@ -240,7 +249,9 @@ const orgVisible = (o) => auth.orgVisible(o);
 
 // Hosted: a person can only reach orgs they connected in their own workspace (and that the administrator allows).
 sf.setGuard((username, key) => {
-  if (!HOSTED || !ctx.user()) return;
+  const who = ctx.user();
+  // A guest, like a hosted person, only reaches orgs they connected themselves.
+  if (!who || (!HOSTED && !who.guest)) return;
   const known = (sf.cachedOrgs() || []).find((o) => o.username === username);
   const denied = !store.getSettings().connectedOrgs.includes(username) || (known && !orgVisible(known));
   if (denied) throw Object.assign(new Error(`The org "${key}" is not connected to your workspace. Connect it on the Connected orgs page first.`), { status: 403 });
@@ -258,11 +269,15 @@ async function orgsWithState(refresh) {
   if (pending.length !== s.pendingAliases.length) store.saveSettings({ connectedOrgs: [...connected], pendingAliases: pending });
   await sf.checkStatus([...connected], refresh);
   const fresh = (await sf.listOrgs(false)).filter(orgVisible);
-  return fresh.map((o) => ({ ...o, connected: connected.has(o.username), status: connected.has(o.username) ? o.status : 'In CLI' }));
+  const all = fresh.map((o) => ({ ...o, connected: connected.has(o.username), status: connected.has(o.username) ? o.status : 'In CLI' }));
+  // A guest does not see the other logins stored on this computer, only the orgs they logged in to themselves.
+  const u = ctx.user();
+  return u && u.guest ? all.filter((o) => o.connected) : all;
 }
 
 route('GET', '/api/orgs', async ({ query }) => orgsWithState(query.get('refresh') === '1'));
 route('POST', '/api/orgs/connect', async ({ body }) => {
+  if (ctx.user() && ctx.user().guest) throw Object.assign(new Error('As a guest you log in to your own orgs on the Connections page. Other logins on this computer are not available.'), { status: 403 });
   const known = (await sf.listOrgs()).find((o) => o.username === body.username) || (await sf.listOrgs(true)).find((o) => o.username === body.username);
   if (!known || !orgVisible(known)) throw Object.assign(new Error('That org is not available on this server.'), { status: 403 });
   const s = store.getSettings();
@@ -362,6 +377,15 @@ route('GET', '/api/orgs/:org/ping', async ({ params }) => {
 });
 route('POST', '/api/orgs/login', async ({ body }) => {
   if (HOSTED) throw Object.assign(new Error('Orgs cannot be logged in from the browser on a hosted server. Ask the administrator to run sf org login web on the server, then connect the org here.'), { status: 400 });
+  const who = ctx.user();
+  if (who && who.guest) {
+    // A guest names the org and logs in to it. A name that already belongs to a login on this computer is refused, so a
+    // guest can never end up holding someone else's login.
+    const alias = String(body.alias || '').trim();
+    if (!alias) throw Object.assign(new Error('Give the org a short name, for example my-sandbox.'), { status: 400 });
+    const mine = store.getSettings().connectedOrgs;
+    if ((await sf.listOrgs(true)).some((o) => (o.alias === alias || o.username === alias) && !mine.includes(o.username))) throw Object.assign(new Error(`The name "${alias}" is already used by a login on this computer. Choose another name.`), { status: 400 });
+  }
   sf.startLogin({ alias: body.alias, instanceUrl: body.instanceUrl });
   if (body.alias) {
     const s = store.getSettings();
@@ -461,7 +485,9 @@ route('POST', '/api/ai/chat', async ({ body, res }) => {
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
   const write = (o) => res.write(`${JSON.stringify(o)}\n`);
   try {
-    const r = await ai.chat({ conversationId: body.conversationId, message: body.message, context: body.context, model: body.model || store.getSettings().aiModel }, (text) => write({ type: 'text', text }));
+    // "My org" is the org picked in the page; with none picked, the first org connected in this workspace.
+    const org = String(body.org || '') || (store.getSettings().connectedOrgs || [])[0] || '';
+    const r = await ai.chat({ conversationId: body.conversationId, message: body.message, context: body.context, model: body.model || store.getSettings().aiModel, org }, (text) => write({ type: 'text', text }), write);
     write({ type: 'done', ...r });
   } catch (e) {
     write({ type: 'error', error: e.message });

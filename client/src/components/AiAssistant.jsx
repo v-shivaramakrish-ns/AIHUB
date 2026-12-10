@@ -42,7 +42,7 @@ function greeting() {
 const Avatar = () => <span className="aip-avatar"><Pal name="einstein" face size={28} fallback={<Icon name="sparkles" size={14} stroke={2.2} />} /></span>;
 
 export default function AiAssistant() {
-  const { aiOpen, setAiOpen, aiDraft, setAiDraft, aiContext, health, saveSettings, toast } = useApp();
+  const { aiOpen, setAiOpen, aiDraft, setAiDraft, aiContext, health, saveSettings, toast, org, signOut } = useApp();
   const [status, setStatus] = useState(null);
   const [skills, setSkills] = useState([]);
   const [models, setModels] = useState([]);
@@ -92,8 +92,9 @@ export default function AiAssistant() {
     setBusy(true);
     const patch = (fn) => setMsgs((m) => { const c = [...m]; c[c.length - 1] = fn(c[c.length - 1]); return c; });
     try {
-      await stream('/api/ai/chat', { conversationId: conv.current, message: prompt, context, model }, (ev) => {
-        if (ev.type === 'text') patch((b) => ({ ...b, text: b.text + ev.text }));
+      await stream('/api/ai/chat', { conversationId: conv.current, message: prompt, context, model, org }, (ev) => {
+        if (ev.type === 'status') patch((b) => ({ ...b, status: ev.text }));
+        else if (ev.type === 'text') patch((b) => ({ ...b, text: b.text + ev.text }));
         else if (ev.type === 'done') { conv.current = ev.conversationId; patch((b) => ({ ...b, text: ev.text || b.text, pending: false, tokens: tokensOf(ev.usage), ms: ev.durationMs, model: ev.model })); }
         else if (ev.type === 'error') patch(() => ({ role: 'err', text: ev.error }));
       });
@@ -103,7 +104,7 @@ export default function AiAssistant() {
       setBusy(false);
       window.dispatchEvent(new Event('hub:ai'));
     }
-  }, [busy, skill, withContext, aiContext, model]);
+  }, [busy, skill, withContext, aiContext, model, org]);
 
   useEffect(() => {
     if (!aiDraft || !aiOpen || !status) return;
@@ -156,7 +157,11 @@ export default function AiAssistant() {
         <span className="aip-head-pal"><Pal name="einstein" face size={38} fallback={<Icon name="sparkles" size={18} stroke={2.2} />} /></span>
         <div className="aip-title">
           <b>Stratos AI</b>
-          <span><i className={connected ? 'on' : ''} />{connected ? `Cursor · ${model}` : 'Powered by Cursor'}{used ? ` · ${used.toLocaleString()} tokens` : ''}</span>
+          <span title={connected ? `Cursor · ${model}${used ? ` · ${used.toLocaleString()} tokens used in this chat` : ''}` : undefined}>
+            <i className={connected ? 'on' : ''} />
+            <em className="aip-sub">{connected ? `Cursor · ${model}` : status && status.guest ? 'Guest · AI is off' : 'Powered by Cursor'}</em>
+            {used ? <em className="aip-tok">{used >= 10000 ? `${(used / 1000).toFixed(1)}k` : used.toLocaleString()} tokens</em> : null}
+          </span>
         </div>
         <button className="aip-ib" title="New chat" onClick={newChat}><Icon name="plus" size={17} /></button>
         <button className="aip-ib" title={wide ? 'Smaller' : 'Larger'} onClick={() => setWide((w) => !w)}><Icon name={wide ? 'chevsRight' : 'chevsLeft'} size={17} /></button>
@@ -166,8 +171,16 @@ export default function AiAssistant() {
 
       <div className="aip-body" ref={body} onScroll={onScroll}>
         {!status && <div className="aip-status">Checking your Cursor connection…</div>}
-        {status && !status.sdk && <div className="aip-alert">The Cursor SDK is not installed. In the Stratos folder run <code>npm install</code>, then restart the server.</div>}
-        {status && status.sdk && !status.connected && <div className="aip-alert">Your Cursor sign-in is no longer active. Use Sign out in the profile menu, then sign in again.</div>}
+        {status && status.guest && (
+          <div className="aip-guest">
+            <Pal name="einstein" size={92} fallback={<span className="aip-hero-ic"><Icon name="sparkles" size={34} /></span>} />
+            <h3>Sign in with Cursor to use AI</h3>
+            <p>You are using Stratos as a guest, and the assistant runs on your Cursor account. Everything else works as a guest. Sign in with Cursor whenever you want the AI features.</p>
+            <button type="button" className="aip-guest-btn" onClick={() => { setAiOpen(false); signOut(); }}><Icon name="logout" size={15} />Sign out and sign in with Cursor</button>
+          </div>
+        )}
+        {status && !status.guest && !status.sdk && <div className="aip-alert">The Cursor SDK is not installed. In the Stratos folder run <code>npm install</code>, then restart the server.</div>}
+        {status && !status.guest && status.sdk && !status.connected && <div className="aip-alert">Your Cursor sign-in is no longer active. Use Sign out in the profile menu, then sign in again.</div>}
 
         {connected && !msgs.length && (
           <div className="aip-empty">
@@ -226,7 +239,7 @@ export default function AiAssistant() {
               <Avatar />
               <div className="aip-col">
                 <div className="aip-bubble bot">
-                  {m.pending && !shown ? <span className="aip-typing"><i /><i /><i /><em>Thinking</em></span> : <Markdown text={shown} />}
+                  {m.pending && !shown ? <span className="aip-typing"><i /><i /><i /><em>{m.status || 'Thinking'}</em></span> : <Markdown text={shown} />}
                   {m.pending && shown && <span className="aip-caret" />}
                 </div>
                 {!m.pending && (

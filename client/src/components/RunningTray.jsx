@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { JOB_LABEL, jobLink, navigate, timeAgo, useDismiss, useRunning } from '../lib.js';
-import { Icon } from '../ui.jsx';
+import { JOB_LABEL, api, jobLink, navigate, timeAgo, useDismiss, useRunning } from '../lib.js';
+import { Button, Icon } from '../ui.jsx';
 
 /** The job's current step and percentage, for a one-line status. */
 export function jobNow(j) {
@@ -21,25 +21,39 @@ export default function RunningTray() {
   const ref = useRef(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(ref, open, close);
-  const n = running.length + pending.length;
-  if (!n) return null;
+  // Jobs the person just cancelled disappear at once; the server list catches up a moment later.
+  const [stopped, setStopped] = useState(() => new Set());
+  const [stopping, setStopping] = useState('');
+  const live = running.filter((j) => !stopped.has(j.id));
+  const n = live.length + pending.length;
   const go = (p) => { setOpen(false); navigate(p); };
+  const stop = async (j) => {
+    setStopping(j.id);
+    try {
+      await api.post(`/api/jobs/${j.id}/cancel`);
+      setStopped((s) => new Set(s).add(j.id));
+    } catch { /* the list below shows the job again if it could not be stopped */ } finally { setStopping(''); }
+  };
+  if (!n) return null;
   return (
     <div className="tray-anchor" ref={ref}>
-      <button className="tray-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Things still running in the background">
-        <span className="spin" />{n} running
+      <button className="tray-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Work Stratos is doing in the background. Open it to see progress or cancel">
+        <span className="spin" />{n} Active {n === 1 ? 'Job' : 'Jobs'}
       </button>
       {open && (
         <div className="tray-pop" role="menu">
-          <div className="tray-head"><span>Running now</span><a href="#/activity" onClick={() => setOpen(false)} className="small">All activity</a></div>
-          {running.map((j) => {
+          <div className="tray-head"><span>Active {n === 1 ? 'job' : 'jobs'}</span><a href="#/activity" onClick={() => setOpen(false)} className="small">All activity</a></div>
+          {live.map((j) => {
             const now = jobNow(j);
             return (
-              <button key={j.id} className="tray-item" onClick={() => go(jobLink(j))}>
-                <div className="t">{j.title || JOB_LABEL[j.kind] || j.kind}</div>
-                <div className="s">{JOB_LABEL[j.kind] || j.kind} · step {now.step}: {now.label}{now.detail ? ` · ${now.detail}` : ''}</div>
-                <div className="bar"><i style={{ width: `${now.pct}%`, background: 'var(--accent)', transition: 'width .6s' }} /></div>
-              </button>
+              <div key={j.id} className="tray-item">
+                <button type="button" className="tray-go" onClick={() => go(jobLink(j))}>
+                  <div className="t">{j.title || JOB_LABEL[j.kind] || j.kind}</div>
+                  <div className="s">{JOB_LABEL[j.kind] || j.kind} · step {now.step}: {now.label}{now.detail ? ` · ${now.detail}` : ''}</div>
+                  <div className="bar"><i style={{ width: `${now.pct}%`, background: 'var(--accent)', transition: 'width .6s' }} /></div>
+                </button>
+                <Button size="sm" icon="x" loading={stopping === j.id} onClick={() => stop(j)} title="Stop this job. Work already saved stays">Cancel</Button>
+              </div>
             );
           })}
           {pending.map((p) => (

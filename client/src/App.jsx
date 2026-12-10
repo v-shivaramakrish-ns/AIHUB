@@ -4,7 +4,7 @@ import { useRoute } from './lib.js';
 import { Icon, Logo } from './ui.jsx';
 import ProfileMenu from './components/ProfileMenu.jsx';
 import NotificationBell from './components/NotificationBell.jsx';
-import CloudPicker, { CloudPill } from './components/CloudPicker.jsx';
+import CloudPicker from './components/CloudPicker.jsx';
 import AiAssistant from './components/AiAssistant.jsx';
 import RunningTray from './components/RunningTray.jsx';
 import ReviewFile from './pages/ReviewFile.jsx';
@@ -48,7 +48,6 @@ const NAV = [
   ] },
   { group: 'Deliver', items: [
     { id: 'gate', label: 'Deployment gate', icon: 'rocket', hint: 'Validate, scan and test a release before it is approved' },
-    { id: 'readiness', label: 'Org readiness', icon: 'shield', needs: 'readiness', hint: 'Check an org against your readiness document and fix what can be fixed' },
     { id: 'compare', label: 'Compare', icon: 'compare', hint: 'See what differs between orgs, packages, zips and files' },
   ] },
   { group: 'Quality', items: [
@@ -68,6 +67,11 @@ const NAV = [
     { id: 'insights', label: 'Salesforce Pulse', icon: 'news', hint: 'The current release, what is next and maintenance windows' },
     { id: 'activity', label: 'Activity', icon: 'history', hint: 'A timeline of what you did and the effort it saved' },
     { id: 'roadmap', label: 'Roadmap', icon: 'flag', hint: 'The road to your next release' },
+  ] },
+  // The cloud you work on lives here: the first item opens the cloud picker, and the items below it exist only for clouds that offer them.
+  { group: 'Cloud specific', items: [
+    { id: '@cloud', action: 'cloud', icon: 'layers', label: 'Choose your cloud', hint: 'Pick the Salesforce cloud you work on. Tools and documents adapt to it' },
+    { id: 'readiness', label: 'Org readiness', icon: 'shield', needs: 'readiness', hint: 'Check an org against your readiness document and fix what can be fixed' },
   ] },
   { group: 'Setup', items: [
     { id: 'orgs', label: 'Connected orgs', icon: 'db', count: true, hint: 'The Salesforce orgs Stratos can work with' },
@@ -120,7 +124,7 @@ export default function App() {
   const route = useRoute();
   const page = route[0] || '';
   const key = (page === 'practices' || page === 'quality') && route[1] ? `${page}/${route[1]}` : page;
-  const { connectedOrgs, cloudInfo, toasts, dismissToast, sidebarOpen, setSidebarOpen, health, prefs, startTour } = useApp();
+  const { connectedOrgs, cloudInfo, toasts, dismissToast, sidebarOpen, setSidebarOpen, health, prefs, startTour, setPickerOpen } = useApp();
   const toggle = () => setSidebarOpen((o) => !o);
 
   // The first time someone signs in, the guided tour opens by itself. After that only the profile menu starts it.
@@ -204,6 +208,16 @@ export default function App() {
                 <div key={g.group || 'top'} className="nav-group">
                   {g.group && <div className="nav-label">{g.group}</div>}
                   {items.map((n) => {
+                    if (n.action === 'cloud') {
+                      return (
+                        <a key={n.id} href="#/" role="button" data-tour="cloud" className={`nav-cloud ${cloudInfo ? '' : 'unset'}`} title={cloudInfo ? `Working in ${cloudInfo.name}. Click to switch cloud` : n.hint}
+                          onClick={(e) => { e.preventDefault(); setPickerOpen(true); }}>
+                          {cloudInfo ? <IconTile icon={cloudInfo.icon || 'cloud'} hue={cloudInfo.hue} size={24} iconSize={14} /> : <Icon name={n.icon} size={17} />}
+                          <span className="nav-text">{cloudInfo ? cloudInfo.name : n.label}</span>
+                          <Icon name="chevsRight" size={14} style={{ opacity: 0.6 }} />
+                        </a>
+                      );
+                    }
                     const active = key === n.id || (n.id === 'readiness' && page === 'readiness');
                     return (
                       <a key={n.id} href={`#/${n.id}`} className={active ? 'active' : ''} title={n.hint} aria-current={active ? 'page' : undefined}>
@@ -232,7 +246,6 @@ export default function App() {
             <Icon name="search" size={15} /><span>Search or jump to…</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>
           <RunningTray />
-          <CloudPill />
           <NotificationBell />
           <ProfileMenu />
         </header>

@@ -80,7 +80,7 @@ export default function CommandPalette({ nav }) {
   const items = useMemo(() => {
     const go = (p) => () => navigate(p);
     const out = [];
-    nav.forEach((g) => g.items.filter((n) => !n.needs || (cloudInfo && cloudInfo[n.needs])).forEach((n) => out.push({
+    nav.forEach((g) => g.items.filter((n) => !n.action && (!n.needs || (cloudInfo && cloudInfo[n.needs]))).forEach((n) => out.push({
       group: 'Go to', title: n.label, sub: n.hint, icon: n.icon, keys: `${g.group || ''} ${SYNONYMS[n.id] || ''}`, run: go(`/${n.id}`),
     })));
     const dark = document.documentElement.dataset.theme === 'dark';

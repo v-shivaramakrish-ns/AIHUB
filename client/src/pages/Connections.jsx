@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { api, timeAgo, useStored } from '../lib.js';
+import { api, orgLabel, timeAgo, useStored } from '../lib.js';
 import { Badge, Button, Icon, IconTile, Loading } from '../ui.jsx';
+import { LoginModal } from './Orgs.jsx';
 import SharePointFolders from '../components/SharePointFolders.jsx';
 
 const STATUS_LABEL = { connected: 'Connected', partial: 'Needs attention', missing: 'Not connected', soon: 'Coming soon' };
@@ -39,7 +40,8 @@ function FixPanel({ item, platform, result }) {
 }
 
 export default function Connections() {
-  const { toast, setAiOpen } = useApp();
+  const { toast, setAiOpen, health, connectedOrgs, refreshOrgs } = useApp();
+  const [orgLogin, setOrgLogin] = useState('');
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState('');
@@ -110,6 +112,27 @@ export default function Connections() {
           );
         })}
       </div>
+
+      {!health?.hosted && (
+        <section className="conn-orgs" data-tour="conn-orgs">
+          <IconTile icon="cloud" hue="teal" size={46} />
+          <div className="grow" style={{ minWidth: 0 }}>
+            <div className="conn-title"><b>Salesforce orgs</b><Badge tone={connectedOrgs.length ? 'ok' : 'bad'} dot>{connectedOrgs.length ? `${connectedOrgs.length} connected` : 'None connected'}</Badge></div>
+            <div className="d">
+              {connectedOrgs.length ? connectedOrgs.slice(0, 6).map((o) => orgLabel(o)).join(' · ') : 'Log in to a Production or Sandbox org. The login opens in your browser, and the org is connected here when you finish.'}
+              {connectedOrgs.length > 6 ? ` · and ${connectedOrgs.length - 6} more` : ''}
+            </div>
+            <div className="row wrap mt" style={{ gap: 8 }}>
+              <Button size="sm" variant="primary" icon="link" onClick={() => setOrgLogin('prod')}>Log in to Production</Button>
+              <Button size="sm" icon="link" onClick={() => setOrgLogin('sandbox')}>Log in to a Sandbox</Button>
+              <Button size="sm" variant="ghost" icon="link" onClick={() => setOrgLogin('custom')}>My Domain URL</Button>
+              <a className="btn sm ghost" href="#/orgs">Manage orgs <Icon name="arrowRight" size={13} /></a>
+              <Button size="sm" variant="ghost" icon="refresh" onClick={() => refreshOrgs(true)}>I finished logging in</Button>
+            </div>
+          </div>
+        </section>
+      )}
+      {orgLogin && <LoginModal defaultEnv={orgLogin} onClose={() => { setOrgLogin(''); refreshOrgs(true); }} />}
 
       <div className="conn-groups">
       {groups.map((g) => (

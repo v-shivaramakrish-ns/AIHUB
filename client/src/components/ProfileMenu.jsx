@@ -23,6 +23,7 @@ export default function ProfileMenu() {
   // The name and email come from the Cursor account that signed in.
   const user = health?.user || (auth && auth.user && auth.user.name) || 'Cursor user';
   const email = health?.email || (auth && auth.user && auth.user.email) || '';
+  const guest = !!(auth && auth.user && auth.user.guest);
 
   useEffect(() => {
     if (open) api.get('/api/usage').then((u) => setLast(u.activities[0] || null)).catch(() => setLast(null));
@@ -40,6 +41,7 @@ export default function ProfileMenu() {
             <div className="grow" style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 650, fontSize: 14.5 }} className="ellipsis" title={user}>{user}</div>
               {email && <div className="small muted ellipsis" title={email}>{email}</div>}
+              {guest && <div className="small muted ellipsis">Guest · AI features are off</div>}
               <div className="small faint ellipsis">{cloudInfo?.name || 'No cloud selected'} · {orgInfo ? orgLabel(orgInfo) : 'no org selected'}</div>
             </div>
           </div>
@@ -76,6 +78,7 @@ export default function ProfileMenu() {
           </button>
           {health?.adminConsole && <button className="menu-item" onClick={() => go('/admin-console')}><Icon name="terminal" size={16} />Admin Console</button>}
           <div className="divider" />
+          {guest && <button className="menu-item" disabled={leaving} onClick={async () => { setLeaving(true); await signOut(); }}><Icon name="sparkles" size={16} />Sign in with Cursor</button>}
           <button className="menu-item danger" disabled={leaving} onClick={async () => { setLeaving(true); await signOut(); }}><Icon name="logout" size={16} />{leaving ? 'Signing out…' : 'Sign out'}</button>
           <div className="divider" />
           <div className="menu-sec small faint" style={{ paddingTop: 4, paddingBottom: 4 }}>{health?.hosted ? 'Hosted workspace' : 'Running on this computer'}</div>

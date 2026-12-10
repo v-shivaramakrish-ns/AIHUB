@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../store.jsx';
-import { api, orgLabel } from '../lib.js';
+import { api, navigate, orgLabel } from '../lib.js';
 import { Badge, Button, Card, Empty, Icon, Loading, Modal } from '../ui.jsx';
 import Pal from '../components/Pal.jsx';
 
@@ -12,10 +12,11 @@ const ENVS = [
 const isLive = (o) => /^connected$/i.test(o.status);
 const envBadge = (o) => (o.isSandbox ? <Badge tone="gold">Sandbox</Badge> : o.isScratch ? <Badge tone="info">Scratch</Badge> : <Badge>Production</Badge>);
 
-function LoginModal({ onClose, preset }) {
-  const { toast } = useApp();
+export function LoginModal({ onClose, preset, defaultEnv }) {
+  const { toast, health } = useApp();
+  const guest = !!health?.guest;
   const [alias, setAlias] = useState(preset?.alias || '');
-  const [env, setEnv] = useState(preset ? (preset.isSandbox ? 'sandbox' : 'prod') : 'sandbox');
+  const [env, setEnv] = useState(preset ? (preset.isSandbox ? 'sandbox' : 'prod') : defaultEnv || 'sandbox');
   const [customUrl, setCustomUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const connect = async () => {
@@ -28,9 +29,9 @@ function LoginModal({ onClose, preset }) {
   };
   return (
     <Modal title={preset ? `Log in again: ${orgLabel(preset)}` : 'Connect a Salesforce org'} onClose={onClose}
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon="link" loading={busy} disabled={env === 'custom' && !customUrl.trim()} onClick={connect}>Log in with Salesforce</Button></>}>
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon="link" loading={busy} disabled={(env === 'custom' && !customUrl.trim()) || (guest && !alias.trim())} onClick={connect}>Log in with Salesforce</Button></>}>
       <div className="col">
-        <div className="field"><label>Alias</label><input className="input" placeholder="e.g. lsc-dev" value={alias} onChange={(e) => setAlias(e.target.value)} /></div>
+        <div className="field"><label>{guest ? 'Name for this org' : 'Alias'}</label><input className="input" placeholder="e.g. lsc-dev" value={alias} onChange={(e) => setAlias(e.target.value)} />{guest && <span className="small muted">Required. It is how Stratos finds this login again.</span>}</div>
         <div className="field"><label>Environment</label>
           <select className="select" value={env} onChange={(e) => setEnv(e.target.value)}>{ENVS.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}</select>
         </div>
@@ -45,6 +46,7 @@ export default function Orgs() {
   const { orgs, setOrgs, connectedOrgs, orgsLoading, orgsError, refreshOrgs, org, setOrg, toast, health } = useApp();
   // On a hosted server the Salesforce logins belong to the server, so browser login and CLI logout are not offered.
   const hosted = !!health?.hosted;
+  const guest = !!health?.guest;
   const [tests, setTests] = useState({});
   const [login, setLogin] = useState(null);
   const [disconnecting, setDisconnecting] = useState(null);
@@ -89,7 +91,7 @@ export default function Orgs() {
         </div>
         <div className="row">
           <Button icon="refresh" loading={orgsLoading} onClick={() => refreshOrgs(true)}>Refresh</Button>
-          {!hosted && <Button variant="primary" icon="plus" onClick={() => setLogin({})}>Connect org</Button>}
+          {!hosted && <Button variant="primary" icon="plus" onClick={() => (guest ? navigate('/connections') : setLogin({}))}>{guest ? 'Log in to an org' : 'Connect org'}</Button>}
         </div>
         <Pal name="astro" size={124} className="head-pal" />
       </div>
@@ -113,7 +115,8 @@ export default function Orgs() {
           ))}
       </Card>
 
-      <Card className="list-card mt" title={`Available from Salesforce CLI (${orgs.length - connectedOrgs.length})`} subtitle={hosted ? 'Orgs the administrator has logged in on the Stratos server.' : 'Orgs you have logged into with the CLI on this computer.'}
+      {guest && <p className="small muted mt">You are a guest, so only the orgs you log in to yourself appear here. Log in to a Production or Sandbox org on the <a href="#/connections">Connections</a> page.</p>}
+      {!guest && <Card className="list-card mt" title={`Available from Salesforce CLI (${orgs.length - connectedOrgs.length})`} subtitle={hosted ? 'Orgs the administrator has logged in on the Stratos server.' : 'Orgs you have logged into with the CLI on this computer.'}
         actions={<div className="search" style={{ width: 240 }}><Icon name="search" size={15} /><input className="input" placeholder="Search orgs" value={q} onChange={(e) => setQ(e.target.value)} /></div>}>
         <div style={{ maxHeight: 420, overflow: 'auto' }}>
           {!available.length ? <p className="muted" style={{ padding: 18 }}>No other orgs.</p> : available.map((o) => (
@@ -128,7 +131,7 @@ export default function Orgs() {
             </div>
           ))}
         </div>
-      </Card>
+      </Card>}
 
       {login && <LoginModal preset={login.username ? login : null} onClose={() => setLogin(null)} />}
       {disconnecting && (

@@ -148,3 +148,18 @@ a.code-link.line:hover { background: color-mix(in srgb, var(--accent) 22%, var(-
 .src-you { color: #7c4ddb; background: rgba(124, 77, 219, 0.1); border-color: rgba(124, 77, 219, 0.35); }
 .src-ai { color: #d6336c; background: rgba(214, 51, 108, 0.1); border-color: rgba(214, 51, 108, 0.35); }
 .src-ext { color: #52606d; background: rgba(82, 96, 109, 0.1); border-color: rgba(82, 96, 109, 0.35); }
+
+/* Active jobs popup: open the job on the left, cancel it on the right */
+.tray-btn { white-space: nowrap; }
+.tray-item { display: flex; align-items: center; gap: 12px; cursor: default; }
+.tray-item .tray-go { flex: 1; min-width: 0; display: block; text-align: left; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.tray-item .btn { flex: none; }
+
+/* Cloud picker lives in the menu now */
+.nav a.nav-cloud { border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); cursor: pointer; }
+.nav a.nav-cloud.unset { border-style: dashed; }
+.nav a.nav-cloud:hover { border-color: var(--accent); }
+.nav a.nav-cloud .nav-text { overflow: hidden; text-overflow: ellipsis; }
+
+/* Salesforce orgs panel on Connections */
+.conn-orgs { display: flex; align-items: flex-start; gap: 16px; margin-bottom: var(--gap); padding: 18px 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--e1); }

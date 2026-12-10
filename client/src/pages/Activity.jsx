@@ -7,7 +7,7 @@ import { jobNow } from '../components/RunningTray.jsx';
 const EVENTS = {
   'signed-in': ['Signed in', 'user', 'blue'], 'login-started': ['Started Cursor sign-in', 'shield', 'blue'],
   'ai-request': ['Asked Cursor', 'sparkles', 'rose'], request: ['Action', 'zap', 'slate'],
-  'job-started': ['Started', 'play', 'teal'], 'job-finished': ['Finished', 'checkCircle', 'green'], 'job-cancelled': ['Cancelled', 'stop', 'amber'],
+  'job-started': ['Started', 'play', 'teal'], 'job-finished': ['Finished', 'checkCircle', 'green'], 'job-cancelled': ['Cancelled', 'x', 'amber'],
   'jira-connected': ['Connected Jira', 'plug', 'blue'], 'jira-disconnected': ['Disconnected Jira', 'unplug', 'slate'],
   'org-connected': ['Connected an org', 'cloud', 'teal'], 'org-disconnected': ['Disconnected an org', 'unplug', 'slate'],
   'report-downloaded': ['Downloaded a report', 'download', 'violet'], 'catalog-uploaded': ['Uploaded a catalog', 'upload', 'violet'],
@@ -57,7 +57,7 @@ export default function Activity() {
         <Button icon="refresh" onClick={load}>Refresh</Button>
       </div>
       {(running.length > 0 || pending.length > 0) && (
-        <Card title={`Running now (${running.length + pending.length})`} subtitle="These keep going when you open another page. Click one to go back to it" className="mb">
+        <Card title={`Active jobs (${running.length + pending.length})`} subtitle="These keep going when you open another page. Click one to go back to it" className="mb">
           {running.map((j) => {
             const now = jobNow(j);
             return (
@@ -69,7 +69,7 @@ export default function Activity() {
                     <div className="small muted wrap-all">{JOB_LABEL[j.kind] || j.kind} · step {now.step}: {now.label}{now.detail ? ` · ${now.detail}` : ''} · started {timeAgo(j.createdAt)}</div>
                   </div>
                   <Button size="sm" icon="eye" onClick={() => navigate(jobLink(j))}>Open</Button>
-                  <Button size="sm" variant="ghost" icon="stop" onClick={() => api.post(`/api/jobs/${j.id}/cancel`).then(load)}>Stop</Button>
+                  <Button size="sm" variant="ghost" icon="x" onClick={() => api.post(`/api/jobs/${j.id}/cancel`).then(load)}>Stop</Button>
                 </div>
                 <div className="bar"><i style={{ width: `${now.pct}%`, background: 'var(--accent)', transition: 'width .6s' }} /></div>
               </div>
@@ -93,7 +93,7 @@ export default function Activity() {
           {!jobsShown.length ? <Empty icon="search" title="No job matches" /> : jobsShown.slice(0, jobsAll || jq ? 200 : 6).map((j) => (
             <div key={j.id} className="act-row click" onClick={() => navigate(jobLink(j))}>
               <span className="act-time">{timeAgo(j.updatedAt || j.createdAt)}</span>
-              <IconTile icon={j.status === 'done' ? 'checkCircle' : j.status === 'cancelled' ? 'stop' : 'xCircle'} hue={j.status === 'done' ? (j.outcome && j.outcome.tone === 'warn' ? 'amber' : 'green') : j.status === 'cancelled' ? 'slate' : 'rose'} size={28} />
+              <IconTile icon={j.status === 'done' ? 'checkCircle' : j.status === 'cancelled' ? 'x' : 'xCircle'} hue={j.status === 'done' ? (j.outcome && j.outcome.tone === 'warn' ? 'amber' : 'green') : j.status === 'cancelled' ? 'slate' : 'rose'} size={28} />
               <div className="grow" style={{ minWidth: 0 }}><b>{j.title || JOB_LABEL[j.kind] || j.kind}</b><div className="small muted wrap-all">{JOB_LABEL[j.kind] || j.kind} · {j.status}{j.outcome ? ` · ${j.outcome.label}` : ''}</div></div>
               <Icon name="chevRight" size={15} />
             </div>

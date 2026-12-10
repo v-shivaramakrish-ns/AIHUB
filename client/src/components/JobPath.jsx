@@ -30,7 +30,7 @@ export default function JobPath({ job, goal, onCancel, onRetry, onNew, busy }) {
           {job.waiting && <div className="small jp-wait"><Icon name="clock" size={14} />{job.waiting}</div>}
         </div>
         <div className="row">
-          {live && onCancel && <Button icon="stop" loading={busy === 'cancel'} onClick={onCancel}>Cancel</Button>}
+          {live && onCancel && <Button icon="x" loading={busy === 'cancel'} onClick={onCancel}>Cancel</Button>}
           {!live && onRetry && <Button icon="refresh" loading={busy === 'retry'} onClick={onRetry}>Run again</Button>}
           {!live && onNew && <Button variant="ghost" icon="plus" onClick={onNew}>New</Button>}
         </div>

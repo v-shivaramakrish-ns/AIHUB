@@ -507,6 +507,49 @@ test('deployment gate converts source format and refuses what it cannot convert'
 (async () => {
   const atest = async (name, fn) => { try { await fn(); console.log(`  ok   ${name}`); } catch (e) { failures++; console.log(`  FAIL ${name}\n       ${e.message}`); } };
 
+  await atest('guest sign-in: own workspace, no AI, no admin console, never on a shared server', async () => {
+    const auth = require('../server/lib/auth');
+    const ai = require('../server/lib/ai');
+    const ctx = require('../server/lib/context');
+    const g = auth.guestLogin(auth.buildConfig({}));
+    assert.strictEqual(g.guest, true);
+    assert.strictEqual(g.apiKey, null);
+    assert.strictEqual(auth.publicUser(g).guest, true);
+    assert.strictEqual(auth.publicUser(g).profile, 'Guest');
+    assert.strictEqual(auth.canUseAdminConsole(g), false);
+    assert.throws(() => auth.guestLogin(auth.buildConfig({ STRATOS_HOSTED: '1' })), /shared server/);
+    assert.notStrictEqual(g.id, auth.create({ email: 'someone@x.com' }).id);
+    // The assistant says what to do instead of using whatever Cursor sign-in this computer has.
+    const st = await ctx.run(g, () => ai.status());
+    assert.strictEqual(st.connected, false);
+    assert.strictEqual(st.guest, true);
+    await assert.rejects(ctx.run(g, () => ai.chat({ message: 'hi' }, () => {})), (e) => e.code === 'cursor' && /Sign in with Cursor/.test(e.message));
+    assert.deepStrictEqual(await ctx.run(g, () => ai.models()), []);
+  });
+
+  await atest('assistant reads org data through a read-only marker', async () => {
+    const sf = require('../server/lib/sf');
+    const ai = require('../server/lib/ai');
+    const was = { getConn: sf.getConn, query: sf.query, describe: sf.describe };
+    let ran = '';
+    sf.getConn = async () => ({ alias: 'dev', username: 'u@x' });
+    sf.query = async (c, q) => { ran = q; return [{ attributes: { type: 'Opportunity' }, Id: '006', Name: 'Big deal', StageName: 'Closed Won' }]; };
+    sf.describe = async () => ({ name: 'Opportunity', fields: [{ name: 'StageName', type: 'picklist' }, { name: 'AccountId', type: 'reference', referenceTo: ['Account'] }] });
+    try {
+      let shown = '';
+      const hold = ai.holdTools((t) => { shown += t; });
+      ['Let me look. [[so', 'ql: SELECT Id FROM Opportunity WHERE StageName = \'Closed Won\']] ', 'Done [[next: a | b]]'].forEach((p) => hold.push(p));
+      hold.flush();
+      assert.strictEqual(shown, 'Let me look.  Done [[next: a | b]]');
+      const r = await ai.runTool('dev', 'soql', "SELECT Id, Name FROM Opportunity WHERE StageName = 'Closed Won'");
+      assert.ok(/LIMIT 50/.test(ran) && /Big deal/.test(r) && !/attributes/.test(r));
+      assert.ok(/Only a single read-only/.test(await ai.runTool('dev', 'soql', 'DELETE FROM Opportunity')));
+      assert.ok(/Only a single/.test(await ai.runTool('dev', 'soql', 'SELECT Id FROM Account; SELECT Id FROM User')));
+      assert.ok(/AccountId \(reference to Account\)/.test(await ai.runTool('dev', 'describe', 'Opportunity')));
+      assert.ok(/connect an org/.test(await ai.runTool('', 'soql', 'SELECT Id FROM Account')));
+    } finally { Object.assign(sf, was); }
+  });
+
   await atest('sign-in prerequisite checks answer instead of throwing', async () => {
     const precheck = require('../server/lib/precheck');
     assert.deepStrictEqual([...precheck.STEPS].sort(), ['cursor', 'java', 'node', 'pmd', 'sdk', 'setup', 'sfcli', 'storage']);

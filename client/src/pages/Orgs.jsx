@@ -22,21 +22,22 @@ export function LoginModal({ onClose, preset, defaultEnv }) {
   const connect = async () => {
     setBusy(true);
     try {
-      await api.post('/api/orgs/login', { alias: alias.trim() || undefined, instanceUrl: env === 'custom' ? customUrl.trim() : ENVS.find((e) => e.id === env).url });
+      // A guest is not asked for a name: Stratos finds the org from the login itself.
+      await api.post('/api/orgs/login', { alias: guest ? undefined : (alias.trim() || undefined), instanceUrl: env === 'custom' ? customUrl.trim() : ENVS.find((e) => e.id === env).url });
       toast('Salesforce login opened in your browser. Finish it, then click Refresh.', 'ok');
       onClose();
     } catch (e) { toast(e.message, 'bad'); } finally { setBusy(false); }
   };
   return (
     <Modal title={preset ? `Log in again: ${orgLabel(preset)}` : 'Connect a Salesforce org'} onClose={onClose}
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon="link" loading={busy} disabled={(env === 'custom' && !customUrl.trim()) || (guest && !alias.trim())} onClick={connect}>Log in with Salesforce</Button></>}>
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon="link" loading={busy} disabled={env === 'custom' && !customUrl.trim()} onClick={connect}>Log in with Salesforce</Button></>}>
       <div className="col">
-        <div className="field"><label>{guest ? 'Name for this org' : 'Alias'}</label><input className="input" placeholder="e.g. lsc-dev" value={alias} onChange={(e) => setAlias(e.target.value)} />{guest && <span className="small muted">Required. It is how Stratos finds this login again.</span>}</div>
+        {!guest && <div className="field"><label>Alias</label><input className="input" placeholder="e.g. lsc-dev" value={alias} onChange={(e) => setAlias(e.target.value)} /></div>}
         <div className="field"><label>Environment</label>
           <select className="select" value={env} onChange={(e) => setEnv(e.target.value)}>{ENVS.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}</select>
         </div>
         {env === 'custom' && <div className="field"><label>My Domain URL</label><input className="input" placeholder="https://yourcompany.my.salesforce.com" value={customUrl} onChange={(e) => setCustomUrl(e.target.value)} /></div>}
-        <p className="small muted">The org is connected to Stratos automatically once the login finishes.</p>
+        <p className="small muted">{guest ? 'Pick Production for login.salesforce.com or Sandbox for test.salesforce.com. Stratos reads the org from the login and connects it when you finish.' : 'The org is connected to Stratos automatically once the login finishes.'}</p>
       </div>
     </Modal>
   );

@@ -177,7 +177,7 @@ function clearNotes() { writeNotes([]); return []; }
 const settingsFile = () => userPath('settings.json');
 const DEFAULT_PREFS = { theme: 'system', accent: 'blue', density: 'comfortable', fontSize: 'default', reduceMotion: false, tourSeen: false };
 const DEFAULT_NOTIFY = { inApp: true, desktop: false, sound: false };
-const DEFAULT_SETTINGS = { connectedOrgs: [], pendingAliases: [], cursorPlan: '', profileName: '', preferences: DEFAULT_PREFS, notifications: DEFAULT_NOTIFY, activeCatalogs: {}, sharepointFolder: '', sharepointFolders: [] };
+const DEFAULT_SETTINGS = { connectedOrgs: [], pendingAliases: [], pendingLogins: [], cursorPlan: '', profileName: '', preferences: DEFAULT_PREFS, notifications: DEFAULT_NOTIFY, activeCatalogs: {}, sharepointFolder: '', sharepointFolders: [] };
 
 function getSettings() {
   let s = {};

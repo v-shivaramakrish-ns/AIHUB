@@ -132,6 +132,8 @@ route('GET', '/api/auth/checks/:id', async ({ params }) => precheck.run(params.i
 route('POST', '/api/auth/fix/install-sdk', async () => precheck.installSdk(), { public: true });
 // The version of the terms people acknowledge before signing in. Raise it when the terms change.
 const TERMS_VERSION = '2026-12';
+// How long a guest's org login may take before it is forgotten (the browser sign-in window).
+const GUEST_LOGIN_MS = 20 * 60 * 1000;
 route('POST', '/api/auth/guest', async ({ req, res, body }) => {
   if (!body || body.acknowledged !== true) throw Object.assign(new Error('Read the terms and tick the box to continue.'), { status: 400 });
   const session = auth.guestLogin();
@@ -266,7 +268,16 @@ async function orgsWithState(refresh) {
     if (hit) connected.add(hit.username);
     return !hit;
   });
-  if (pending.length !== s.pendingAliases.length) store.saveSettings({ connectedOrgs: [...connected], pendingAliases: pending });
+  // A guest's login that has finished: the org that was not on this computer before it is the guest's org.
+  const now = Date.now();
+  const logins = (s.pendingLogins || []).filter((p) => now - p.at < GUEST_LOGIN_MS).filter((p) => {
+    const fresh = list.filter((o) => !p.before.includes(o.username));
+    fresh.forEach((o) => connected.add(o.username));
+    return !fresh.length;
+  });
+  if (pending.length !== s.pendingAliases.length || logins.length !== (s.pendingLogins || []).length || connected.size !== s.connectedOrgs.length) {
+    store.saveSettings({ connectedOrgs: [...connected], pendingAliases: pending, pendingLogins: logins });
+  }
   await sf.checkStatus([...connected], refresh);
   const fresh = (await sf.listOrgs(false)).filter(orgVisible);
   const all = fresh.map((o) => ({ ...o, connected: connected.has(o.username), status: connected.has(o.username) ? o.status : 'In CLI' }));
@@ -379,12 +390,16 @@ route('POST', '/api/orgs/login', async ({ body }) => {
   if (HOSTED) throw Object.assign(new Error('Orgs cannot be logged in from the browser on a hosted server. Ask the administrator to run sf org login web on the server, then connect the org here.'), { status: 400 });
   const who = ctx.user();
   if (who && who.guest) {
-    // A guest names the org and logs in to it. A name that already belongs to a login on this computer is refused, so a
-    // guest can never end up holding someone else's login.
-    const alias = String(body.alias || '').trim();
-    if (!alias) throw Object.assign(new Error('Give the org a short name, for example my-sandbox.'), { status: 400 });
-    const mine = store.getSettings().connectedOrgs;
-    if ((await sf.listOrgs(true)).some((o) => (o.alias === alias || o.username === alias) && !mine.includes(o.username))) throw Object.assign(new Error(`The name "${alias}" is already used by a login on this computer. Choose another name.`), { status: 400 });
+    // A guest is not asked for a name. Stratos remembers which orgs were already on this computer, and when the login
+    // finishes the org that is new is connected for this guest only. Other people's logins are never connected.
+    const before = (await sf.listOrgs(true)).map((o) => o.username);
+    const s = store.getSettings();
+    const now = Date.now();
+    const pendingLogins = (s.pendingLogins || []).filter((p) => now - p.at < GUEST_LOGIN_MS);
+    store.saveSettings({ pendingLogins: [...pendingLogins, { before, at: now }] });
+    sf.startLogin({ instanceUrl: body.instanceUrl });
+    store.log('login-started', { guest: true, instanceUrl: body.instanceUrl });
+    return { started: true };
   }
   sf.startLogin({ alias: body.alias, instanceUrl: body.instanceUrl });
   if (body.alias) {

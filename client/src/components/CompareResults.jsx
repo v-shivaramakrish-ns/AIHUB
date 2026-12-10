@@ -136,7 +136,7 @@ function OrgsResults({ run }) {
               const can = r.content === 'different' && r.files?.length;
               return (
                 <Fragment key={k}>
-                  <tr style={{ cursor: can ? 'pointer' : 'default' }} onClick={() => can && toggle(k)}>
+                  <tr className={r.status === 'missingBoth' ? 'row-bad' : r.content === 'different' ? 'row-warn' : ''} style={{ cursor: can ? 'pointer' : 'default' }} onClick={() => can && toggle(k)}>
                     <td>{can ? <Icon name={open.has(k) ? 'chevDown' : 'chevRight'} size={14} style={{ color: 'var(--faint)' }} /> : null}</td>
                     <td>{(ORG_STATUS[r.status] || (() => r.status))(run)}</td>
                     {hasContent && <td>{r.content ? <>{CONTENT[r.content]}{r.changes ? <span className="small muted"> {r.changes}</span> : null}</> : <span className="faint small">-</span>}</td>}

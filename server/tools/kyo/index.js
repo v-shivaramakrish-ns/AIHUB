@@ -4,6 +4,9 @@
 // cautions and an overall headroom rating. Read only. Allowances that Salesforce does not report through the API are
 // the published defaults for the edition and are labelled as such.
 
+const fs = require('fs');
+const jobs = require('../../lib/jobs');
+
 const LIMIT_LABEL = {
   DailyApiRequests: 'API requests (24 h)', DataStorageMB: 'Data storage (MB)', FileStorageMB: 'File storage (MB)', DailyAsyncApexExecutions: 'Async Apex executions (24 h)',
   DailyBulkApiBatches: 'Bulk API batches (24 h)', DailyBulkV2QueryJobs: 'Bulk API 2.0 query jobs (24 h)', DailyBulkV2QueryFileStorageMB: 'Bulk API 2.0 query storage (MB)',
@@ -52,9 +55,10 @@ const CLOUD_RULES = [
 const pctOf = (used, max) => (max ? Math.round((used / max) * 1000) / 10 : null);
 const statusOf = (pct, warn = 75, bad = 90) => (pct == null ? 'info' : pct >= bad ? 'red' : pct >= warn ? 'orange' : 'green');
 
-async function profile(ctx, orgName) {
+async function profile(ctx, orgName, on = () => {}) {
   const { sf } = ctx;
   const c = await sf.getConn(orgName);
+  on(8, 'Reading the edition, limits, licenses and packages');
   const notes = [];
   const safe = async (label, fn, fallback = null) => { try { return await fn(); } catch (e) { notes.push(`${label}: ${e.message.slice(0, 160)}`); return fallback; } };
   const v = `/services/data/v${c.apiVersion}`;
@@ -78,6 +82,7 @@ async function profile(ctx, orgName) {
     mdt: own.filter((o) => /__mdt$/.test(o.name)).length, events: own.filter((o) => /__e$/.test(o.name)).length, big: own.filter((o) => /__b$/.test(o.name)).length,
     external: own.filter((o) => /__x$/.test(o.name)).length, managed: sobjects.filter((o) => o.custom && isNs(o.name)).length, total: sobjects.length,
   };
+  on(35, 'Counting objects, fields, Apex, flows, components, users and more');
 
   const [classes, triggers, coverage, fields, customObjIds, labels, statics, flows, lwc, aura, pages, vfComponents, workflowRules, validation, layouts, flexi, tabs, apps,
     permsets, psgs, profiles, roles, groups, queues, recordTypes, reports, dashboards, emails, networks, connected, named, remote, scheduled, flexQueue,
@@ -124,6 +129,7 @@ async function profile(ctx, orgName) {
     cnt('SELECT Id FROM UserLogin WHERE IsFrozen = true'),
   ]);
 
+  on(85, 'Rating the headroom and writing the cautions');
   const ed = editionOf(orgRec.OrganizationType);
   const allow = EDITION[ed];
   const objName = new Map(customObjIds.map((o) => [o.Id.slice(0, 15), `${o.DeveloperName}__c`]));
@@ -302,13 +308,32 @@ function card(run) {
 module.exports = {
   id: 'kyo',
   kinds: ['org-profile'],
-  card, report,
+  card, report, profile,
   register({ route }, ctx) {
+    // A job, so it keeps running when the person opens another page and is listed under Activity while it does.
+    jobs.register('org-profile', {
+      steps: [{
+        id: 'read', label: 'Read limits, licenses and metadata', stopOnFail: true,
+        async run(job, step, h) {
+          const started = Date.now();
+          const p = await profile(ctx, job.input.org, (pct, detail) => h.progress(pct, detail));
+          fs.writeFileSync(jobs.attachment(job.id, 'profile.json'), JSON.stringify({ ...p, durationMs: Date.now() - started }));
+          return { status: 'passed', detail: `${p.limits.length} limits and ${p.metadata.length} metadata counts read` };
+        },
+      }],
+      finish(job) {
+        const f = jobs.attachment(job.id, 'profile.json');
+        const p = JSON.parse(fs.readFileSync(f, 'utf8'));
+        fs.rmSync(f, { force: true });
+        const run = ctx.store.saveRun({ kind: 'org-profile', title: `Know your org: ${p.profile.name || p.org.alias || p.org.username}`, ...p });
+        const s = run.summary;
+        return { runId: run.id, outcome: { label: `${s.score}% headroom`, tone: s.color === 'green' ? 'ok' : 'warn', text: `${s.red} red and ${s.orange} orange caution(s).` } };
+      },
+    });
     route('POST', '/api/tools/kyo/run', async ({ body }) => {
       if (!body.org) throw Object.assign(new Error('Choose the org.'), { status: 400 });
-      const started = Date.now();
-      const p = await profile(ctx, body.org);
-      return ctx.store.saveRun({ kind: 'org-profile', title: `Know your org: ${p.profile.name || p.org.alias || p.org.username}`, ...p, durationMs: Date.now() - started });
+      await ctx.sf.getConn(body.org);
+      return jobs.create('org-profile', { title: `Know your org: ${body.org}`, input: { org: body.org } });
     });
   },
 };

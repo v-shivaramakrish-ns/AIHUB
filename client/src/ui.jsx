@@ -313,6 +313,55 @@ export function Tabs({ tabs, value, onChange }) {
   );
 }
 
+/** Search field for any list: magnifier, clear button, optional "n of m" count. Pair it with `matches()` to filter. */
+export function SearchBox({ value, onChange, placeholder = 'Search', width = 240, shown, total, autoFocus }) {
+  return (
+    <label className="searchbox" style={{ width }}>
+      <Icon name="search" size={15} />
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoFocus={autoFocus} spellCheck={false} />
+      {value ? <button type="button" className="sb-x" title="Clear" aria-label="Clear search" onClick={() => onChange('')}><Icon name="x" size={13} stroke={2.4} /></button> : null}
+      {value && total != null ? <span className="sb-n">{shown} of {total}</span> : null}
+    </label>
+  );
+}
+
+/**
+ * Banner at the top of a result that puts what is wrong first. Each item is { tone: 'bad' | 'warn', text, action? }
+ * with action { label, onClick }. With no items and `okText`, shows a calm green "all clear" instead.
+ */
+export function Attention({ items, title = 'Needs your attention', okText }) {
+  const list = (items || []).filter(Boolean);
+  if (!list.length) {
+    return okText ? <div className="attn ok"><Icon name="checkCircle" size={20} /><div className="grow"><b>{okText}</b></div></div> : null;
+  }
+  const worst = list.some((i) => i.tone === 'bad') ? 'bad' : 'warn';
+  return (
+    <div className={`attn ${worst}`} role="alert">
+      <Icon name={worst === 'bad' ? 'xCircle' : 'alert'} size={20} />
+      <div className="grow">
+        <b>{title} <span className="attn-n">{list.length}</span></b>
+        <ul>
+          {list.map((i, k) => (
+            <li key={k} className={i.tone || 'warn'}>
+              <span className="attn-dot" />
+              <span className="grow">{i.text}</span>
+              {i.action && <button type="button" className="attn-act" onClick={i.action.onClick}>{i.action.label}<Icon name="arrowRight" size={13} stroke={2.2} /></button>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+/** True when every word typed appears somewhere in the given fields (case-insensitive). An empty search matches all. */
+export function matches(q, ...fields) {
+  const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = fields.map((f) => (f == null ? '' : String(f))).join(' ').toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+
 export function Overlay({ onClose, center, children }) {
   return <div className={`overlay ${center ? 'center' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>{children}</div>;
 }

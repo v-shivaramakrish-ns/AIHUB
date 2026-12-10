@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, fmtDate, navigate, orgLabel, runHeadline } from '../lib.js';
-import { Badge, Button, Card, Empty, Loading, Modal } from '../ui.jsx';
+import { Badge, Button, Card, Empty, Loading, Modal, SearchBox, matches } from '../ui.jsx';
 import ReadinessResults from '../components/ReadinessResults.jsx';
 import CompareResults from '../components/CompareResults.jsx';
 import DeployResults from '../components/DeployResults.jsx';
@@ -64,13 +64,14 @@ export default function History({ id }) {
   const [runs, setRuns] = useState(null);
   const [kind, setKind] = useState('');
   const [confirm, setConfirm] = useState(null);
+  const [q, setQ] = useState('');
   const load = () => api.get('/api/runs').then(setRuns).catch((e) => toast(e.message, 'bad'));
   useEffect(() => { if (!id) load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const kinds = useMemo(() => [...new Set((runs || []).map((r) => r.kind))], [runs]);
   if (id) return <RunView id={id} />;
 
   const remove = async (rid) => { await api.del(`/api/runs/${rid}`); setConfirm(null); toast('Run deleted', 'ok'); load(); };
-  const list = (runs || []).filter((r) => !kind || r.kind === kind);
+  const list = (runs || []).filter((r) => (!kind || r.kind === kind) && matches(q, r.title, r.cloudName, r.catalogName, (KIND[r.kind] || [r.kind])[0], orgLabel(r.org), orgLabel(r.target), runHeadline(r), fmtDate(r.createdAt)));
 
   return (
     <>
@@ -83,6 +84,7 @@ export default function History({ id }) {
         <Button icon="rows" onClick={() => navigate('/logs')}>Logs</Button>
       </div>
       <Card>
+        {runs && runs.length > 0 && <div className="list-tools"><SearchBox value={q} onChange={setQ} placeholder="Search reports by name, org, type or result" width={380} shown={list.length} total={runs.length} /></div>}
         {kinds.length > 1 && (
           <div className="chip-filter" style={{ marginBottom: 12 }}>
             <button className={`chip ${!kind ? 'on' : ''}`} onClick={() => setKind('')}>All <span className="n">{runs.length}</span></button>
@@ -94,6 +96,7 @@ export default function History({ id }) {
             <table className="t">
               <thead><tr><th>When</th><th>Type</th><th>Subject</th><th>Org</th><th>Result</th><th style={{ width: 84 }} /></tr></thead>
               <tbody>
+                {!list.length && <tr><td colSpan={6}><Empty icon="search" title="Nothing matches" text="Try fewer words or clear the search." /></td></tr>}
                 {list.map((r) => {
                   const [label, tone] = KIND[r.kind] || [r.kind, 'manual'];
                   const s = r.summary || {};

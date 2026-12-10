@@ -131,7 +131,9 @@ test('deploy to org: source paths map to the right metadata components', () => {
 });
 
 const pending = [];
-const testAsync = (name, fn) => pending.push(fn().then(() => console.log(`  ok   ${name}`), (e) => { failures++; console.log(`  FAIL ${name}\n       ${e.stack || e.message}`); }));
+// One after another: the job tests swap the shared jobs module for a stub and put it back afterwards.
+let chain = Promise.resolve();
+const testAsync = (name, fn) => pending.push(chain = chain.then(() => fn()).then(() => console.log(`  ok   ${name}`), (e) => { failures++; console.log(`  FAIL ${name}\n       ${e.stack || e.message}`); }));
 
 testAsync('know your org: limits, licenses, metadata and cautions from a simulated org', async () => {
   const kyo = require('../server/tools/kyo');
@@ -155,8 +157,34 @@ testAsync('know your org: limits, licenses, metadata and cautions from a simulat
   };
   let saved;
   const routes = {};
-  kyo.register({ route: (m, p, fn) => { routes[p] = fn; } }, { sf, store: { saveRun: (r) => { saved = { id: 'x', createdAt: new Date().toISOString(), ...r }; return saved; } } });
-  const run = await routes['/api/tools/kyo/run']({ body: { org: 'acme' } });
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const jobs = require('../server/lib/jobs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stratos-kyo-'));
+  const orig = { register: jobs.register, attachment: jobs.attachment, create: jobs.create };
+  let def;
+  let fin;
+  try {
+    jobs.register = (kind, d) => { def = d; };
+    jobs.attachment = (id, name) => path.join(tmp, `${id}-${name}`);
+    jobs.create = (kind, j) => ({ id: 'kyo-job', kind, createdAt: new Date().toISOString(), ...j });
+    kyo.register({ route: (m, p, fn) => { routes[p] = fn; } }, { sf, store: { saveRun: (r) => { saved = { id: 'x', createdAt: new Date().toISOString(), ...r }; return saved; } } });
+    // Know your org is a job too, so it keeps running when the person opens another page.
+    const job = await routes['/api/tools/kyo/run']({ body: { org: 'acme' } });
+    assert.strictEqual(job.kind, 'org-profile');
+    const state = { id: job.id, input: job.input };
+    const seen = [];
+    for (const s of def.steps) await s.run(state, {}, { progress: (p) => seen.push(p), log: () => {}, keep: () => {}, cancelled: () => false });
+    assert.ok(seen.length >= 3, 'progress is reported while it reads');
+    fin = await def.finish(state);
+  } finally {
+    Object.assign(jobs, orig);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  const run = saved;
+  assert.strictEqual(fin.runId, 'x');
+  assert.ok(/headroom/.test(fin.outcome.label));
   const titles = run.cautions.map((x) => x.title).join(' | ');
   assert.strictEqual(run.storage.data.pct, 95);
   assert.strictEqual(run.storage.data.status, 'red');
@@ -183,12 +211,15 @@ testAsync('code review: scan, then fix with AI, reject a fix that breaks the bra
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stratos-review-'));
   const orig = { register: jobs.register, attachment: jobs.attachment, create: jobs.create };
   const runs = new Map();
-  let def;
-  let created;
+  const defs = {};
   try {
-    jobs.register = (kind, d) => { if (kind === 'code-fix') def = d; };
+    jobs.register = (kind, d) => { defs[kind] = d; };
     jobs.attachment = (id, name) => path.join(tmp, `${id}-${name}`);
-    jobs.create = (kind, j) => { created = { id: 'fixjob', kind, ...j }; return created; };
+    jobs.create = (kind, j) => {
+      const job = { id: `${kind}-job`, kind, createdAt: new Date().toISOString(), ...j };
+      for (const [n, buf] of Object.entries(j.files || {})) fs.writeFileSync(jobs.attachment(job.id, n), buf);
+      return job;
+    };
     const store = {
       userPath: (...p) => { const d = path.join(tmp, ...p); fs.mkdirSync(d, { recursive: true }); return d; },
       saveRun: (r) => { const full = { id: `run${runs.size + 1}`, createdAt: new Date().toISOString(), ...r }; runs.set(full.id, full); return full; },
@@ -202,23 +233,37 @@ testAsync('code review: scan, then fix with AI, reject a fix that breaks the bra
     const routes = {};
     require('../server/tools/pmd').register({ route: (m, p, fn) => { routes[`${m} ${p}`] = fn; } }, { sf: {}, store, parsers: require('../server/lib/parsers'), ai });
     const b64 = (s) => Buffer.from(s).toString('base64');
-    const run = await routes['POST /api/tools/pmd/run']({ body: {
+    const h = { progress: () => {}, log: () => {}, keep: () => {}, cancelled: () => false };
+    // The review is a job: collect, check, then finish saves the run.
+    const review = await routes['POST /api/tools/pmd/run']({ body: {
       categories: ['stratos-limits', 'stratos-practices'], minPriority: 5,
       files: [{ name: 'classes/AcctHelper.cls', content: b64(good) }, { name: 'classes/Other.cls', content: b64(second) }],
       standards: { name: 'standards.md', content: b64('Always declare sharing.') },
     } });
+    assert.strictEqual(review.kind, 'code-review');
+    const rstate = { id: review.id, createdAt: review.createdAt, input: review.input };
+    for (const s of defs['code-review'].steps) await s.run(rstate, {}, h);
+    const fin = await defs['code-review'].finish(rstate);
+    assert.ok(fin.runId && fin.outcome.label, 'the review finishes with a run and an outcome');
+    const run = runs.get(fin.runId);
     assert.ok(run.rows.some((r) => r.rule === 'DmlInLoop'), 'the DML in a loop is found');
     assert.ok(run.fixable && run.standards.name === 'standards.md');
+    assert.ok(run.summary.score >= 0 && run.summary.score <= 100);
+    // The file page reads the kept code, and refuses to leave the review folder.
+    const src = routes['GET /api/tools/pmd/source']({ query: new URLSearchParams({ run: run.id, file: 'classes/AcctHelper.cls' }) });
+    assert.strictEqual(src.content, good);
+    assert.throws(() => routes['GET /api/tools/pmd/source']({ query: new URLSearchParams({ run: run.id, file: '../../../package.json' }) }), /not kept/);
+    assert.throws(() => routes['GET /api/tools/pmd/source']({ query: new URLSearchParams({ run: run.id, file: 'classes/Nope.cls' }) }), /not kept/);
     const job = await routes['POST /api/tools/pmd/fix']({ body: { runId: run.id } });
     assert.deepStrictEqual(job.input.files.sort(), ['classes/AcctHelper.cls', 'classes/Other.cls']);
     const state = { id: 'fixjob', input: job.input, state: {} };
-    const h = { progress: () => {}, log: () => {}, keep: () => {}, cancelled: () => false };
+    const def = defs['code-fix'];
     for (const s of def.steps) await s.run(state, {}, h);
     await def.finish(state);
     const fixes = runs.get(run.id).fixes.files;
     const a = fixes.find((x) => x.file === 'classes/AcctHelper.cls');
     const o = fixes.find((x) => x.file === 'classes/Other.cls');
-    assert.strictEqual(a.status, 'fixed');
+    assert.strictEqual(a.status, 'fixed', a.error);
     assert.ok(a.before === good && /update accs;/.test(a.after) && a.changes.length === 1);
     assert.ok(a.check.after < a.check.before, 'fewer issues after the fix');
     assert.strictEqual(o.status, 'failed', 'a fix with a missing brace is rejected');

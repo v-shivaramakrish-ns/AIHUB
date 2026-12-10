@@ -6,6 +6,8 @@ import ProfileMenu from './components/ProfileMenu.jsx';
 import NotificationBell from './components/NotificationBell.jsx';
 import CloudPicker, { CloudPill } from './components/CloudPicker.jsx';
 import AiAssistant from './components/AiAssistant.jsx';
+import RunningTray from './components/RunningTray.jsx';
+import ReviewFile from './pages/ReviewFile.jsx';
 import Tour from './components/Tour.jsx';
 import UpdateNotice from './components/UpdateNotice.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
@@ -83,8 +85,10 @@ const TITLES = {
   'quality/testcases': 'Test cases', 'quality/validate': 'Validate a feature',
   'practices/pmd': 'Code review', 'practices/sizing': 'Effort estimation', 'practices/health': 'Org health',
   'practices/impact': 'Impact analysis', 'practices/xml': 'XML generator', 'practices/org': 'Know your org',
+  review: 'Issues in a file',
 };
 const PARENT = {
+  review: ['Code review', '/practices/pmd'],
   'quality/testcases': ['Quality', '/quality'], 'quality/validate': ['Quality', '/quality'],
   ...Object.fromEntries(['pmd', 'sizing', 'health', 'impact', 'xml', 'org'].map((t) => [`practices/${t}`, ['Code & health', '/practices']])),
 };
@@ -151,6 +155,7 @@ export default function App() {
     case 'quality/testcases': view = <TestCases />; break;
     case 'quality/validate': view = <ValidateFeature />; break;
     case 'activity': view = <Activity />; break;
+    case 'review': view = <ReviewFile runId={route[1]} file={route[2] ? decodeURIComponent(route[2]) : ''} line={Number(route[3]) || 0} />; break;
     case 'roadmap': view = <Roadmap />; break;
     case 'admin-console': view = <AdminConsole />; break;
     default: view = <Dashboard />;
@@ -223,6 +228,7 @@ export default function App() {
           <button type="button" className="cmdk-btn" onClick={() => window.dispatchEvent(new Event('stratos:palette'))} aria-label="Search" data-tour="search">
             <Icon name="search" size={15} /><span>Search or jump to…</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>
+          <RunningTray />
           <CloudPill />
           <NotificationBell />
           <ProfileMenu />

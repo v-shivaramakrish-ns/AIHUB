@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, downloadUrl, fmtDate, orgLabel, readFile, useJob } from '../lib.js';
-import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Icon, IconTile, Num, OrgSelect, Tabs } from '../ui.jsx';
+import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Icon, IconTile, Num, OrgSelect, SearchBox, Tabs, matches } from '../ui.jsx';
+import { Attention } from '../ui.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 
@@ -22,7 +23,8 @@ export function ValidationResults({ run }) {
     setAiContext(`Feature validation in ${orgLabel(run.org)} as ${run.runAs ? run.runAs.Name : ''}: ${s.passed}/${s.total} passed, ${s.failed} failed, ${s.blocked} need a manual run. Failed: ${run.rows.filter((r) => r.status === 'failed').map((r) => `${r.id} ${r.title}: ${r.missing}`).join(' | ').slice(0, 1200)}`);
     return () => setAiContext(null);
   }, [run, s, setAiContext]);
-  const rows = useMemo(() => run.rows.filter((r) => filter === 'all' || r.status === filter), [run, filter]);
+  const [q, setQ] = useState('');
+  const rows = useMemo(() => run.rows.filter((r) => (filter === 'all' || r.status === filter) && matches(q, r.id, r.title, r.missing, r.status)), [run, filter, q]);
   const segs = [{ label: 'Passed', value: s.passed, color: '16A34A' }, { label: 'Failed', value: s.failed, color: 'DC2626' }, { label: 'Needs manual run', value: s.blocked, color: 'D97706' }];
   const failed = run.rows.filter((r) => r.status === 'failed');
   const excel = async () => { try { await downloadUrl(`/api/runs/${run.id}/export.xlsx`); toast('Excel workbook downloaded', 'ok'); } catch (e) { toast(e.message, 'bad'); } };
@@ -49,6 +51,11 @@ export function ValidationResults({ run }) {
           )}
         </div>
       </Card>
+      <Attention okText="Every test case passed in the org."
+        items={[
+          s.failed > 0 && { tone: 'bad', text: `${s.failed} test case(s) failed. ${failed.slice(0, 2).map((r) => `${r.id}: ${r.missing || r.reason || r.title}`).join(' · ')}`, action: { label: 'Show failed', onClick: () => setFilter('failed') } },
+          s.blocked > 0 && { tone: 'warn', text: `${s.blocked} test case(s) need a manual run. Stratos could not check them automatically.`, action: { label: 'Show them', onClick: () => setFilter('blocked') } },
+        ]} />
       <div className="grid g4">
         {[['Test cases', s.total, 'clipboard', 'blue', 'all'], ['Passed', s.passed, 'checkCircle', 'green', 'passed'], ['Failed', s.failed, 'xCircle', 'rose', 'failed'], ['Needs manual run', s.blocked, 'hand', 'amber', 'blocked']].map(([l, v, ic, hue, f]) => (
           <div key={l} className={`kpi hue-${hue} click ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}><div className="top"><IconTile icon={ic} hue={hue} size={34} /><span className="lbl">{l}</span></div><div className="val"><Num value={v} /></div><div className="foot">{f === 'all' ? `${s.score}% passed` : 'click to filter'}</div></div>
@@ -73,7 +80,7 @@ export function ValidationResults({ run }) {
           )) : <Empty icon="sparkles" title="No recommendations" />}
         </Card>
       </div>
-      <Card title={`Results (${rows.length})`} actions={<Tabs value={filter} onChange={setFilter} tabs={[{ id: 'all', label: 'All', count: s.total }, { id: 'passed', label: 'Passed', count: s.passed }, { id: 'failed', label: 'Failed', count: s.failed }, { id: 'blocked', label: 'Manual', count: s.blocked }]} />}>
+      <Card title={`Results (${rows.length})`} actions={<><SearchBox value={q} onChange={setQ} placeholder="Search test cases" width={220} shown={rows.length} total={run.rows.length} /><Tabs value={filter} onChange={setFilter} tabs={[{ id: 'all', label: 'All', count: s.total }, { id: 'passed', label: 'Passed', count: s.passed }, { id: 'failed', label: 'Failed', count: s.failed }, { id: 'blocked', label: 'Manual', count: s.blocked }]} /></>}>
         {!rows.length ? <Empty icon="search" title="Nothing here" /> : (
           <div className="table-wrap">
             <table className="t">
@@ -81,7 +88,7 @@ export function ValidationResults({ run }) {
               <tbody>
                 {rows.map((r) => (
                   <Fragment key={r.id}>
-                    <tr style={{ cursor: 'pointer' }} onClick={() => setOpen(open === r.id ? null : r.id)}>
+                    <tr className={r.status === 'failed' ? 'row-bad' : r.status === 'blocked' ? 'row-warn' : ''} style={{ cursor: 'pointer' }} onClick={() => setOpen(open === r.id ? null : r.id)}>
                       <td className="mono small">{r.id}</td>
                       <td><b>{r.title}</b>{r.persona && <div className="faint small">as {r.persona}</div>}</td>
                       <td><span className={`pill small ${VERDICT[r.status].hue}`}><Icon name={VERDICT[r.status].icon} size={13} />{VERDICT[r.status].label}</span>{r.confidence && <div className="faint small">{r.confidence} confidence</div>}</td>

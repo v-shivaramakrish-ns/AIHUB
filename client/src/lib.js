@@ -81,9 +81,34 @@ if (typeof window !== 'undefined' && !window.__hubErrHooks) {
   window.addEventListener('unhandledrejection', (e) => reportError((e.reason && e.reason.message) || String(e.reason), e.reason && e.reason.stack));
 }
 
+// Long requests that run while the page waits (not server jobs). They are listed in the Running tray, so the person can
+// open another page and still see that they are going.
+const LONG = [
+  [/^\/api\/validate/, 'Validating a deployment', '/readiness'], [/^\/api\/deploy/, 'Deploying', '/readiness'],
+  [/^\/api\/compare\/orgs/, 'Comparing orgs', '/compare'], [/^\/api\/compare\/package/, 'Checking a package against an org', '/compare'],
+  [/^\/api\/compare\/steps/, 'Checking post-deployment steps', '/compare'],
+  [/^\/api\/tools\/health\/run/, 'Scanning org health', '/practices/health'], [/^\/api\/tools\/sizing\/analyze/, 'Estimating effort', '/practices/sizing'],
+];
+const pendingCalls = new Map();
+let pendingSeq = 0;
+export const getPending = () => [...pendingCalls.values()];
+const trackStart = (method, url) => {
+  if (method !== 'POST') return 0;
+  const hit = LONG.find(([re]) => re.test(url));
+  if (!hit) return 0;
+  const id = ++pendingSeq;
+  pendingCalls.set(id, { id, label: hit[1], link: hit[2], since: Date.now() });
+  window.dispatchEvent(new Event('hub:pending'));
+  return id;
+};
+const trackEnd = (id) => { if (id && pendingCalls.delete(id)) window.dispatchEvent(new Event('hub:pending')); };
+
 async function call(method, url, body) {
-  const res = await send(method, url, body);
+  const tracked = trackStart(method, url);
+  let res;
+  try { res = await send(method, url, body); } catch (e) { trackEnd(tracked); throw e; }
   const data = await res.json().catch(() => ({}));
+  trackEnd(tracked);
   if (!res.ok) {
     // The server forgot this sign-in (restart, expiry or sign-out in another tab): go back to the login screen.
     if (res.status === 401 && data.code === 'auth') { setToken(''); window.dispatchEvent(new Event('hub:signedout')); }
@@ -219,6 +244,7 @@ export function toCsv(rows, columns) {
   return [columns.map((c) => esc(c.label)).join(','), ...rows.map((r) => columns.map((c) => esc(c.get(r))).join(','))].join('\n');
 }
 
+export const JOB_LABEL = { 'code-review': 'Code review', 'code-fix': 'Code fixes', impact: 'Impact analysis', 'org-profile': 'Know your org', 'org-deploy': 'Deploy to org', gate: 'Deployment gate', testcases: 'Test cases', uat: 'Feature validation' };
 export const ACTIVITY_LABEL = { readiness: 'Readiness check', deploy: 'Deployment', 'compare-orgs': 'Org comparison', 'compare-package': 'Post-deployment check', 'pd-steps': 'Post-deployment steps', 'compare-files': 'File diff', pmd: 'Code review', sizing: 'Effort estimation', health: 'Org health scan', gate: 'Deployment gate', testcases: 'Test cases', uat: 'Feature validation', impact: 'Impact analysis', 'org-profile': 'Know your org', 'org-deploy': 'Deploy to org' };
 export const ACTIVITY_ICON = { readiness: 'shield', deploy: 'rocket', 'compare-orgs': 'compare', 'compare-package': 'checkCircle', 'pd-steps': 'checkCircle', 'compare-files': 'file', document: 'file', catalog: 'file', fix: 'wrench', test: 'bell', pmd: 'code', sizing: 'ruler', health: 'activity', gate: 'checkCircle', testcases: 'file', uat: 'shield', impact: 'target', 'org-profile': 'globe', 'org-deploy': 'rocket' };
 export const ACTIVITY_HUE = { readiness: 'blue', deploy: 'rose', 'compare-orgs': 'violet', 'compare-package': 'teal', 'pd-steps': 'teal', 'compare-files': 'amber', document: 'amber', catalog: 'violet', fix: 'green', test: 'rose', pmd: 'violet', sizing: 'amber', health: 'green', gate: 'teal', testcases: 'blue', uat: 'green', impact: 'rose', 'org-profile': 'teal', 'org-deploy': 'blue' };
@@ -260,6 +286,47 @@ export function useJob(kind, ms = 2000) {
     retry: () => id && act(api.post(`/api/jobs/${id}/retry`)),
     clear: () => setJob(null),
     setError,
+  };
+}
+
+/** Where a job's page is, so the tray and Activity can take the person back to it. */
+export function jobLink(j) {
+  const own = { impact: '/practices/impact', 'code-review': '/practices/pmd', 'org-profile': '/practices/org', gate: '/gate', testcases: '/quality/testcases', uat: '/quality/validate' }[j.kind];
+  if (j.status === 'running' || j.status === 'waiting') return own || (j.runId ? `/history/${j.runId}` : '/activity');
+  if (j.runId) return j.kind === 'code-review' ? `/practices/pmd` : `/history/${j.runId}`;
+  return own || '/activity';
+}
+
+/**
+ * Everything running in the background: server jobs (polled) plus long requests this tab is waiting on.
+ * Refreshes quickly while something runs and slowly otherwise. `recent` holds the latest finished jobs.
+ */
+export function useRunning() {
+  const [jobs, setJobs] = useState(null);
+  const [pending, setPending] = useState(getPending());
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const f = () => setPending(getPending());
+    const g = () => setTick((n) => n + 1);
+    window.addEventListener('hub:pending', f);
+    window.addEventListener('hub:activity', g);
+    return () => { window.removeEventListener('hub:pending', f); window.removeEventListener('hub:activity', g); };
+  }, []);
+  const live = !!jobs && jobs.some((j) => j.status === 'running' || j.status === 'waiting');
+  useEffect(() => {
+    let off = false;
+    let t;
+    const run = () => api.get('/api/jobs').then((r) => { if (!off) setJobs(Array.isArray(r) ? r : []); }).catch(() => { if (!off) setJobs((x) => x || []); })
+      .finally(() => { if (!off) t = setTimeout(run, live ? 2500 : 12000); });
+    run();
+    return () => { off = true; clearTimeout(t); };
+  }, [live, tick]);
+  const list = jobs || [];
+  return {
+    loaded: jobs != null,
+    running: list.filter((j) => j.status === 'running' || j.status === 'waiting'),
+    recent: list.filter((j) => j.status !== 'running' && j.status !== 'waiting'),
+    pending,
   };
 }
 

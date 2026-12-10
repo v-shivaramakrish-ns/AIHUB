@@ -170,7 +170,8 @@ function summarize(rows, filesScanned) {
     topRules: [...rules.values()].sort((a, b) => a.priority - b.priority || b.count - a.count).slice(0, 25),
     topFiles: [...files.values()].sort((a, b) => b.high - a.high || b.count - a.count).slice(0, 25),
     gate: high === 0 ? 'passed' : 'failed',
-    score: filesScanned ? Math.max(0, Math.round(100 - (high * 5 + byPriority[3] * 1 + (byPriority[4] + byPriority[5]) * 0.25) / Math.max(1, filesScanned) * 10)) : 0,
+    // Weighted findings per file, softened so a big code base does not just read 0%: 10 per file is about 37%.
+    score: filesScanned ? Math.round(100 * Math.exp(-((high * 5 + byPriority[3] * 1 + (byPriority[4] + byPriority[5]) * 0.25) / filesScanned) / 10)) : 0,
   };
 }
 
@@ -191,8 +192,10 @@ function standardsText(parsers, file) {
   return out.join('\n');
 }
 
-async function scan(ctx, body) {
-  const { sf, store } = ctx;
+const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
+
+/** What a request asks for, and which of it can run on this computer. Throws when nothing can run. */
+async function planOf(body) {
   const picked = body.categories || [];
   const stratosPicked = picked.filter((id) => STRATOS_IDS.includes(id));
   const pmdPicked = CATEGORIES.filter((c) => picked.includes(c.id));
@@ -206,83 +209,182 @@ async function scan(ctx, body) {
     skipNote.push(`${why} The PMD rules were skipped; only the Stratos rules ran.`);
     lib = null;
   }
-  const started = Date.now();
-  const id = `pmd-${Date.now().toString(36)}`;
-  const dir = path.join(WORK, id);
-  const src = path.join(dir, 'src');
-  fs.mkdirSync(src, { recursive: true });
-  try {
-    let filesScanned = 0;
-    let org = null;
-    let apiCalls = 0;
-    if (Array.isArray(body.files) && body.files.length) filesScanned += writeSources(src, body.files);
-    const notes = [];
-    if (body.org) {
-      const c = await sf.getConn(body.org);
-      const before = c.calls || 0;
-      const scope = body.manifest && body.manifest.content ? scopeFromManifest(ctx.parsers, body.manifest) : null;
-      const pulled = await pullFromOrg(sf, c, src, body.fromOrg || {}, scope);
-      filesScanned += pulled.count;
-      if (pulled.missing.length) notes.push(`${pulled.missing.length} component(s) in ${body.manifest.name} were not found in the org: ${pulled.missing.slice(0, 20).join(', ')}${pulled.missing.length > 20 ? '…' : ''}`);
-      apiCalls = (c.calls || 0) - before;
-      org = sf.orgInfo(c);
-    }
-    if (!filesScanned) throw new Error('No scannable files. Upload .cls, .trigger, .page, .component or .js files (or a zip), or pick an org.');
+  return { stratosPicked, pmdPicked, wantsPmd, lib, skipNote, minPriority: Math.min(5, Math.max(1, Number(body.minPriority) || 5)) };
+}
 
-    const minPriority = Math.min(5, Math.max(1, Number(body.minPriority) || 5));
-    const rows = [];
-    const errors = [...skipNote, ...notes];
-    const names = [];
-    let json = {};
-    if (lib) {
-      const rulesets = [];
-      if (body.ruleset && body.ruleset.content) {
-        const rs = path.join(dir, 'ruleset.xml');
-        fs.writeFileSync(rs, Buffer.from(body.ruleset.content, 'base64'));
-        rulesets.push(rs);
-        names.push(body.ruleset.name || 'Custom ruleset');
-      }
-      const chosen = [...pmdPicked];
-      rulesets.push(...chosen.map((c) => c.ref));
-      if (!rulesets.length) { rulesets.push(RECOMMENDED); chosen.push(CATEGORIES[0]); }
-      names.push(...chosen.map((c) => c.label.split(' (')[0]));
-      const out = path.join(dir, 'report.json');
-      const { log } = await runPmd(lib.dir, src, rulesets, minPriority, out);
-      json = JSON.parse(fs.readFileSync(out, 'utf8'));
-      const rel = (f) => { const n = f.replace(/\\/g, '/'); const i = n.lastIndexOf('/src/'); return i >= 0 ? n.slice(i + 5) : path.basename(n); };
-      for (const f of json.files || []) {
-        for (const v of f.violations || []) rows.push({ file: rel(f.filename), line: v.beginline, endLine: v.endline, rule: v.rule, ruleset: v.ruleset, priority: v.priority, message: v.description, url: v.externalInfoUrl });
-      }
-      errors.push(...(json.processingErrors || []).map((e) => `${rel(e.filename || '')}: ${e.message}`), ...(json.configurationErrors || []).map((e) => `${e.rule || 'config'}: ${e.message}`));
-      if (log && /WARN|ERROR/.test(log)) errors.push(...log.split(/\r?\n/).filter((l) => /\[(WARN|ERROR)\]/.test(l) || /^(WARN|ERROR)/.test(l)).slice(0, 10));
-    }
-    const files = walk(src);
-    if (stratosPicked.length) {
-      names.push(...rules.CATEGORIES.filter((c) => stratosPicked.includes(c.id)).map((c) => `Stratos ${c.label.split(' (')[0].toLowerCase()}`));
-      for (const f of files) rows.push(...rules.check(f, fs.readFileSync(path.join(src, f), 'utf8'), stratosPicked).filter((r) => r.priority <= minPriority));
-    }
-    rows.sort((a, b) => a.priority - b.priority || a.file.localeCompare(b.file) || a.line - b.line);
-    let standards = null;
-    if (body.standards && body.standards.content) {
-      try { const text = standardsText(ctx.parsers, body.standards); standards = { name: body.standards.name, chars: text.length, text: text.slice(0, 20000) }; } catch (e) { errors.push(`Project standards ${body.standards.name}: ${e.message}`); }
-    }
-    const summary = summarize(rows, filesScanned);
-    const sourceLabel = [body.files && body.files.length ? `${body.files.length} uploaded file(s)` : null, org ? `org ${org.alias || org.username}${body.manifest && body.manifest.name ? ` (${body.manifest.name})` : ''}` : null].filter(Boolean).join(' + ');
-    const run = store.saveRun({
-      kind: 'pmd', title: `Code review: ${sourceLabel}`, org, source: sourceLabel, ruleset: names.join(' + '), pmdVersion: lib ? json.pmdVersion || lib.version : null,
-      minPriority, durationMs: Date.now() - started, apiCalls, summary, errors: errors.slice(0, 60), rows: rows.slice(0, 20000), truncated: rows.length > 20000,
-      standards: standards && { name: standards.name, chars: standards.chars }, fixable: true,
-    });
-    // Keep the files that have findings, so they can be fixed later.
-    const keep = reviewDir(store, run.id);
-    const withFindings = new Set(rows.map((r) => r.file));
-    for (const f of files) if (withFindings.has(f)) { fs.mkdirSync(path.dirname(path.join(keep, 'src', f)), { recursive: true }); fs.copyFileSync(path.join(src, f), path.join(keep, 'src', f)); }
-    if (standards) { fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, 'standards.txt'), standards.text); }
-    return run;
+/** Phase 1: puts the code to review into `src` (uploaded files, a zip, or unmanaged code pulled from an org). */
+async function collect(ctx, body, src) {
+  const { sf } = ctx;
+  fs.mkdirSync(src, { recursive: true });
+  let filesScanned = 0;
+  let org = null;
+  let apiCalls = 0;
+  const notes = [];
+  if (Array.isArray(body.files) && body.files.length) filesScanned += writeSources(src, body.files);
+  if (body.org) {
+    const c = await sf.getConn(body.org);
+    const before = c.calls || 0;
+    const scope = body.manifest && body.manifest.content ? scopeFromManifest(ctx.parsers, body.manifest) : null;
+    const pulled = await pullFromOrg(sf, c, src, body.fromOrg || {}, scope);
+    filesScanned += pulled.count;
+    if (pulled.missing.length) notes.push(`${pulled.missing.length} component(s) in ${body.manifest.name} were not found in the org: ${pulled.missing.slice(0, 20).join(', ')}${pulled.missing.length > 20 ? '…' : ''}`);
+    apiCalls = (c.calls || 0) - before;
+    org = sf.orgInfo(c);
+  }
+  if (!filesScanned) throw new Error('No scannable files. Upload .cls, .trigger, .page, .component or .js files (or a zip), or pick an org.');
+  return { filesScanned, org, apiCalls, notes };
+}
+
+/** Phase 2: PMD, when it is installed and rules for it were chosen. */
+async function analysePmd(body, plan, dir, src) {
+  const out = { rows: [], errors: [], names: [], pmdVersion: null };
+  if (!plan.lib) return out;
+  const rulesets = [];
+  if (body.ruleset && body.ruleset.content) {
+    const rs = path.join(dir, 'ruleset.xml');
+    fs.writeFileSync(rs, Buffer.from(body.ruleset.content, 'base64'));
+    rulesets.push(rs);
+    out.names.push(body.ruleset.name || 'Custom ruleset');
+  }
+  const chosen = [...plan.pmdPicked];
+  rulesets.push(...chosen.map((c) => c.ref));
+  if (!rulesets.length) { rulesets.push(RECOMMENDED); chosen.push(CATEGORIES[0]); }
+  out.names.push(...chosen.map((c) => c.label.split(' (')[0]));
+  const report = path.join(dir, 'report.json');
+  const { log } = await runPmd(plan.lib.dir, src, rulesets, plan.minPriority, report);
+  const json = JSON.parse(fs.readFileSync(report, 'utf8'));
+  const rel = (f) => { const n = f.replace(/\\/g, '/'); const i = n.lastIndexOf('/src/'); return i >= 0 ? n.slice(i + 5) : path.basename(n); };
+  for (const f of json.files || []) {
+    for (const v of f.violations || []) out.rows.push({ file: rel(f.filename), line: v.beginline, endLine: v.endline, rule: v.rule, ruleset: v.ruleset, priority: v.priority, message: v.description, url: v.externalInfoUrl });
+  }
+  out.errors.push(...(json.processingErrors || []).map((e) => `${rel(e.filename || '')}: ${e.message}`), ...(json.configurationErrors || []).map((e) => `${e.rule || 'config'}: ${e.message}`));
+  if (log && /WARN|ERROR/.test(log)) out.errors.push(...log.split(/\r?\n/).filter((l) => /\[(WARN|ERROR)\]/.test(l) || /^(WARN|ERROR)/.test(l)).slice(0, 10));
+  out.pmdVersion = json.pmdVersion || plan.lib.version;
+  return out;
+}
+
+/** Phase 3: the built-in Stratos rules. */
+function analyseStratos(plan, src) {
+  const out = { rows: [], names: [] };
+  if (!plan.stratosPicked.length) return out;
+  out.names.push(...rules.CATEGORIES.filter((c) => plan.stratosPicked.includes(c.id)).map((c) => `Stratos ${c.label.split(' (')[0].toLowerCase()}`));
+  for (const f of walk(src)) out.rows.push(...rules.check(f, fs.readFileSync(path.join(src, f), 'utf8'), plan.stratosPicked).filter((r) => r.priority <= plan.minPriority));
+  return out;
+}
+
+/** Last phase: merges the findings, saves the run and keeps the files that have findings so they can be opened and fixed. */
+function conclude(ctx, body, plan, { collected, pmd, stratos }, src, started) {
+  const { store } = ctx;
+  const rows = [...pmd.rows, ...stratos.rows].sort((a, b) => a.priority - b.priority || a.file.localeCompare(b.file) || a.line - b.line);
+  const names = [...pmd.names, ...stratos.names];
+  const errors = [...plan.skipNote, ...collected.notes, ...pmd.errors];
+  let standards = null;
+  if (body.standards && body.standards.content) {
+    try { const text = standardsText(ctx.parsers, body.standards); standards = { name: body.standards.name, chars: text.length, text: text.slice(0, 20000) }; } catch (e) { errors.push(`Project standards ${body.standards.name}: ${e.message}`); }
+  }
+  const { org } = collected;
+  const summary = summarize(rows, collected.filesScanned);
+  const sourceLabel = [body.files && body.files.length ? `${body.files.length} uploaded file(s)` : null, org ? `org ${org.alias || org.username}${body.manifest && body.manifest.name ? ` (${body.manifest.name})` : ''}` : null].filter(Boolean).join(' + ');
+  const run = store.saveRun({
+    kind: 'pmd', title: `Code review: ${sourceLabel}`, org, source: sourceLabel, ruleset: names.join(' + '), pmdVersion: pmd.pmdVersion,
+    minPriority: plan.minPriority, durationMs: Date.now() - started, apiCalls: collected.apiCalls, summary, errors: errors.slice(0, 60), rows: rows.slice(0, 20000), truncated: rows.length > 20000,
+    standards: standards && { name: standards.name, chars: standards.chars }, fixable: true,
+  });
+  const keep = reviewDir(store, run.id);
+  const withFindings = new Set(rows.map((r) => r.file));
+  for (const f of walk(src)) if (withFindings.has(f)) { fs.mkdirSync(path.dirname(path.join(keep, 'src', f)), { recursive: true }); fs.copyFileSync(path.join(src, f), path.join(keep, 'src', f)); }
+  if (standards) { fs.mkdirSync(keep, { recursive: true }); fs.writeFileSync(path.join(keep, 'standards.txt'), standards.text); }
+  return run;
+}
+
+/** One call, start to finish (used by the Deployment gate). The Code review page runs the same phases as a job. */
+async function scan(ctx, body) {
+  const plan = await planOf(body);
+  const started = Date.now();
+  const dir = path.join(WORK, `pmd-${Date.now().toString(36)}`);
+  const src = path.join(dir, 'src');
+  try {
+    const collected = await collect(ctx, body, src);
+    const pmd = await analysePmd(body, plan, dir, src);
+    const stratos = analyseStratos(plan, src);
+    return conclude(ctx, body, plan, { collected, pmd, stratos }, src, started);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
+
+// ---------- Code review as a job: collect, PMD, Stratos rules. It keeps running when the person opens another page ----------
+const jobDir = (job) => path.join(WORK, `review-${job.id}`);
+const bodyOf = (job) => JSON.parse(fs.readFileSync(jobs.attachment(job.id, 'body.json'), 'utf8'));
+const readPart = (job, name, fallback) => { const f = jobs.attachment(job.id, name); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : fallback; };
+const writePart = (job, name, data) => fs.writeFileSync(jobs.attachment(job.id, name), JSON.stringify(data));
+const REVIEW_PARTS = ['body.json', 'collected.json', 'pmd.json', 'stratos.json'];
+
+/** Review folders older than a day belong to jobs that were cancelled or lost; remove them. */
+function sweepWork() {
+  try {
+    for (const d of fs.readdirSync(WORK)) {
+      const p = path.join(WORK, d);
+      if (/^(review|pmd)-/.test(d) && Date.now() - fs.statSync(p).mtimeMs > 24 * 3600 * 1000) fs.rmSync(p, { recursive: true, force: true });
+    }
+  } catch { /* nothing to sweep */ }
+}
+
+function makeReviewSteps(ctx) {
+  return [
+    {
+      id: 'collect', label: 'Collect the code', stopOnFail: true,
+      async run(job, step, h) {
+        const body = bodyOf(job);
+        const dir = jobDir(job);
+        fs.rmSync(dir, { recursive: true, force: true });
+        h.progress(15, body.org ? `Reading code from ${body.org}` : 'Reading the uploaded files');
+        const c = await collect(ctx, body, path.join(dir, 'src'));
+        writePart(job, 'collected.json', c);
+        return { status: 'passed', detail: `${c.filesScanned} file(s)${c.org ? ` from ${c.org.alias || c.org.username}` : ''}` };
+      },
+    },
+    {
+      id: 'pmd', label: 'Check with PMD',
+      async run(job, step, h) {
+        const body = bodyOf(job);
+        const plan = await planOf(body);
+        if (!plan.lib) return { status: 'skipped', detail: plan.wantsPmd ? 'PMD is not connected on this computer' : 'No PMD rules chosen' };
+        h.progress(20, 'PMD is checking the code. Large projects take a few minutes');
+        const r = await analysePmd(body, plan, jobDir(job), path.join(jobDir(job), 'src'));
+        writePart(job, 'pmd.json', r);
+        return { status: 'passed', detail: `${r.rows.length} finding(s)` };
+      },
+    },
+    {
+      id: 'stratos', label: 'Check limits, practices, naming and spacing',
+      async run(job, step, h) {
+        const plan = await planOf(bodyOf(job));
+        if (!plan.stratosPicked.length) return { status: 'skipped', detail: 'No Stratos rules chosen' };
+        h.progress(30, 'Reading every file');
+        const r = analyseStratos(plan, path.join(jobDir(job), 'src'));
+        writePart(job, 'stratos.json', r);
+        return { status: 'passed', detail: `${r.rows.length} finding(s)` };
+      },
+    },
+  ];
+}
+
+const finishReview = (ctx) => async (job) => {
+  const body = bodyOf(job);
+  const plan = await planOf(body);
+  const parts = { collected: readPart(job, 'collected.json'), pmd: readPart(job, 'pmd.json', { rows: [], errors: [], names: [], pmdVersion: null }), stratos: readPart(job, 'stratos.json', { rows: [], names: [] }) };
+  try {
+    const run = conclude(ctx, body, plan, parts, path.join(jobDir(job), 'src'), Date.parse(job.createdAt) || Date.now());
+    const s = run.summary;
+    return { runId: run.id, outcome: { label: s.total ? `${s.total} finding(s) · gate ${s.gate}` : 'No findings', tone: s.gate === 'passed' ? 'ok' : 'warn', text: `${s.filesWithIssues} of ${s.filesScanned} file(s) have findings. Click a file to see exactly where.` } };
+  } finally {
+    fs.rmSync(jobDir(job), { recursive: true, force: true });
+    for (const n of REVIEW_PARTS) fs.rmSync(jobs.attachment(job.id, n), { force: true });
+  }
+};
+
+
 
 // ---------- AI fixes (a job: one AI call per file, then a check of every fixed file) ----------
 const LANG = { cls: 'apex', trigger: 'apex', js: 'javascript', html: 'html', page: 'html', component: 'html', xml: 'xml' };
@@ -454,7 +556,25 @@ module.exports = {
   register({ route }, ctx) {
     jobs.register('code-fix', { steps: makeFixSteps(ctx), finish: finishFix(ctx), needsUser: true });
     route('GET', '/api/tools/pmd/status', () => status());
-    route('POST', '/api/tools/pmd/run', ({ body }) => scan(ctx, body));
+    jobs.register('code-review', { steps: makeReviewSteps(ctx), finish: finishReview(ctx) });
+    route('POST', '/api/tools/pmd/run', async ({ body }) => {
+      await planOf(body);
+      if (!(Array.isArray(body.files) && body.files.length) && !body.org) throw bad('Upload the code to review, or pick an org.');
+      sweepWork();
+      const label = [body.files && body.files.length ? `${body.files.length} uploaded file(s)` : null, body.org ? `org ${body.org}` : null].filter(Boolean).join(' + ');
+      return jobs.create('code-review', {
+        title: `Code review: ${label}`,
+        input: { org: body.org || null, files: (body.files || []).length, standards: body.standards ? body.standards.name : null, categories: body.categories || [] },
+        files: { 'body.json': Buffer.from(JSON.stringify(body)) },
+      });
+    });
+    route('GET', '/api/tools/pmd/source', ({ query }) => {
+      const base = path.join(reviewDir(ctx.store, String(query.get('run') || '')), 'src');
+      const file = String(query.get('file') || '');
+      const target = path.resolve(base, file);
+      if (!file || !target.startsWith(base + path.sep) || !fs.existsSync(target)) throw bad('The code of this file was not kept. Reviews made before this version, and files without findings, are not stored. Run the review again.', 404);
+      return { file, content: fs.readFileSync(target, 'utf8') };
+    });
     route('POST', '/api/tools/pmd/fix', ({ body }) => {
       const run = ctx.store.getRun(String(body.runId || ''));
       if (run.kind !== 'pmd') throw Object.assign(new Error('Only a code review can be fixed.'), { status: 400 });

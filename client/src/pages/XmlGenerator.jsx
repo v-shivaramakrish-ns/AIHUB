@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, download, navigate } from '../lib.js';
-import { Button, Card, Dropzone, Icon, IconTile, OrgSelect, Tabs } from '../ui.jsx';
+import { Button, Card, Dropzone, Empty, Icon, IconTile, OrgSelect, SearchBox, Tabs, matches } from '../ui.jsx';
 import './tools.css';
 
 export const IMPACT_HANDOFF = 'stratos.impactXml';
@@ -37,6 +37,8 @@ function XmlBlock({ title, xml, name, onImpact }) {
 
 export function XmlResult({ r }) {
   const h = HEAD[r.status] || HEAD.error;
+  const [sq, setSq] = useState('');
+  const [tq, setTq] = useState('');
   const toImpact = () => { sessionStorage.setItem(IMPACT_HANDOFF, r.xml); navigate('/practices/impact'); };
   return (
     <div className="col" style={{ gap: 'var(--gap)' }}>
@@ -68,17 +70,25 @@ export function XmlResult({ r }) {
         </div>
       )}
       {r.copado && (
-        <Card title="From Copado" subtitle={`${r.copado.stories.length} user stor${r.copado.stories.length === 1 ? 'y' : 'ies'}${r.copado.promotions.length ? ` in ${r.copado.promotions.map((p) => p.name).join(', ')}` : ''}`}>
+        <Card title="From Copado" subtitle={`${r.copado.stories.length} user stor${r.copado.stories.length === 1 ? 'y' : 'ies'}${r.copado.promotions.length ? ` in ${r.copado.promotions.map((p) => p.name).join(', ')}` : ''}`}
+          actions={r.copado.stories.length > 4 ? <SearchBox value={sq} onChange={setSq} placeholder="Search user stories" width={220} /> : null}>
           <div className="table-wrap" style={{ maxHeight: 240 }}>
             <table className="t"><thead><tr><th>User story</th><th>Title</th><th>Components</th></tr></thead>
-              <tbody>{r.copado.stories.map((s) => <tr key={s.id}><td className="mono small">{s.name}</td><td className="small">{s.title}</td><td>{s.components}</td></tr>)}</tbody>
+              <tbody>{r.copado.stories.filter((s) => matches(sq, s.name, s.title)).map((s) => <tr key={s.id}><td className="mono small">{s.name}</td><td className="small">{s.title}</td><td>{s.components}</td></tr>)}</tbody>
             </table>
           </div>
         </Card>
       )}
       {r.types.length > 0 && (
-        <Card title="What is in it">
-          <div className="row wrap" style={{ gap: 6 }}>{r.types.map((t) => <span key={t.name} className="pill" title={t.members.slice(0, 40).join(', ')}>{t.name} · {t.members.length}</span>)}</div>
+        <Card title="What is in it" subtitle="Search by type or component name" actions={<SearchBox value={tq} onChange={setTq} placeholder="Search types and components" width={260} />}>
+          {tq ? (
+            <div className="table-wrap" style={{ maxHeight: 280 }}>
+              <table className="t"><thead><tr><th>Type</th><th>Component</th></tr></thead>
+                <tbody>{r.types.flatMap((t) => t.members.filter((m) => matches(tq, t.name, m)).map((m) => [t.name, m])).slice(0, 300).map(([t, m], i) => <tr key={i}><td className="small">{t}</td><td className="mono small break">{m}</td></tr>)}</tbody>
+              </table>
+              {!r.types.some((t) => t.members.some((m) => matches(tq, t.name, m))) && <Empty icon="search" title="Nothing matches" />}
+            </div>
+          ) : <div className="row wrap" style={{ gap: 6 }}>{r.types.map((t) => <span key={t.name} className="pill" title={t.members.slice(0, 40).join(', ')} style={{ cursor: 'pointer' }} onClick={() => setTq(t.name)}>{t.name} · {t.members.length}</span>)}</div>}
         </Card>
       )}
       {r.xml && <XmlBlock title={r.status === 'ok' ? 'Your package.xml' : r.status === 'fixed' ? 'Fixed package.xml' : 'package.xml'} xml={r.xml} name="package" onImpact={toImpact} />}

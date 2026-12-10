@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, fmtDate, navigate, orgLabel, useJob } from '../lib.js';
-import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Icon, IconTile, Num, OrgSelect } from '../ui.jsx';
+import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Icon, IconTile, Num, OrgSelect, SearchBox, matches, Attention } from '../ui.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 import { IMPACT_HANDOFF } from './XmlGenerator.jsx';
@@ -22,6 +22,8 @@ export function ImpactResults({ run }) {
   const [cat, setCat] = useState('');
   const [level, setLevel] = useState('');
   const [q, setQ] = useState('');
+  const [cq, setCq] = useState('');
+  const [fq, setFq] = useState('');
   const [limit, setLimit] = useState(300);
   const segs = Object.entries(run.byCategory).filter(([, v]) => v).map(([label, value]) => ({ label, value, color: CAT_COLOR[label] }));
   useEffect(() => {
@@ -29,7 +31,7 @@ export function ImpactResults({ run }) {
     return () => setAiContext(null);
   }, [run, s, setAiContext]);
   const refs = useMemo(() => run.references.filter((r) => (comp < 0 || r.comp === comp) && (!cat || r.category === cat) && (!level || r.level === level)
-    && (!q || `${r.refType} ${r.refName} ${r.feature || ''} ${r.lines.map((l) => l.snippet).join(' ')}`.toLowerCase().includes(q.toLowerCase()))), [run, comp, cat, level, q]);
+    && matches(q, r.refType, r.refName, r.feature, r.lines.map((l) => l.snippet).join(' '))), [run, comp, cat, level, q]);
   const c = (i) => run.components[i] || { type: '?', name: '?' };
   const allFeatures = s.features + (run.ai ? run.ai.features.length : 0);
 
@@ -67,6 +69,14 @@ export function ImpactResults({ run }) {
         </div>
       )}
 
+      <Attention okText={s.references ? 'No high-impact references. Changes look safe to make.' : 'Nothing in the org uses these components.'}
+        items={[
+          s.high > 0 && { tone: 'bad', text: `${s.high} high-impact reference(s) in Apex, flows or rules. Changing these can break working features, so retest them.`, action: { label: 'Show them', onClick: () => { setLevel('High'); setComp(-1); setTimeout(() => document.getElementById('impact-refs')?.scrollIntoView({ behavior: 'smooth' }), 30); } } },
+          s.medium > 0 && { tone: 'warn', text: `${s.medium} medium-impact reference(s) (layouts, pages, reports) may look different.` },
+          run.coverage.depsFailed && { tone: 'warn', text: 'The Salesforce dependency API could not be read, so only the full search was used. Results may be incomplete.' },
+          s.notInOrg > 0 && { tone: 'warn', text: `${s.notInOrg} component(s) in the package.xml are not in the org yet.` },
+        ]} />
+
       <div className="grid g4">
         {[['Components', s.components, 'layers', 'blue', `${s.notInOrg} new · ${s.unreferenced} not used`], ['References', s.references, 'link', 'violet', `in ${s.referencedBy} place(s)`], ['High impact', s.high, 'alert', s.high ? 'rose' : 'green', 'logic: Apex, flows, rules'], ['Features', allFeatures, 'flag', 'amber', `${s.features} from code headers`]].map(([l, v, ic, hue, foot]) => (
           <div key={l} className={`kpi hue-${hue}`}><div className="top"><IconTile icon={ic} hue={hue} size={34} /><span className="lbl">{l}</span></div><div className="val"><Num value={v} /></div><div className="foot">{foot}</div></div>
@@ -91,10 +101,11 @@ export function ImpactResults({ run }) {
       )}
 
       {run.features.length > 0 && (
-        <Card title="Features named in the code" subtitle="From comment headers such as /* SF-323 Account Switch */ above the line that uses the component">
+        <Card title="Features named in the code" subtitle="From comment headers such as /* SF-323 Account Switch */ above the line that uses the component"
+          actions={<SearchBox value={fq} onChange={setFq} placeholder="Search features" width={220} shown={run.features.filter((f) => matches(fq, f.key, f.title, f.files.join(' '))).length} total={run.features.length} />}>
           <div className="table-wrap" style={{ maxHeight: 300 }}>
             <table className="t"><thead><tr><th>Feature</th><th>Impact</th><th>References</th><th>Where</th></tr></thead>
-              <tbody>{run.features.map((f) => (
+              <tbody>{run.features.filter((f) => matches(fq, f.key, f.title, f.files.join(' '))).map((f) => (
                 <tr key={f.key} style={{ cursor: 'pointer' }} onClick={() => setQ(f.key)}>
                   <td><b className="mono">{f.key}</b>{f.title && <div className="small">{f.title}</div>}</td>
                   <td><LevelPill level={f.level} /></td><td>{f.refs}</td>
@@ -106,10 +117,11 @@ export function ImpactResults({ run }) {
         </Card>
       )}
 
-      <Card title={`Components (${run.components.length})`} subtitle="Click one to see only its references">
+      <Card title={`Components (${run.components.length})`} subtitle="Click one to see only its references"
+        actions={<SearchBox value={cq} onChange={setCq} placeholder="Search components" width={220} shown={run.components.filter((x) => matches(cq, x.type, x.name)).length} total={run.components.length} />}>
         <div className="table-wrap" style={{ maxHeight: 340 }}>
           <table className="t"><thead><tr><th>Component</th><th>Impact</th><th>References</th><th>Where it is used</th></tr></thead>
-            <tbody>{run.components.map((x) => (
+            <tbody>{run.components.filter((x) => matches(cq, x.type, x.name)).map((x) => (
               <tr key={x.index} className={comp === x.index ? 'sel' : ''} style={{ cursor: 'pointer' }} onClick={() => setComp(comp === x.index ? -1 : x.index)}>
                 <td><span className="faint small">{x.type}</span><div className="mono small break">{x.name}</div></td>
                 <td><LevelPill level={x.level} /></td>
@@ -121,18 +133,19 @@ export function ImpactResults({ run }) {
         </div>
       </Card>
 
+      <div id="impact-refs" style={{ scrollMarginTop: 80 }} />
       <Card title={`References (${refs.length})`} actions={<>
         {comp >= 0 && <Button size="sm" icon="x" onClick={() => setComp(-1)}>{c(comp).name}</Button>}
         <select className="select" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All areas</option>{Object.keys(CAT_COLOR).map((k) => <option key={k} value={k}>{k}</option>)}</select>
         <select className="select" value={level} onChange={(e) => setLevel(e.target.value)}><option value="">Any impact</option>{['High', 'Medium', 'Low'].map((k) => <option key={k}>{k}</option>)}</select>
-        <input className="input" placeholder="Filter by name, feature or code" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 240 }} />
+        <SearchBox value={q} onChange={setQ} placeholder="Search name, feature or code" width={260} shown={refs.length} total={run.references.length} />
       </>}>
         {!refs.length ? <Empty icon="search" title={run.references.length ? 'Nothing matches' : 'Nothing in the org uses these components'} text={run.references.length ? undefined : 'Neither the dependency API nor the full search found a reference. Removing or changing them has no impact elsewhere.'} /> : (
           <div className="table-wrap">
             <table className="t">
               <thead><tr><th>Component</th><th>Used in</th><th>Impact</th><th>Line and code</th><th>Found by</th></tr></thead>
               <tbody>{refs.slice(0, limit).map((r, i) => (
-                <tr key={i}>
+                <tr key={i} className={r.level === 'High' ? 'row-bad' : r.level === 'Medium' ? 'row-warn' : ''}>
                   <td className="small"><span className="faint">{c(r.comp).type}</span><div className="mono break">{c(r.comp).name}</div></td>
                   <td className="small"><span className="faint"><i className="dot" style={{ background: `#${CAT_COLOR[r.category]}` }} />{r.category} · {r.refType}</span><div className="mono break">{r.refName}</div>{r.feature && <span className="pill small hue-amber mono">{r.feature}</span>}</td>
                   <td><LevelPill level={r.level} />{r.confidence === 'possible' && <div className="faint small" title="The same name was found, but the object was not mentioned in this file">possible</div>}</td>

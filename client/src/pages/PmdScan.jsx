@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { api, download, readFile, fmtDate, orgLabel, useStored } from '../lib.js';
-import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Icon, IconTile, Loading, Num, OrgSelect, Tabs } from '../ui.jsx';
+import { api, download, readFile, fmtDate, navigate, orgLabel, useJob } from '../lib.js';
+import { Attention, Button, Card, Donut, DonutLegend, Dropzone, Empty, Icon, IconTile, Loading, Num, OrgSelect, SearchBox, Tabs, matches } from '../ui.jsx';
 import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
+import JobPath from '../components/JobPath.jsx';
 import Pal from '../components/Pal.jsx';
 import CodeDiff from '../components/CodeDiff.jsx';
 import DeployToOrg from '../components/DeployToOrg.jsx';
@@ -14,6 +15,11 @@ const P_HEX = { 1: 'DC2626', 2: 'EA580C', 3: 'CA8A04', 4: '4F6BED', 5: '868E96' 
 const CODE_ACCEPT = '.cls,.trigger,.page,.component,.js,.html,.zip';
 const STD_ACCEPT = '.docx,.pdf,.txt,.md,.xlsx';
 const FIX_KEY = (id) => `stratos.codefix.${id}`;
+const PREVIEW = {
+  id: 'preview', title: 'Ready when you are', status: 'idle', createdAt: null,
+  steps: [['collect', 'Collect the code'], ['pmd', 'Check with PMD'], ['stratos', 'Check limits, practices, naming and spacing']].map(([id, label]) => ({ id, label, status: 'pending' })),
+};
+const viewFile = (run, file, line) => navigate(`/review/${run.id}/${encodeURIComponent(file)}${line ? `/${line}` : ''}`);
 
 function b64ToBlob(b64, type) {
   const bin = atob(b64);
@@ -29,6 +35,8 @@ function FixPanel({ run, onRun }) {
   const [busy, setBusy] = useState(false);
   const [maxPriority, setMaxPriority] = useState(5);
   const [openFile, setOpenFile] = useState(null);
+  const [fq, setFq] = useState('');
+  const [fstat, setFstat] = useState('');
   const fixes = run.fixes;
   const fixed = fixes ? fixes.files.filter((x) => x.status === 'fixed') : [];
   const filesWithFindings = useMemo(() => new Set(run.rows.filter((r) => r.priority <= maxPriority).map((r) => r.file)).size, [run, maxPriority]);
@@ -96,6 +104,7 @@ function FixPanel({ run, onRun }) {
     );
   }
   const deployFiles = fixed.map((x) => ({ path: x.file, content: x.after }));
+  const fixList = fixes.files.filter((x) => (!fstat || x.status === fstat) && matches(fq, x.file, (x.changes || []).join(' ')));
   return (
     <Card title={`Fixed code (${fixed.length} of ${fixes.files.length} file(s))`} subtitle={`Fixed ${fmtDate(fixes.at)}. Review old against new before you use it`} actions={<>
       <Button size="sm" icon="download" disabled={!fixed.length} onClick={zip}>Export fixed files (.zip)</Button>
@@ -103,7 +112,14 @@ function FixPanel({ run, onRun }) {
       <Button size="sm" variant="ghost" icon="refresh" loading={busy} onClick={start}>Fix again</Button>
     </>}>
       <div className="col" style={{ gap: 10 }}>
-        {fixes.files.map((x) => {
+        <div className="list-tools" style={{ marginBottom: 0 }}>
+          <SearchBox value={fq} onChange={setFq} placeholder="Search fixed files" width={260} shown={fixList.length} total={fixes.files.length} />
+          <select className="select" value={fstat} onChange={(e) => setFstat(e.target.value)} style={{ width: 160 }}>
+            <option value="">All results</option><option value="fixed">Fixed</option><option value="unchanged">No change needed</option><option value="failed">Not fixed</option>
+          </select>
+        </div>
+        {!fixList.length && <Empty icon="search" title="Nothing matches" />}
+        {fixList.map((x) => {
           const isOpen = openFile === x.file || (openFile == null && x === fixed[0]);
           return (
             <div key={x.file} className={`fix-file ${x.status}`}>
@@ -112,6 +128,7 @@ function FixPanel({ run, onRun }) {
                 <span className="mono small grow break">{x.file}</span>
                 {x.check && <span className="small muted" title="Stratos rules, priority 1 to 3">{x.check.before} → {x.check.after} issue(s)</span>}
                 <span className={`pill small ${x.status === 'fixed' ? 'hue-green' : x.status === 'failed' ? 'hue-rose' : ''}`}>{x.status === 'fixed' ? `Fixed · ${x.findings} finding(s)` : x.status === 'failed' ? 'Not fixed' : 'No change needed'}</span>
+                <Button size="sm" variant="ghost" icon="eye" title="See the issues in this file" onClick={(e) => { e.stopPropagation(); viewFile(run, x.file); }}>Issues</Button>
                 {x.status === 'fixed' && <>
                   <Button size="sm" variant="ghost" icon="copy" onClick={(e) => { e.stopPropagation(); copy(x.after); }}>Copy</Button>
                   <Button size="sm" variant="ghost" icon="download" onClick={(e) => { e.stopPropagation(); download(x.file.split('/').pop(), x.after); }} />
@@ -145,9 +162,34 @@ export function PmdResults({ run: initial }) {
     setAiContext(`Code review of ${run.source}: ${s.total} findings in ${s.filesScanned} files, quality gate ${s.gate}. Top rules: ${s.topRules.slice(0, 8).map((r) => `${r.rule} (${r.count}, P${r.priority})`).join(', ')}.`);
     return () => setAiContext(null);
   }, [run, s, setAiContext]);
-  const rows = useMemo(() => run.rows.filter((r) => (!prio || r.priority === prio) && (!q || `${r.file} ${r.rule} ${r.message} ${r.ruleset}`.toLowerCase().includes(q.toLowerCase()))), [run, prio, q]);
+  const [fq, setFq] = useState('');
+  const [rq, setRq] = useState('');
+  const [allFiles, setAllFiles] = useState(false);
+  const [allRules, setAllRules] = useState(false);
+  const rows = useMemo(() => run.rows.filter((r) => (!prio || r.priority === prio) && matches(q, r.file, r.rule, r.message, r.ruleset, r.line)), [run, prio, q]);
   const high = s.byPriority[1] + s.byPriority[2];
-  const maxRule = Math.max(1, ...s.topRules.map((r) => r.count));
+  // Every class or file with findings, worst first, and every rule that fired. Built here so they can be searched.
+  const fileList = useMemo(() => {
+    const m = new Map();
+    for (const r of run.rows) {
+      const f = m.get(r.file) || { file: r.file, count: 0, high: 0, by: [0, 0, 0, 0, 0, 0], first: r.line };
+      f.count += 1; f.by[r.priority] += 1; if (r.priority <= 2) f.high += 1; f.first = Math.min(f.first, r.line);
+      m.set(r.file, f);
+    }
+    return [...m.values()].sort((a, b) => b.high - a.high || b.count - a.count || a.file.localeCompare(b.file));
+  }, [run]);
+  const ruleList = useMemo(() => {
+    const m = new Map();
+    for (const r of run.rows) {
+      const x = m.get(r.rule) || { rule: r.rule, ruleset: r.ruleset, priority: r.priority, url: r.url, count: 0 };
+      x.count += 1; x.priority = Math.min(x.priority, r.priority); m.set(r.rule, x);
+    }
+    return [...m.values()].sort((a, b) => a.priority - b.priority || b.count - a.count);
+  }, [run]);
+  const show = (p) => { setPrio(p); setQ(''); setTimeout(() => document.getElementById('findings')?.scrollIntoView({ behavior: 'smooth' }), 30); };
+  const filesShown = fileList.filter((f) => matches(fq, f.file));
+  const rulesShown = ruleList.filter((r) => matches(rq, r.rule, r.ruleset));
+  const maxRule = Math.max(1, ...ruleList.map((r) => r.count));
 
   return (
     <div className="col" style={{ gap: 'var(--gap)' }}>
@@ -170,6 +212,14 @@ export function PmdResults({ run: initial }) {
           </div>
         </div>
       </Card>
+      <Attention okText={s.total ? `Quality gate passed. ${s.total} lower-priority finding(s) remain, none of them high.` : 'Quality gate passed. No findings.'}
+        items={[
+          s.gate !== 'passed' && { tone: 'bad', text: `Quality gate failed: ${high} high or medium-high issue(s) in ${fileList.filter((f) => f.high).length} file(s). Fix these before release.`, action: { label: 'Show them', onClick: () => show(s.byPriority[1] ? 1 : 2) } },
+          s.gate === 'passed' && s.byPriority[3] > 0 && { tone: 'warn', text: `${s.byPriority[3]} medium-priority finding(s) are worth a look.`, action: { label: 'Show them', onClick: () => show(3) } },
+          run.fixes && run.fixes.files.some((x) => x.status === 'failed') && { tone: 'warn', text: `${run.fixes.files.filter((x) => x.status === 'failed').length} file(s) could not be fixed automatically. Open them to fix by hand.` },
+          run.errors && run.errors.length > 0 && { tone: 'warn', text: `${run.errors.length} processing note(s): some files or rules could not be checked. See the notes at the bottom.` },
+        ]} />
+
       <div className="grid g4">
         {[['Files scanned', s.filesScanned, 'file', 'blue', `${s.filesWithIssues} with findings`], ['Findings', s.total, 'alert', 'amber', `priority ${run.minPriority} and above`], ['High / medium-high', high, 'xCircle', 'rose', high ? 'fix before release' : 'none, great'], ['Code health', s.score, 'activity', 'green', 'weighted by priority']].map(([l, v, ic, hue, foot]) => (
           <div key={l} className={`kpi hue-${hue}`}><div className="top"><IconTile icon={ic} hue={hue} size={34} /><span className="lbl">{l}</span></div><div className="val"><Num value={v} suffix={l === 'Code health' ? '%' : ''} /></div><div className="foot">{foot}</div></div>
@@ -189,31 +239,46 @@ export function PmdResults({ run: initial }) {
           ))}
           {s.byCategory.length > 0 && <div className="row wrap mt">{s.byCategory.map((c) => <span key={c.name} className="pill" style={{ cursor: 'pointer' }} onClick={() => setQ(c.name)}>{c.name} · {c.count}</span>)}</div>}
         </Card>
-        <Card title="Top rules" subtitle="Most important first. Ask AI how to fix any of them">
-          {s.topRules.length ? s.topRules.slice(0, 10).map((r) => (
+        <Card title={`Rules that fired (${ruleList.length})`} subtitle="Most important first. Click a rule to list where it breaks" actions={ruleList.length > 5 ? <SearchBox value={rq} onChange={setRq} placeholder="Search rules" width={190} shown={rulesShown.length} total={ruleList.length} /> : null}>
+          {ruleList.length ? (allRules || rq ? rulesShown : rulesShown.slice(0, 10)).map((r) => (
             <div key={r.rule} className={`hbar stack hue-${P_HUE[r.priority]}`}>
               <span className="hb-name"><span className={`prio p${r.priority}`} title={PRIORITY[r.priority]}>{r.priority}</span>
-                {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.rule}</a> : <span>{r.rule}</span>}
+                <a href="#findings" onClick={(e) => { e.preventDefault(); setQ(r.rule); setPrio(0); document.getElementById('findings')?.scrollIntoView({ behavior: 'smooth' }); }} title="Show where this rule breaks">{r.rule}</a>
+                {r.url && <a href={r.url} target="_blank" rel="noreferrer" className="small" title="About this rule"><Icon name="external" size={12} /></a>}
                 <button className="btn ghost sm" title="Explain this rule with AI" onClick={() => askAi(`Explain the Salesforce code review rule ${r.rule} (${r.ruleset}). Why it matters and how to fix it, with a short before/after example.`)}><Icon name="sparkles" size={13} /></button>
               </span>
               <span className="n">{r.count}</span>
               <span className="track"><i style={{ width: `${(r.count / maxRule) * 100}%` }} /></span>
             </div>
           )) : <Empty icon="checkCircle" title="No findings" text="Every scanned file passed the selected rules." />}
+          {ruleList.length > 10 && !rq && <div className="row mt" style={{ justifyContent: 'center' }}><Button size="sm" onClick={() => setAllRules(!allRules)}>{allRules ? 'Show the top 10' : `Show all ${ruleList.length} rules`}</Button></div>}
+          {rq && !rulesShown.length && <Empty icon="search" title="No rule matches" />}
         </Card>
       </div>
-      {s.topFiles.length > 0 && (
-        <Card title="Files needing most attention">
-          <div className="table-wrap" style={{ maxHeight: 320 }}>
-            <table className="t"><thead><tr><th>File</th><th>High / medium-high</th><th>All findings</th></tr></thead>
-              <tbody>{s.topFiles.map((f) => <tr key={f.file} style={{ cursor: 'pointer' }} onClick={() => setQ(f.file)}><td className="mono small break">{f.file}</td><td>{f.high ? <b style={{ color: 'var(--bad)' }}>{f.high}</b> : 0}</td><td>{f.count}</td></tr>)}</tbody>
-            </table>
-          </div>
+      {fileList.length > 0 && (
+        <Card title={`Classes and files with issues (${fileList.length})`} subtitle="Open one to see its code with every broken line highlighted"
+          actions={<SearchBox value={fq} onChange={setFq} placeholder="Search classes and files" width={260} shown={filesShown.length} total={fileList.length} />}>
+          {!filesShown.length ? <Empty icon="search" title="No file matches" /> : (
+            <div className="file-list">
+              {(allFiles || fq ? filesShown : filesShown.slice(0, 40)).map((f) => (
+                <div key={f.file} className={`file-row ${f.high ? 'bad' : f.by[3] ? 'warn' : ''}`} role="button" tabIndex={0} onClick={() => viewFile(run, f.file, f.first)} onKeyDown={(e) => e.key === 'Enter' && viewFile(run, f.file, f.first)}>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="name mono small">{f.file.split('/').pop()}</div>
+                    <div className="faint small break">{f.file}</div>
+                  </div>
+                  <div className="dots">{[1, 2, 3, 4, 5].filter((p) => f.by[p]).map((p) => <span key={p} className={`prio p${p}`} title={`${f.by[p]} of priority ${p} (${PRIORITY[p]})`} style={{ width: 'auto', padding: '0 7px', minWidth: 24 }}>{f.by[p]}</span>)}</div>
+                  <span className="row small muted" style={{ gap: 4 }}>{f.count} issue{f.count === 1 ? '' : 's'} <Icon name="chevRight" size={15} /></span>
+                </div>
+              ))}
+            </div>
+          )}
+          {!fq && filesShown.length > 40 && <div className="row mt" style={{ justifyContent: 'center' }}><Button size="sm" onClick={() => setAllFiles(!allFiles)}>{allFiles ? 'Show the worst 40' : `Show all ${filesShown.length} files`}</Button></div>}
         </Card>
       )}
+      <div id="findings" style={{ scrollMarginTop: 80 }} />
       <Card title={`Findings (${rows.length})`} actions={<>
         {prio ? <Button size="sm" onClick={() => setPrio(0)} icon="x">Priority {prio}</Button> : null}
-        <input className="input" placeholder="Filter by file, rule, category or message" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 280 }} />
+        <SearchBox value={q} onChange={setQ} placeholder="Search file, rule, category or message" width={300} shown={rows.length} total={run.rows.length} />
       </>}>
         {!rows.length ? <Empty icon="search" title="Nothing matches" /> : (
           <div className="table-wrap">
@@ -221,9 +286,9 @@ export function PmdResults({ run: initial }) {
               <thead><tr><th>Priority</th><th>File</th><th>Line</th><th>Rule</th><th>Message</th></tr></thead>
               <tbody>
                 {rows.slice(0, limit).map((r, i) => (
-                  <tr key={i}>
+                  <tr key={i} className={r.priority <= 2 ? 'row-bad' : r.priority === 3 ? 'row-warn' : ''} style={{ cursor: 'pointer' }} onClick={() => viewFile(run, r.file, r.line)} title="Open the code at this line">
                     <td><span className={`prio p${r.priority}`} title={PRIORITY[r.priority]}>{r.priority}</span></td>
-                    <td className="mono small break">{r.file}</td>
+                    <td className="mono small break"><a href={`#/review/${run.id}/${encodeURIComponent(r.file)}/${r.line}`} onClick={(e) => e.stopPropagation()}>{r.file}</a></td>
                     <td className="small">{r.line}</td>
                     <td className="small wrap-all">{r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.rule}</a> : r.rule}<div className="faint">{r.ruleset}</div></td>
                     <td className="small">{r.message}</td>
@@ -252,9 +317,18 @@ export default function PmdScan() {
   const [fromOrg, setFromOrg] = useState({ classes: true, triggers: true, pages: false, lwc: false, includeTests: false });
   const [manifest, setManifest] = useState(null);
   const [minPriority, setMinPriority] = useState(5);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState('');
   const [run, setRun] = useState(null);
-  const [lastId, setLastId] = useStored('hub.lastPmd', '');
+  const [fresh, setFresh] = useState(false);
+  const [fileQ, setFileQ] = useState('');
+  const j = useJob('code-review');
+  const job = fresh ? null : j.job;
+  // The review runs on the server. Leave the page and come back, and the newest review is still here, running or done.
+  useEffect(() => {
+    setRun(null);
+    if (job && job.runId) api.get(`/api/runs/${job.runId}`).then(setRun).catch(() => setRun(null));
+  }, [job && job.runId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const showForm = !job || (!j.live && !run && job.status !== 'done');
 
   useEffect(() => { api.get('/api/tools/pmd/status').then(setStatus).catch((e) => setStatus({ error: e.message })); }, []);
 
@@ -267,8 +341,7 @@ export default function PmdScan() {
   const canRun = status && (source === 'upload' ? files.length : org) && (usable.length || (pmdReady && ruleset));
 
   const start = async () => {
-    setBusy(true);
-    setRun(null);
+    setBusy('start');
     try {
       const body = { categories: usable, minPriority };
       if (ruleset && pmdReady) body.ruleset = await readFile(ruleset);
@@ -278,12 +351,12 @@ export default function PmdScan() {
         body.org = org; body.fromOrg = fromOrg;
         if (manifest) body.manifest = await readFile(manifest);
       }
-      const r = await api.post('/api/tools/pmd/run', body);
-      setRun(r);
-      setLastId(r.id);
-      toast(r.summary.total ? `Code review finished: ${r.summary.total} issue(s). Stratos can fix them for you.` : 'Code review finished: no issues', r.summary.gate === 'passed' ? 'ok' : 'warn');
-    } catch (e) { toast(e.message, 'bad'); } finally { setBusy(false); }
+      await j.start('/api/tools/pmd/run', body);
+      setFresh(false);
+      toast('Code review started. It keeps running on the server: open any other page and come back, or watch it under Activity.', 'ok');
+    } catch (e) { toast(e.message, 'bad'); } finally { setBusy(''); }
   };
+  const act = (k, fn) => async () => { setBusy(k); try { await fn(); } catch (e) { toast(e.message, 'bad'); } finally { setBusy(''); } };
 
   return (
     <>
@@ -294,12 +367,17 @@ export default function PmdScan() {
           <p>Finds PMD issues and anything that breaks Salesforce best practice: SOQL and DML in loops and other governor limit risks, hardcoded ids, missing sharing, naming conventions and spacing. Add your project&apos;s standards and Stratos follows them too. It shows the issues first, then fixes them with AI if you say so, shows old against new, and lets you copy, export or deploy the fixed code.</p>
         </div>
         <div className="row">
-          {!run && lastId && <ShowResult runId={lastId} label="Show last result" />}
+          {run && <ShowResult runId={run.id} label="Summary" />}
           {status && status.pmd && <span className="pill hue-green"><Icon name="checkCircle" size={14} />PMD {status.pmd.version} · Java {status.java ? status.java.version : '?'}</span>}
         </div>
         <Pal name="codey" size={124} className="head-pal" />
       </div>
 
+      <JobPath job={job || PREVIEW} goal="Review finished" busy={busy}
+        onCancel={job && act('cancel', j.cancel)} onRetry={job && act('retry', j.retry)} onNew={job && (() => { setFresh(true); setRun(null); })} />
+      {j.error && !job && <p className="small" style={{ color: 'var(--bad)' }}>{j.error}</p>}
+
+      {showForm && <>
       {!status ? <Loading text="Looking for PMD and Java…" /> : !status.ready && (
         <div className="gate-card hue-amber" style={{ marginBottom: 'var(--gap)' }}>
           <IconTile icon="plug" hue="amber" size={52} />
@@ -348,13 +426,16 @@ export default function PmdScan() {
             <>
               <Dropzone multiple accept={CODE_ACCEPT} files={files} onFiles={addFiles} title="Drop Apex, trigger, Visualforce or LWC files" hint="Or a .zip of your force-app folder or a retrieved package" />
               {files.length > 0 && (
-                <div className="mt" style={{ maxHeight: 180, overflow: 'auto' }}>
-                  {files.map((f) => (
+                <div className="mt">
+                  {files.length > 5 && <div className="list-tools"><SearchBox value={fileQ} onChange={setFileQ} placeholder="Search the files you added" width={260} shown={files.filter((f) => matches(fileQ, f.name)).length} total={files.length} /></div>}
+                  <div style={{ maxHeight: 180, overflow: 'auto' }}>
+                  {files.filter((f) => matches(fileQ, f.name)).map((f) => (
                     <div key={f.name} className="row small" style={{ padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
                       <Icon name={/\.zip$/i.test(f.name) ? 'layers' : 'code'} size={14} /><span className="grow mono">{f.name}</span><span className="faint">{(f.size / 1024).toFixed(1)} KB</span>
                       <button className="btn ghost sm" onClick={() => setFiles((x) => x.filter((y) => y !== f))}><Icon name="x" size={13} /></button>
                     </div>
                   ))}
+                  </div>
                 </div>
               )}
             </>
@@ -384,13 +465,14 @@ export default function PmdScan() {
         <IconTile icon="code" hue="violet" size={36} />
         <div className="grow small">
           <b>{usable.length + (ruleset && pmdReady ? 1 : 0)} rule set{usable.length + (ruleset && pmdReady ? 1 : 0) === 1 ? '' : 's'}{standards ? ' + your standards' : ''}</b> · {source === 'upload' ? `${files.length} file(s)` : org ? `code from ${org}${manifest ? ` scoped by ${manifest.name}` : ''}` : 'no org selected'}
-          {busy && <div className="muted">Reviewing… large orgs can take a minute or two.</div>}
+          <div className="muted">It runs on the server, so you can open other pages while it works. You are notified when it is done.</div>
         </div>
-        {run && <ShowResult runId={run.id} />}
-        <Button variant="primary" icon="play" loading={busy} disabled={!canRun} onClick={start}>Review code</Button>
+        <Button variant="primary" icon="play" loading={busy === 'start'} disabled={!canRun} onClick={start}>Review code</Button>
       </div>
+      </>}
 
       {run && <div className="mt"><PmdResults run={run} /></div>}
+      {job && job.status === 'done' && job.runId && !run && <Loading text="Opening the results…" />}
     </>
   );
 }

@@ -9,6 +9,7 @@ import Landing from './pages/Landing.jsx';
 import { Splash } from './components/Brand.jsx';
 import { Motion } from './components/Motion.jsx';
 import { API_BASE, api, probeHelper } from './lib.js';
+import './polish.css'; // last, so it wins over the page stylesheets
 
 /** Nothing of the app loads until the server confirms a Cursor sign-in. */
 function Root() {

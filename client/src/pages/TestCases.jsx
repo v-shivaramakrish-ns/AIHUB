@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, downloadUrl, fmtDate, navigate, useJob } from '../lib.js';
-import { Button, Card, Donut, DonutLegend, Empty, IconTile, Loading, Num, OrgSelect, Tabs } from '../ui.jsx';
+import { Button, Card, Donut, DonutLegend, Empty, IconTile, Loading, Num, OrgSelect, SearchBox, Tabs } from '../ui.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 
@@ -92,7 +92,7 @@ export function TestCaseResults({ run }) {
           <div key={l} className={`kpi hue-${hue}`}><div className="top"><IconTile icon={ic} hue={hue} size={34} /><span className="lbl">{l}</span></div><div className="val"><Num value={v} /></div></div>
         ))}
       </div>
-      <Card title={`Test cases (${rows.length})`} actions={<input className="input" placeholder="Filter" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 220 }} />}>
+      <Card title={`Test cases (${rows.length})`} actions={<SearchBox value={q} onChange={setQ} placeholder="Search test cases" width={260} shown={rows.length} total={run.testCases.length} />}>
         {!rows.length ? <Empty icon="search" title="Nothing matches" /> : (
           <div className="table-wrap">
             <table className="t">

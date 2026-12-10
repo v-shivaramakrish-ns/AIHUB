@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, readFile, fmtDate } from '../lib.js';
-import { Button, Card, Dropzone, Empty, Icon, IconTile, Modal } from '../ui.jsx';
+import { Button, Card, Dropzone, Empty, Icon, IconTile, Modal, SearchBox, matches } from '../ui.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 
 const FIB = [1, 2, 3, 5, 8, 13, 21];
@@ -48,6 +48,7 @@ export function SizingResults({ run: initial }) {
   const [saving, setSaving] = useState(false);
   const [refining, setRefining] = useState(false);
   const [filter, setFilter] = useState('');
+  const [sq, setSq] = useState('');
   useEffect(() => { setRun(initial); setEdits({}); setVelocity(initial.velocity); }, [initial]);
 
   const stories = useMemo(() => run.stories.map((s) => (edits[s.id] ? { ...s, ...edits[s.id] } : s)), [run, edits]);
@@ -59,7 +60,7 @@ export function SizingResults({ run: initial }) {
   const maxType = Math.max(1, ...Object.values(byType));
   const dist = FIB.map((f) => [f, stories.filter((x) => x.points === f).length]);
   const maxDist = Math.max(1, ...dist.map((d) => d[1]));
-  const shown = stories.filter((x) => !filter || (filter === 'split' ? x.points >= 13 : filter === 'low' ? x.confidence === 'Low' : x.type === filter));
+  const shown = stories.filter((x) => (!filter || (filter === 'split' ? x.points >= 13 : filter === 'low' ? x.confidence === 'Low' : x.type === filter)) && matches(sq, x.ref, x.id, x.title, x.type, x.justification));
 
   useEffect(() => {
     setAiContext(`Effort estimation of ${run.source}: ${stories.length} stories, ${total} points, velocity ${velocity}. Stories: ${stories.slice(0, 25).map((x) => `${x.ref || x.id} "${x.title.slice(0, 60)}" ${x.points}pts`).join('; ')}`);
@@ -126,7 +127,8 @@ export function SizingResults({ run: initial }) {
       </div>
 
       <Card title="Estimates" subtitle="Change points from the dropdown. Open a row to see what the estimate includes and why" actions={
-        <div className="row">
+        <div className="row wrap">
+          <SearchBox value={sq} onChange={setSq} placeholder="Search stories" width={220} shown={shown.length} total={stories.length} />
           {[['', 'All'], ['split', 'Split suggested'], ['low', 'Low confidence']].map(([id, l]) => <button key={id} className={`chip ${filter === id ? 'on' : ''}`} onClick={() => setFilter(id)}>{l}</button>)}
         </div>
       }>

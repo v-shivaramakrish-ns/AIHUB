@@ -68,7 +68,7 @@ export function GateResults({ run }) {
         <Card title={`Component errors (${fails.length})`}>
           <div className="table-wrap" style={{ maxHeight: 360 }}>
             <table className="t"><thead><tr><th>Component</th><th>Line</th><th>Problem</th></tr></thead>
-              <tbody>{fails.slice(0, 300).map((f, i) => <tr key={i}><td className="mono small">{[f.type, f.name].filter(Boolean).join(' ')}</td><td className="small">{f.line || ''}</td><td className="small">{f.problem}</td></tr>)}</tbody>
+              <tbody>{fails.slice(0, 300).map((f, i) => <tr key={i} className="row-bad"><td className="mono small">{[f.type, f.name].filter(Boolean).join(' ')}</td><td className="small">{f.line || ''}</td><td className="small">{f.problem}</td></tr>)}</tbody>
             </table>
           </div>
         </Card>
@@ -77,7 +77,7 @@ export function GateResults({ run }) {
         <Card title={`Failed tests (${run.testFailures.length})`}>
           <div className="table-wrap" style={{ maxHeight: 360 }}>
             <table className="t"><thead><tr><th>Test</th><th>Message</th></tr></thead>
-              <tbody>{run.testFailures.slice(0, 200).map((f, i) => <tr key={i}><td className="mono small">{f.name}.{f.method}</td><td className="small">{f.message}</td></tr>)}</tbody>
+              <tbody>{run.testFailures.slice(0, 200).map((f, i) => <tr key={i} className="row-bad"><td className="mono small">{f.name}.{f.method}</td><td className="small">{f.message}</td></tr>)}</tbody>
             </table>
           </div>
         </Card>

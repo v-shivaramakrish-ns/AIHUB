@@ -1,0 +1,96 @@
+/*
+  Polish layer, loaded last. One rhythm for spacing, calmer tables, and a single way to show what is wrong:
+  red for broken, amber for check this, green for fine. Nothing here changes behaviour.
+*/
+
+/* ---- Rhythm: the same gap between the big blocks of every page ---- */
+.content > :is(.card, .grid, .gate-card, .jp, .attn, .kpi, .col, .back-bar, .net-banner, .runbar) + :is(.card, .grid, .gate-card, .jp, .attn, .col) { margin-top: var(--gap); }
+.content > .page-head { margin-bottom: calc(var(--gap) + 6px); }
+.content > .page-head + * { margin-top: 0; }
+.card-head { align-items: center; flex-wrap: wrap; row-gap: 10px; }
+.card-head > :first-child { min-width: 0; flex: 1 1 220px; }
+.card-head h3, .card-head h2 { line-height: 1.3; }
+.card-head > .row, .card-head > div:last-child:not(:first-child) { flex-wrap: wrap; justify-content: flex-end; }
+.card > .table-wrap:first-child, .card > .grid:first-child { margin-top: 0; }
+.kpi .val { white-space: nowrap; }
+.kpi .foot { min-height: 16px; }
+.grid > .kpi, .grid > .card { height: 100%; }
+
+/* ---- Page header: titles stay readable, actions wrap instead of squeezing ---- */
+.page-head { flex-wrap: wrap; align-items: flex-end; }
+.page-head > div:first-child { flex: 1 1 420px; min-width: 0; }
+.page-head h1 { letter-spacing: -0.02em; }
+.page-head .eyebrow { text-transform: uppercase; letter-spacing: 0.06em; font-size: 11.5px; font-weight: 650; }
+.page-head > .row { flex-wrap: wrap; justify-content: flex-end; }
+
+/* ---- Tables: easier to scan ---- */
+table.t th { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+table.t td { line-height: 1.45; }
+table.t tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface-2) 38%, transparent); }
+table.t tbody tr:hover td { background: var(--hover); }
+.table-wrap { scrollbar-width: thin; }
+tr[role='button'], tr[style*='cursor: pointer'] { transition: background 0.12s; }
+
+/* ---- Issues stand out: a coloured edge and a soft tint on the row ---- */
+table.t tbody tr.row-bad td { background: color-mix(in srgb, var(--bad) 7%, var(--surface)); }
+table.t tbody tr.row-warn td { background: color-mix(in srgb, var(--warn) 8%, var(--surface)); }
+table.t tbody tr.row-ok td { background: color-mix(in srgb, var(--ok) 5%, var(--surface)); }
+table.t tbody tr.row-bad td:first-child { box-shadow: inset 4px 0 0 var(--bad); }
+table.t tbody tr.row-warn td:first-child { box-shadow: inset 4px 0 0 var(--warn); }
+table.t tbody tr.row-ok td:first-child { box-shadow: inset 4px 0 0 var(--ok); }
+table.t tbody tr.row-bad:hover td, table.t tbody tr.row-warn:hover td { filter: brightness(0.97); }
+
+.file-row.bad { border-left: 4px solid var(--bad); background: color-mix(in srgb, var(--bad) 5%, var(--surface)); }
+.file-row.warn { border-left: 4px solid var(--warn); }
+.kyo-meter { min-width: 80px; }
+.kyo-item.hot, .kyo-item.warm { padding: 6px 8px; margin: 2px -8px; border-radius: 8px; border-top-color: transparent; }
+.kyo-item.hot { background: color-mix(in srgb, var(--bad) 8%, transparent); box-shadow: inset 3px 0 0 var(--bad); }
+.kyo-item.warm { background: color-mix(in srgb, var(--warn) 9%, transparent); box-shadow: inset 3px 0 0 var(--warn); }
+
+/* ---- Attention banner ---- */
+.attn { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--c) 40%, var(--border)); border-left: 5px solid var(--c); background: color-mix(in srgb, var(--c) 8%, var(--surface)); --c: var(--warn); }
+.attn.bad { --c: var(--bad); }
+.attn.ok { --c: var(--ok); align-items: center; padding: 11px 16px; }
+.attn > svg { color: var(--c); margin-top: 1px; }
+.attn.ok > svg { margin-top: 0; }
+.attn b { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.attn-n { display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--c); color: #fff; font-size: 11.5px; font-weight: 700; }
+.attn ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.attn li { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1.4; }
+.attn-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--warn); }
+.attn li.bad .attn-dot { background: var(--bad); }
+.attn-act { display: inline-flex; align-items: center; gap: 4px; flex: none; border: 0; background: transparent; color: var(--c); font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; padding: 2px 4px; border-radius: 6px; }
+.attn-act:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
+
+/* ---- Pills and priority badges line up with text ---- */
+.pill { vertical-align: middle; }
+.prio { flex: none; }
+.row > .prio, .row > .pill { flex: none; }
+
+/* ---- Forms and focus ---- */
+:is(button, a, input, select, textarea, [role='button'], [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.field > label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 13px; }
+.input, .select { min-height: 36px; }
+.runbar { flex-wrap: wrap; row-gap: 10px; }
+.runbar > .grow { min-width: 200px; }
+
+/* ---- Long names never push the layout around ---- */
+.break { overflow-wrap: anywhere; word-break: normal; }
+.card, .kpi { min-width: 0; }
+h1, h2, h3 { overflow-wrap: anywhere; }
+
+/* ---- Smaller windows ---- */
+@media (max-width: 900px) {
+  .page-head { align-items: flex-start; }
+  .page-head > .row { justify-content: flex-start; }
+  .runbar { margin-right: 0; }
+  .attn li { flex-wrap: wrap; }
+  .file-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .file-row .dots { display: none; }
+}
+@media (max-width: 560px) {
+  :root { --page-pad: 14px; }
+  .tray-btn { padding: 0 9px; }
+  .g4, .g5 { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .file-row, .tray-pop, .attn { animation: none; transition: none; } }

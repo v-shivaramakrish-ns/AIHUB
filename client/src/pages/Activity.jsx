@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { ACTIVITY_HUE, ACTIVITY_ICON, ACTIVITY_LABEL, api, dayKey, navigate } from '../lib.js';
-import { Button, Card, Empty, Icon, IconTile, Loading, Tabs } from '../ui.jsx';
+import { ACTIVITY_HUE, ACTIVITY_ICON, ACTIVITY_LABEL, JOB_LABEL, api, dayKey, jobLink, navigate, timeAgo, useRunning } from '../lib.js';
+import { Button, Card, Empty, Icon, IconTile, Loading, SearchBox, Tabs, matches } from '../ui.jsx';
+import { jobNow } from '../components/RunningTray.jsx';
 
 const EVENTS = {
   'signed-in': ['Signed in', 'user', 'blue'], 'login-started': ['Started Cursor sign-in', 'shield', 'blue'],
@@ -20,7 +21,7 @@ function describe(e) {
   let text = '';
   if (e.action === 'ai-request') text = [e.model, e.tokens ? `${e.tokens.toLocaleString()} tokens` : null, e.preview ? `"${e.preview}"` : null].filter(Boolean).join(' · ');
   else if (e.action === 'request') text = `${e.method} ${e.path}`;
-  else if (e.action.startsWith('job-')) text = [ACTIVITY_LABEL[e.kind] || e.kind, e.title, e.outcome].filter(Boolean).join(' · ');
+  else if (e.action.startsWith('job-')) text = [ACTIVITY_LABEL[e.kind] || JOB_LABEL[e.kind] || e.kind, e.title, e.outcome].filter(Boolean).join(' · ');
   else text = [e.base, e.org, e.username, e.name, e.category, e.preview].filter(Boolean).join(' · ');
   return [label, icon, hue, text];
 }
@@ -30,6 +31,10 @@ export default function Activity() {
   const [items, setItems] = useState(null);
   const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
+  const [jq, setJq] = useState('');
+  const [jobsAll, setJobsAll] = useState(false);
+  const { running, recent, pending } = useRunning();
+  const jobsShown = recent.filter((j) => matches(jq, j.title, JOB_LABEL[j.kind], j.kind, j.status, j.outcome && j.outcome.label));
   const load = () => api.get('/api/activity?limit=600').then(setItems).catch((e) => { toast(e.message, 'bad'); setItems([]); });
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useMemo(() => (items || []).filter((e) => (tab === 'all' || GROUP[tab](e)) && (!q || JSON.stringify(e).toLowerCase().includes(q.toLowerCase()))), [items, tab, q]);
@@ -51,7 +56,52 @@ export default function Activity() {
         </div>
         <Button icon="refresh" onClick={load}>Refresh</Button>
       </div>
-      <Card actions={<input className="input" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 220 }} />}
+      {(running.length > 0 || pending.length > 0) && (
+        <Card title={`Running now (${running.length + pending.length})`} subtitle="These keep going when you open another page. Click one to go back to it" className="mb">
+          {running.map((j) => {
+            const now = jobNow(j);
+            return (
+              <div key={j.id} className="running-card">
+                <div className="row" style={{ gap: 12 }}>
+                  <span className="spin" />
+                  <div className="grow" style={{ minWidth: 0 }}>
+                    <b>{j.title || JOB_LABEL[j.kind] || j.kind}</b>
+                    <div className="small muted wrap-all">{JOB_LABEL[j.kind] || j.kind} · step {now.step}: {now.label}{now.detail ? ` · ${now.detail}` : ''} · started {timeAgo(j.createdAt)}</div>
+                  </div>
+                  <Button size="sm" icon="eye" onClick={() => navigate(jobLink(j))}>Open</Button>
+                  <Button size="sm" variant="ghost" icon="stop" onClick={() => api.post(`/api/jobs/${j.id}/cancel`).then(load)}>Stop</Button>
+                </div>
+                <div className="bar"><i style={{ width: `${now.pct}%`, background: 'var(--accent)', transition: 'width .6s' }} /></div>
+              </div>
+            );
+          })}
+          {pending.map((p) => (
+            <div key={p.id} className="running-card">
+              <div className="row" style={{ gap: 12 }}>
+                <span className="spin" />
+                <div className="grow"><b>{p.label}</b><div className="small muted">Started {timeAgo(new Date(p.since).toISOString())}. Keep Stratos open until it finishes.</div></div>
+                <Button size="sm" icon="eye" onClick={() => navigate(p.link)}>Open</Button>
+              </div>
+              <div className="bar"><i className="indet" style={{ width: '40%', background: 'var(--accent)' }} /></div>
+            </div>
+          ))}
+        </Card>
+      )}
+      {recent.length > 0 && (
+        <Card title="Recent background jobs" subtitle="Click one to open its page or result" className="mb"
+          actions={<SearchBox value={jq} onChange={setJq} placeholder="Search jobs" width={220} shown={jobsShown.length} total={recent.length} />}>
+          {!jobsShown.length ? <Empty icon="search" title="No job matches" /> : jobsShown.slice(0, jobsAll || jq ? 200 : 6).map((j) => (
+            <div key={j.id} className="act-row click" onClick={() => navigate(jobLink(j))}>
+              <span className="act-time">{timeAgo(j.updatedAt || j.createdAt)}</span>
+              <IconTile icon={j.status === 'done' ? 'checkCircle' : j.status === 'cancelled' ? 'stop' : 'xCircle'} hue={j.status === 'done' ? (j.outcome && j.outcome.tone === 'warn' ? 'amber' : 'green') : j.status === 'cancelled' ? 'slate' : 'rose'} size={28} />
+              <div className="grow" style={{ minWidth: 0 }}><b>{j.title || JOB_LABEL[j.kind] || j.kind}</b><div className="small muted wrap-all">{JOB_LABEL[j.kind] || j.kind} · {j.status}{j.outcome ? ` · ${j.outcome.label}` : ''}</div></div>
+              <Icon name="chevRight" size={15} />
+            </div>
+          ))}
+          {!jq && jobsShown.length > 6 && <div className="row mt" style={{ justifyContent: 'center' }}><Button size="sm" onClick={() => setJobsAll(!jobsAll)}>{jobsAll ? 'Show fewer' : `Show all ${jobsShown.length}`}</Button></div>}
+        </Card>
+      )}
+      <Card actions={<SearchBox value={q} onChange={setQ} placeholder="Search activity" width={240} shown={shown.length} total={(items || []).length} />}
         title={<Tabs value={tab} onChange={setTab} tabs={[{ id: 'all', label: 'All', count: (items || []).length }, { id: 'runs', label: 'Results', count: count('runs') }, { id: 'jobs', label: 'Jobs', count: count('jobs') }, { id: 'ai', label: 'Cursor', count: count('ai') }, { id: 'other', label: 'Other', count: count('other') }]} />}>
         {!items ? <Loading text="Reading your activity…" /> : !shown.length ? <Empty icon="history" title="No activity yet" text="Run a scan, start a job or ask Cursor something and it shows up here." /> : days.map(([k, list]) => (
           <div key={k} className="act-day">

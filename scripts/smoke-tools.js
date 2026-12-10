@@ -11,10 +11,8 @@ const pkgxml = require('../server/lib/pkgxml');
 
 async function kyo(org) {
   const tool = require('../server/tools/kyo');
-  const routes = {};
-  tool.register({ route: (m, p, fn) => { routes[p] = fn; } }, { sf, store: { saveRun: (r) => r } });
   const started = Date.now();
-  const run = await routes['/api/tools/kyo/run']({ body: { org } });
+  const run = await tool.profile({ sf }, org, (pct, d) => console.log(`  ${pct}% ${d}`));
   console.log(`${run.profile.name} · ${run.profile.edition} · sandbox ${run.profile.sandbox} · ${((Date.now() - started) / 1000).toFixed(1)} s`);
   console.log('summary', JSON.stringify(run.summary));
   console.log('clouds', run.clouds.map((c) => `${c.name} (${c.evidence})`).join('; ') || 'none');

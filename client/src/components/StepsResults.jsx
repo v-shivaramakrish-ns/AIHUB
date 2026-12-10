@@ -74,7 +74,7 @@ export default function StepsResults({ run }) {
             {rows.map((r) => {
               const look = LOOK[r.status] || LOOK.manual;
               return (
-                <tr key={r.n}>
+                <tr key={r.n} className={r.status === 'failed' ? 'row-bad' : r.status === 'partial' || r.status === 'manual' ? 'row-warn' : ''}>
                   <td className="muted small">{r.n}</td>
                   <td><Badge tone={look.tone}><Icon name={look.icon} size={12} stroke={2.2} />{look.label}</Badge></td>
                   <td className="wrap-all">{r.text}{r.section && <div className="small faint">{r.section}{r.type ? ` · ${r.type}` : ''}</div>}</td>

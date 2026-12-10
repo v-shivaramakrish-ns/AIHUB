@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, fmtDate, navigate, orgLabel } from '../lib.js';
-import { Button, Card, Empty, Icon, IconTile, Modal, OrgSelect } from '../ui.jsx';
+import { Button, Card, Empty, Icon, IconTile, Modal, OrgSelect, SearchBox, matches, Attention } from '../ui.jsx';
 import ReportActions from './ReportActions.jsx';
 import '../pages/tools.css';
 
@@ -19,6 +19,7 @@ export default function DeployToOrg({ files, label, sourceRunId, size = 'sm', va
   const [tests, setTests] = useState(false);
   const [busy, setBusy] = useState(false);
   const [job, setJob] = useState(null);
+  const [cq, setCq] = useState('');
 
   useEffect(() => {
     setPreview(null);
@@ -32,7 +33,7 @@ export default function DeployToOrg({ files, label, sourceRunId, size = 'sm', va
     return () => clearTimeout(t);
   }, [job]);
 
-  const close = () => { setOpen(false); setJob(null); setOrg(''); setPreview(null); setTests(false); };
+  const close = () => { setOpen(false); setJob(null); setOrg(''); setPreview(null); setTests(false); setCq(''); };
   const deploy = async () => {
     setBusy(true);
     try {
@@ -69,9 +70,10 @@ export default function DeployToOrg({ files, label, sourceRunId, size = 'sm', va
                       <div className="small">Username <span className="mono">{preview.username}</span>{preview.alias ? ` (${preview.alias})` : ''} · {preview.name} · {preview.isSandbox ? 'Sandbox' : <b>Production</b>}{preview.edition ? ` · ${preview.edition}` : ''}</div>
                     </div>
                   </div>
+                  {preview.components.length > 6 && <SearchBox value={cq} onChange={setCq} placeholder="Search the components" width="100%" shown={preview.components.filter((c) => matches(cq, c.type, c.name)).length} total={preview.components.length} />}
                   <div className="table-wrap" style={{ maxHeight: 220 }}>
                     <table className="t"><thead><tr><th>Type</th><th>Component</th></tr></thead>
-                      <tbody>{preview.components.map((c) => <tr key={`${c.type}.${c.name}`}><td className="small">{c.type}</td><td className="mono small">{c.name}</td></tr>)}</tbody>
+                      <tbody>{preview.components.filter((c) => matches(cq, c.type, c.name)).map((c) => <tr key={`${c.type}.${c.name}`}><td className="small">{c.type}</td><td className="mono small">{c.name}</td></tr>)}</tbody>
                     </table>
                   </div>
                   {preview.isSandbox ? (
@@ -101,6 +103,7 @@ export default function DeployToOrg({ files, label, sourceRunId, size = 'sm', va
 
 export function OrgDeployResults({ run }) {
   const s = run.summary;
+  const [q, setQ] = useState('');
   return (
     <div className="col" style={{ gap: 'var(--gap)' }}>
       <Card>
@@ -115,14 +118,20 @@ export function OrgDeployResults({ run }) {
         <p className="mt">{s.success ? `${s.components} component(s) are deployed.` : `Not deployed. ${run.errorMessage || ''} Salesforce rolled the deployment back, so nothing was changed.`}</p>
         {run.sourceRunId && <Button size="sm" variant="ghost" icon="eye" onClick={() => navigate(`/history/${run.sourceRunId}`)}>Open the review these fixes came from</Button>}
       </Card>
-      <Card title={`Components (${run.components.length})`}>
-        {run.components.length ? <div className="row wrap" style={{ gap: 6 }}>{run.components.map((c) => <span key={`${c.type}.${c.name}`} className="pill small">{c.type} · {c.name}</span>)}</div> : <Empty icon="layers" title="No components" />}
+      <Attention okText={`Deployed. ${s.components} component(s) are now in the org.`}
+        items={[
+          !s.success && { tone: 'bad', text: `Not deployed. ${run.errorMessage || 'Salesforce rolled everything back, so the org is unchanged.'}` },
+          run.failures.length > 0 && { tone: 'bad', text: `${run.failures.length} component error(s). The first: ${[run.failures[0].name, run.failures[0].problem].filter(Boolean).join(': ')}` },
+          run.tests && run.tests.failed > 0 && { tone: 'bad', text: `${run.tests.failed} Apex test(s) failed out of ${run.tests.run}.` },
+        ]} />
+      <Card title={`Components (${run.components.length})`} actions={run.components.length > 8 ? <SearchBox value={q} onChange={setQ} placeholder="Search components" width={220} shown={run.components.filter((c) => matches(q, c.type, c.name)).length} total={run.components.length} /> : null}>
+        {run.components.length ? <div className="row wrap" style={{ gap: 6 }}>{run.components.filter((c) => matches(q, c.type, c.name)).map((c) => <span key={`${c.type}.${c.name}`} className="pill small">{c.type} · {c.name}</span>)}</div> : <Empty icon="layers" title="No components" />}
       </Card>
       {run.failures.length > 0 && (
         <Card title={`Errors (${run.failures.length})`}>
           <div className="table-wrap" style={{ maxHeight: 360 }}>
             <table className="t"><thead><tr><th>Component</th><th>Line</th><th>Problem</th></tr></thead>
-              <tbody>{run.failures.map((f, i) => <tr key={i}><td className="mono small">{[f.type, f.name].filter(Boolean).join(' ')}</td><td className="small">{f.line || ''}</td><td className="small">{f.problem}</td></tr>)}</tbody>
+              <tbody>{run.failures.map((f, i) => <tr key={i} className="row-bad"><td className="mono small">{[f.type, f.name].filter(Boolean).join(' ')}</td><td className="small">{f.line || ''}</td><td className="small">{f.problem}</td></tr>)}</tbody>
             </table>
           </div>
         </Card>

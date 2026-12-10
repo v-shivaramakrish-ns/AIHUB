@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { api, fmtDate, orgLabel, useStored } from '../lib.js';
-import { Button, Card, Donut, DonutLegend, Empty, Icon, IconTile, Num, OrgSelect, ScoreRing } from '../ui.jsx';
+import { api, fmtDate, orgLabel, useJob } from '../lib.js';
+import { Attention, Button, Card, Donut, DonutLegend, Empty, Icon, IconTile, Loading, Num, OrgSelect, ScoreRing, SearchBox, matches } from '../ui.jsx';
 import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
+import JobPath from '../components/JobPath.jsx';
 import './tools.css';
 
 const COLOR = { green: 'var(--ok)', orange: 'var(--warn)', red: 'var(--bad)', info: 'var(--muted)' };
@@ -41,12 +42,19 @@ export function OrgProfileResults({ run }) {
     setAiContext(`Know your org for ${p.name} (${p.edition}${p.sandbox ? ', sandbox' : ''}): headroom ${s.score}% (${s.color}). Cautions: ${run.cautions.slice(0, 10).map((c) => c.title).join('; ') || 'none'}. Clouds: ${run.clouds.map((c) => c.name).join(', ') || 'core platform'}.`);
     return () => setAiContext(null);
   }, [run, s, p, setAiContext]);
+  const [cq, setCq] = useState('');
+  const [mq, setMq] = useState('');
+  const [lq, setLq] = useState('');
+  const [pq, setPq] = useState('');
   const groups = useMemo(() => {
     const m = new Map();
-    for (const x of run.metadata) { if (!m.has(x.group)) m.set(x.group, []); m.get(x.group).push(x); }
+    for (const x of run.metadata) { if (!matches(mq, x.label, x.group, x.note)) continue; if (!m.has(x.group)) m.set(x.group, []); m.get(x.group).push(x); }
     return [...m];
-  }, [run]);
-  const limits = run.limits.filter((l) => !q || l.label.toLowerCase().includes(q.toLowerCase()) || l.key.toLowerCase().includes(q.toLowerCase()));
+  }, [run, mq]);
+  const cautions = run.cautions.filter((c) => matches(cq, c.title, c.text, c.level));
+  const licList = [...run.licenses.permissionSet, ...run.licenses.package.map((l) => ({ ...l, name: `${l.namespace} (package)` }))].filter((l) => matches(lq, l.name, l.namespace));
+  const pkgs = run.packages.filter((x) => matches(pq, x.name, x.namespace, x.version));
+  const limits = run.limits.filter((l) => matches(q, l.label, l.key));
   const shownLimits = allLimits || q ? limits : limits.slice(0, 15);
   const maxRec = Math.max(1, ...run.records.map((r) => r.count));
   const counts = { green: 0, orange: 0, red: 0 };
@@ -72,6 +80,14 @@ export function OrgProfileResults({ run }) {
         </div>
       </Card>
 
+      <Attention okText="No cautions. Every measured limit and allowance has room to spare."
+        items={[
+          ...run.cautions.filter((c) => c.level === 'red').slice(0, 5).map((c) => ({ tone: 'bad', text: `${c.title}. ${c.text}` })),
+          run.cautions.filter((c) => c.level === 'red').length > 5 && { tone: 'bad', text: `${run.cautions.filter((c) => c.level === 'red').length - 5} more at-risk item(s) in the list below.` },
+          s.orange > 0 && { tone: 'warn', text: `${s.orange} item(s) are filling up (75% or more). Plan ahead.`, action: { label: 'See all cautions', onClick: () => document.getElementById('kyo-cautions')?.scrollIntoView({ behavior: 'smooth' }) } },
+          run.notes.length > 0 && { tone: 'warn', text: `${run.notes.length} part(s) could not be read, usually a missing permission, so the picture may be incomplete.` },
+        ]} />
+
       <div className="grid g4">
         {[['Active users', run.users.active, 'users', 'blue', `${fmt(run.users.standard)} internal · ${fmt(run.users.inactive)} inactive`],
           ['Clouds and features', run.clouds.length, 'cloud', 'violet', run.clouds.slice(0, 3).map((c) => c.name).join(', ') || 'Core platform'],
@@ -81,10 +97,13 @@ export function OrgProfileResults({ run }) {
         ))}
       </div>
 
-      <Card title={run.cautions.length ? `Cautions (${run.cautions.length})` : 'Cautions'} subtitle="Limits close to full, retired automation, expiring licenses and other risks">
+      <div id="kyo-cautions" style={{ scrollMarginTop: 80 }} />
+      <Card title={run.cautions.length ? `Cautions (${run.cautions.length})` : 'Cautions'} subtitle="Limits close to full, retired automation, expiring licenses and other risks"
+        actions={run.cautions.length > 3 ? <SearchBox value={cq} onChange={setCq} placeholder="Search cautions" width={220} shown={cautions.length} total={run.cautions.length} /> : null}>
         {run.cautions.length ? (
           <div className="kyo-cautions">
-            {run.cautions.map((c, i) => (
+            {!cautions.length && <Empty icon="search" title="No caution matches" />}
+            {cautions.map((c, i) => (
               <div key={i} className={`kyo-caution ${c.level}`}>
                 <Icon name={c.level === 'red' ? 'xCircle' : 'alert'} size={18} />
                 <div><b>{c.title}</b><div className="small">{c.text}</div></div>
@@ -115,13 +134,15 @@ export function OrgProfileResults({ run }) {
         ) : <p className="small muted">Only the core Salesforce platform was detected.</p>}
       </Card>
 
-      <Card title="Metadata and room left" subtitle="What has been built, and the allowance where Salesforce sets one">
+      <Card title="Metadata and room left" subtitle="What has been built, and the allowance where Salesforce sets one"
+        actions={<SearchBox value={mq} onChange={setMq} placeholder="Search objects, fields, flows, Apex…" width={260} />}>
+        {mq && !groups.length && <Empty icon="search" title="Nothing matches" />}
         <div className="kyo-groups">
           {groups.map(([g, items]) => (
             <div key={g} className="kyo-group">
               <div className="kyo-group-head"><Icon name={GROUP_ICON[g] || 'layers'} size={15} />{g}</div>
               {items.map((m) => (
-                <div key={m.label} className="kyo-item" title={m.note || undefined}>
+                <div key={m.label} className={`kyo-item ${m.status === 'red' ? 'hot' : m.status === 'orange' ? 'warm' : ''}`} title={m.note || undefined}>
                   <div className="row"><span className="grow small">{m.label}</span><b className="small">{fmt(m.count)}{m.max ? <span className="muted"> / {fmt(m.max)}</span> : null}</b></div>
                   {m.max ? <><Meter pct={m.pct} status={m.status} /><div className="faint small">{fmt(Math.max(0, m.max - (m.count || 0)))} more allowed{m.note && !/allows/.test(m.note) ? ` · ${m.note}` : ''}</div></> : m.note ? <div className="faint small">{m.note}</div> : null}
                 </div>
@@ -141,13 +162,13 @@ export function OrgProfileResults({ run }) {
         )}
       </Card>
 
-      <Card title={`Limits (${run.limits.length})`} subtitle="Every limit Salesforce reports for this org, fullest first" actions={<input className="input" placeholder="Filter limits" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 220 }} />}>
+      <Card title={`Limits (${run.limits.length})`} subtitle="Every limit Salesforce reports for this org, fullest first" actions={<SearchBox value={q} onChange={setQ} placeholder="Search limits" width={240} shown={limits.length} total={run.limits.length} />}>
         <div className="table-wrap">
           <table className="t">
             <thead><tr><th>Limit</th><th>Used</th><th>Max</th><th>Remaining</th><th style={{ width: 200 }}>Used %</th></tr></thead>
             <tbody>
               {shownLimits.map((l) => (
-                <tr key={l.key}>
+                <tr key={l.key} className={l.status === 'red' ? 'row-bad' : l.status === 'orange' ? 'row-warn' : ''}>
                   <td className="small">{l.label}<div className="faint">{l.key}</div></td>
                   <td className="small">{fmt(l.used)}</td><td className="small">{fmt(l.max)}</td><td className="small">{fmt(l.remaining)}</td>
                   <td>{l.pct == null ? <span className="faint small">not used</span> : <div className="row" style={{ gap: 8 }}><Meter pct={l.pct} status={l.status} /><span className="small" style={{ color: COLOR[l.status], minWidth: 44 }}>{l.pct}%</span></div>}</td>
@@ -165,13 +186,13 @@ export function OrgProfileResults({ run }) {
             <div key={l.name} className={`hbar hue-${l.pct >= 100 ? 'amber' : 'blue'}`}><span className="small">{l.name}</span><span className="track"><i style={{ width: `${Math.min(100, l.pct)}%` }} /></span><span className="n">{fmt(l.used)} / {fmt(l.total)}</span></div>
           )) : <p className="small muted">None reported.</p>}
         </Card>
-        <Card title="Permission set and package licenses">
+        <Card title="Permission set and package licenses" actions={run.licenses.permissionSet.length + run.licenses.package.length > 5 ? <SearchBox value={lq} onChange={setLq} placeholder="Search licenses" width={200} /> : null}>
           {run.licenses.permissionSet.length + run.licenses.package.length ? (
             <div className="table-wrap" style={{ maxHeight: 360 }}>
               <table className="t">
                 <thead><tr><th>License</th><th>Used</th><th>Total</th><th>Expires</th></tr></thead>
                 <tbody>
-                  {[...run.licenses.permissionSet, ...run.licenses.package.map((l) => ({ ...l, name: `${l.namespace} (package)` }))].map((l, i) => (
+                  {licList.map((l, i) => (
                     <tr key={i}>
                       <td className="small">{l.name}</td><td className="small">{fmt(l.used)}</td><td className="small">{l.total < 0 ? 'Site-wide' : fmt(l.total)}</td>
                       <td className="small" style={{ color: l.days != null && l.days <= 60 ? (l.days < 0 ? 'var(--bad)' : 'var(--warn)') : undefined }}>{l.expires ? String(l.expires).slice(0, 10) : 'Never'}</td>
@@ -185,11 +206,11 @@ export function OrgProfileResults({ run }) {
       </div>
 
       <div className="grid g2" style={{ alignItems: 'start' }}>
-        <Card title={`Installed packages (${run.packages.length})`}>
+        <Card title={`Installed packages (${run.packages.length})`} actions={run.packages.length > 5 ? <SearchBox value={pq} onChange={setPq} placeholder="Search packages" width={200} shown={pkgs.length} total={run.packages.length} /> : null}>
           {run.packages.length ? (
             <div className="table-wrap" style={{ maxHeight: 360 }}>
               <table className="t"><thead><tr><th>Package</th><th>Namespace</th><th>Version</th></tr></thead>
-                <tbody>{run.packages.map((x, i) => <tr key={i}><td className="small">{x.name}</td><td className="mono small">{x.namespace || ''}</td><td className="small">{x.version}</td></tr>)}</tbody>
+                <tbody>{pkgs.map((x, i) => <tr key={i}><td className="small">{x.name}</td><td className="mono small">{x.namespace || ''}</td><td className="small">{x.version}</td></tr>)}</tbody>
               </table>
             </div>
           ) : <p className="small muted">No packages installed.</p>}
@@ -206,23 +227,35 @@ export function OrgProfileResults({ run }) {
   );
 }
 
+const PREVIEW = {
+  id: 'preview', title: 'Ready when you are', status: 'idle', createdAt: null,
+  steps: [{ id: 'read', label: 'Read limits, licenses and metadata', status: 'pending' }],
+};
+
 export default function KnowYourOrg() {
   const { toast } = useApp();
   const [org, setOrg] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState('');
   const [run, setRun] = useState(null);
-  const [lastId, setLastId] = useStored('hub.lastKyo', '');
+  const [fresh, setFresh] = useState(false);
+  const j = useJob('org-profile');
+  const job = fresh ? null : j.job;
+  // The read runs on the server, so leaving this page does not stop it, and the finished profile is here when you return.
+  useEffect(() => {
+    setRun(null);
+    if (job && job.runId) api.get(`/api/runs/${job.runId}`).then(setRun).catch(() => setRun(null));
+  }, [job && job.runId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const showForm = !job || (!j.live && !run && job.status !== 'done');
 
   const start = async () => {
-    setBusy(true);
-    setRun(null);
+    setBusy('start');
     try {
-      const r = await api.post('/api/tools/kyo/run', { org });
-      setRun(r);
-      setLastId(r.id);
-      toast(`Know your org: ${r.summary.score}% headroom, ${r.summary.risks} caution(s)`, r.summary.color === 'green' ? 'ok' : 'warn');
-    } catch (e) { toast(e.message, 'bad'); } finally { setBusy(false); }
+      await j.start('/api/tools/kyo/run', { org });
+      setFresh(false);
+      toast('Reading the org. It keeps going if you open another page, and you get a notification when it is done.', 'ok');
+    } catch (e) { toast(e.message, 'bad'); } finally { setBusy(''); }
   };
+  const act = (k, fn) => async () => { setBusy(k); try { await fn(); } catch (e) { toast(e.message, 'bad'); } finally { setBusy(''); } };
 
   return (
     <>
@@ -232,15 +265,19 @@ export default function KnowYourOrg() {
           <h1>Know your org</h1>
           <p>Everything about an org and how much room it has left: edition, clouds and features, licenses, installed packages, data and file storage, every Salesforce limit, and how many objects, fields, labels, Apex, flows, Aura and LWC components are built against their allowances. Risks are raised as cautions, with an overall headroom rating in green, orange or red. Read only.</p>
         </div>
-        <div className="row">{!run && lastId && <ShowResult runId={lastId} label="Show last result" />}</div>
+        <div className="row">{run && <ShowResult runId={run.id} label="Summary" />}</div>
       </div>
-      <div className="runbar">
-        <IconTile icon="globe" hue="teal" size={36} />
-        <div className="grow"><OrgSelect value={org} onChange={setOrg} label="Org" /></div>
-        {busy && <span className="small muted">Reading limits, licenses and metadata… about a minute.</span>}
-        {run && <ShowResult runId={run.id} />}
-        <Button variant="primary" icon="play" loading={busy} disabled={!org} onClick={start}>Get to know this org</Button>
-      </div>
+      <JobPath job={job || PREVIEW} goal="Org profile ready" busy={busy}
+        onCancel={job && act('cancel', j.cancel)} onRetry={job && act('retry', j.retry)} onNew={job && (() => { setFresh(true); setRun(null); })} />
+      {showForm && (
+        <div className="runbar">
+          <IconTile icon="globe" hue="teal" size={36} />
+          <div className="grow"><OrgSelect value={org} onChange={setOrg} label="Org" /></div>
+          <span className="small muted">About a minute. It runs on the server.</span>
+          <Button variant="primary" icon="play" loading={busy === 'start'} disabled={!org} onClick={start}>Get to know this org</Button>
+        </div>
+      )}
+      {job && job.status === 'done' && job.runId && !run && <Loading text="Opening the profile…" />}
       {run && <div className="mt"><OrgProfileResults run={run} /></div>}
     </>
   );

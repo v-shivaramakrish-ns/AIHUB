@@ -157,30 +157,46 @@ export function ResultModal({ runId, onClose }) {
   const { toast } = useApp();
   const [c, setC] = useState(null);
   useEffect(() => { api.get(`/api/runs/${runId}/card`).then(setC).catch((e) => { toast(e.message, 'bad'); onClose(); }); }, [runId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tone = c ? hex(c.color) : '#4F6BED';
+  const word = !c ? '' : c.score >= 80 ? 'Looking good' : c.score >= 50 ? 'Needs a look' : 'Needs attention';
   return (
     <Overlay center onClose={onClose}>
-      <div className="result-modal">
-        <div className="row" style={{ marginBottom: 14 }}>
-          <div className="grow"><div className="eyebrow">Result · {c ? fmtDate(c.createdAt) : ''}</div><h2>{c ? c.title : 'Loading…'}</h2>{c && <p className="muted small">{c.headline}</p>}</div>
-          <Button variant="ghost" icon="x" onClick={onClose} />
-        </div>
-        {c && (
-          <>
-            <div className="donut-wrap">
-              <Donut segments={c.segments} value={c.score} label={c.scoreLabel} size={170} />
-              <DonutLegend segments={c.segments} />
-              <div className="col" style={{ gap: 8, minWidth: 160 }}>
-                {(c.stats || []).map(([k, v]) => <div key={k}><div className="faint small">{k}</div><b>{v}</b></div>)}
-              </div>
+      <div className="result-modal rm" style={{ '--rm': tone }}>
+        <div className="rm-head">
+          <div className="grow" style={{ minWidth: 0 }}>
+            <div className="row wrap" style={{ gap: 8 }}>
+              <span className="rm-chip"><Icon name={c && c.score >= 80 ? 'checkCircle' : 'alert'} size={13} />{c ? `${word} · ${c.score ?? 0}% ${c.scoreLabel || ''}` : 'Loading…'}</span>
+              {c && <span className="small muted">{fmtDate(c.createdAt)}</span>}
             </div>
-            {c.savings && (
-              <div className="result-ready mt">
-                <Donut segments={[{ label: 'saved', value: c.savings.pct, color: 'var(--ok)' }, { label: 'rest', value: 100 - c.savings.pct, color: 'var(--track)' }]} value={c.savings.pct} size={64} stroke={8} />
-                <div className="grow small"><b>Effort saved ≈ {c.savings.pct}%</b><div className="muted">Manual ~{fmtMin(c.savings.manualMin[0])}–{fmtMin(c.savings.manualMin[1])}; with Stratos ~{fmtMin(c.savings.autoMin)} including review.</div></div>
+            <h2>{c ? c.title : 'Opening the result…'}</h2>
+            {c && c.headline && <p className="muted small" style={{ margin: 0 }}>{c.headline}</p>}
+          </div>
+          <Button variant="ghost" icon="x" onClick={onClose} title="Close" />
+        </div>
+        {!c ? <div className="rm-body"><div className="loading-block"><span className="spin" /> <span className="pulse">Loading…</span></div></div> : (
+          <>
+            <div className="rm-body">
+              <div className="rm-hero">
+                <Donut segments={c.segments} value={c.score} label={c.scoreLabel} size={190} stroke={20} />
+                <div className="legend-col">
+                  <DonutLegend segments={c.segments} />
+                  {(c.stats || []).length > 0 && (
+                    <div className="rm-tiles">
+                      {(c.stats || []).map(([k, v]) => <div key={k} className="rm-tile"><div className="k">{k}</div><div className="v">{v}</div></div>)}
+                    </div>
+                  )}
+                </div>
               </div>
-            )}
-            <div className="row wrap mt" style={{ justifyContent: 'flex-end' }}>
-              <Button icon="eye" onClick={() => { onClose(); navigate(`/history/${runId}`); }}>Open full result</Button>
+              {c.savings && (
+                <div className="rm-save">
+                  <Donut segments={[{ label: 'saved', value: c.savings.pct, color: 'var(--ok)' }, { label: 'rest', value: 100 - c.savings.pct, color: 'var(--track)' }]} value={c.savings.pct} size={64} stroke={8} />
+                  <div className="grow small"><b>Effort saved ≈ {c.savings.pct}%</b><div className="muted">Manual ~{fmtMin(c.savings.manualMin[0])}–{fmtMin(c.savings.manualMin[1])}; with Stratos ~{fmtMin(c.savings.autoMin)} including review.</div></div>
+                </div>
+              )}
+            </div>
+            <div className="rm-foot">
+              <Button variant="primary" icon="eye" onClick={() => { onClose(); navigate(`/history/${runId}`); }}>Open full result</Button>
+              <div className="grow" />
               <ReportActions run={{ id: runId }} up />
             </div>
           </>

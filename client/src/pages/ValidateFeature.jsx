@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { api, downloadUrl, fmtDate, orgLabel, readFile, useJob } from '../lib.js';
-import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Icon, IconTile, Num, OrgSelect, SearchBox, Tabs, matches } from '../ui.jsx';
+import { api, downloadUrl, fmtDate, orgFacts, orgLabel, readFile, useJob } from '../lib.js';
+import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Facts, Icon, IconTile, Num, OrgSelect, SearchBox, Tabs, matches } from '../ui.jsx';
 import { Attention } from '../ui.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
@@ -35,7 +35,12 @@ export function ValidationResults({ run }) {
           <span className={`gate-verdict ${!s.failed && !s.blocked ? 'ok' : s.failed ? 'bad' : 'warn'}`}><Icon name={!s.failed && !s.blocked ? 'award' : 'alert'} size={20} />{!s.failed && !s.blocked ? 'Feature validated' : `${s.passed} of ${s.total} passed`}</span>
           <div className="grow">
             <h2>{run.title}</h2>
-            <div className="small muted">{fmtDate(run.createdAt)} · run as {run.runAs ? `${run.runAs.Name} (${run.runAs.profile || 'no profile'})` : 'n/a'} · {s.checks} checks in the org</div>
+            <Facts items={[
+              ...orgFacts(run.org),
+              { label: 'Checked as user', value: run.runAs ? `${run.runAs.Name} (${run.runAs.profile || 'no profile'})` : 'n/a' },
+              { label: 'Checks made in the org', value: s.checks },
+              { label: 'Run on', value: fmtDate(run.createdAt) },
+            ]} />
           </div>
           <Button variant="primary" icon="download" onClick={excel}>Excel</Button>
           <ReportActions run={run} />

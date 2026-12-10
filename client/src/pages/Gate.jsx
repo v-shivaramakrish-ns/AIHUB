@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { api, fmtDate, navigate, orgLabel, readFile, useJob } from '../lib.js';
-import { Button, Card, Dropzone, Empty, Icon, IconTile, Num, OrgSelect, Tabs } from '../ui.jsx';
+import { api, fmtDate, navigate, orgFacts, orgLabel, readFile, useJob } from '../lib.js';
+import { Button, Card, Dropzone, Empty, Facts, Icon, IconTile, Num, OrgSelect, Tabs } from '../ui.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 
@@ -27,7 +27,14 @@ export function GateResults({ run }) {
           <span className={`gate-verdict ${s.approved ? 'ok' : 'bad'}`}><Icon name={s.approved ? 'award' : 'xCircle'} size={20} />{s.approved ? 'Approved for deployment' : 'Not approved'}</span>
           <div className="grow">
             <h2>{run.title}</h2>
-            <div className="small muted">{fmtDate(run.createdAt)} · {run.source}{run.format ? ` · ${run.format}` : ''}{run.testLevel ? ` · ${run.testLevel}` : ''} · {(run.durationMs / 60000).toFixed(1)} min</div>
+            <Facts items={[
+              ...orgFacts(run.org, 'Target '),
+              { label: 'Package from', value: run.source },
+              { label: 'Package format', value: run.format },
+              { label: 'Tests run', value: run.testLevel },
+              { label: 'Run on', value: fmtDate(run.createdAt) },
+              { label: 'Took', value: `${(run.durationMs / 60000).toFixed(1)} min` },
+            ]} />
           </div>
           <ReportActions run={run} />
         </div>

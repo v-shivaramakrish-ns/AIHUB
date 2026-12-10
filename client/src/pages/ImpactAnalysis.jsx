@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { api, fmtDate, navigate, orgLabel, useJob } from '../lib.js';
-import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Icon, IconTile, Num, OrgSelect, SearchBox, matches, Attention } from '../ui.jsx';
+import { api, fmtDate, navigate, orgFacts, orgLabel, useJob } from '../lib.js';
+import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Facts, Icon, IconTile, Num, OrgSelect, SearchBox, matches, Attention } from '../ui.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 import { IMPACT_HANDOFF } from './XmlGenerator.jsx';
@@ -47,7 +47,13 @@ export function ImpactResults({ run }) {
           <IconTile icon="target" hue="rose" size={46} />
           <div className="grow">
             <h2>{run.title}</h2>
-            <div className="small muted">{fmtDate(run.createdAt)} · {orgLabel(run.org)} · {(run.durationMs / 60000).toFixed(1)} min · searched {run.coverage.units.toLocaleString()} part(s) of the org{run.coverage.depsFailed ? '' : ' and the Salesforce dependency API'}</div>
+            <Facts items={[
+              ...orgFacts(run.org),
+              { label: 'Run on', value: fmtDate(run.createdAt) },
+              { label: 'Took', value: `${(run.durationMs / 60000).toFixed(1)} min` },
+              { label: 'Parts of the org searched', value: run.coverage.units.toLocaleString() },
+              { label: 'Salesforce dependency API', value: run.coverage.depsFailed ? 'Not available' : 'Used' },
+            ]} />
           </div>
           <ReportActions run={run} />
         </div>

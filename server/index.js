@@ -384,6 +384,13 @@ route('GET', '/api/sharepoint/browse', async ({ query }) => sharepoint.browse(qu
 route('POST', '/api/sharepoint/check', async ({ body }) => sharepoint.check(body));
 route('POST', '/api/sharepoint/folders', async ({ body }) => sharepoint.addFolder(body));
 route('DELETE', '/api/sharepoint/folders/:id', async ({ params }) => sharepoint.removeFolder(params.id));
+// The newest PMD ruleset in a folder connected for PMD rulesets, read for the Code review page.
+route('POST', '/api/sharepoint/ruleset', async ({ body }) => {
+  const f = sharepoint.listFolders().find((x) => x.id === String(body.folderId || ''));
+  if (f && f.purpose !== 'pmd') throw Object.assign(new Error('Choose a SharePoint folder connected for PMD rulesets.'), { status: 400 });
+  const got = sharepoint.readFile(String(body.folderId || ''));
+  return { name: got.file.name, modifiedAt: got.file.modifiedAt, content: got.buffer.toString('base64') };
+});
 route('GET', '/api/runs', async () => store.listRuns());
 route('GET', '/api/runs/:id', async ({ params }) => store.getRun(params.id));
 // The code of one file of a deployment or gate run, for opening it with the failing line highlighted.

@@ -117,26 +117,30 @@ export default function ReviewFile({ runId, file, line }) {
     <>
       <div className="back-bar">
         <Button icon="arrowLeft" onClick={() => goBack(`/history/${runId}`)}>Back to results</Button>
-        <div className="grow" />
-        {files.length > 1 && (
-          <select className="select" value={file} onChange={(e) => navigate(`/review/${runId}/${encodeURIComponent(e.target.value)}`)} style={{ maxWidth: 360 }} title="Other files with issues">
-            {files.map(([f, n]) => <option key={f} value={f}>{shortOf(f)} ({n})</option>)}
-          </select>
-        )}
       </div>
-      <div className="page-head">
-        <div className="row" style={{ gap: 14, alignItems: 'center' }}>
-          <IconTile icon="code" hue="violet" size={48} />
-          <div>
+      <div className="rf-head">
+        <div className="rf-title">
+          <IconTile icon="code" hue="violet" size={52} />
+          <div style={{ minWidth: 0 }}>
             <div className="eyebrow">{impact ? 'Impact analysis · where it is used' : deploy ? 'Deployment · failing lines in this file' : 'Code review · issues in this file'}</div>
-            <h1 className="mono" style={{ fontSize: 22 }}>{short}</h1>
-            <p className="small muted mono" style={{ margin: 0 }}>{file}</p>
+            <h1 className="mono">{short}</h1>
+            <p className="small muted mono" style={{ margin: 0, overflowWrap: 'anywhere' }}>{file}</p>
           </div>
         </div>
-        <div className="row wrap" style={{ gap: 8 }}>
-          <span className="pill"><b>{issues.length}</b>&nbsp;{impact ? `use${issues.length === 1 ? '' : 's'}` : `issue${issues.length === 1 ? '' : 's'}`}</span>
-          {impact && <span className="pill" title="The code is read from the org now. If it changed since the analysis, the lines may have moved.">live from the org</span>}
-          {counts.map(([p, n]) => <span key={p} className="pill" style={{ borderColor: P_HEX[p], color: P_HEX[p] }}>{impact ? PN[p] : `P${p} ${PN[p]}`} · {n}</span>)}
+        <div className="rf-tools">
+          {files.length > 1 && (
+            <label className="rf-jump">
+              <span>Jump to another file ({files.length})</span>
+              <select className="select" value={file} onChange={(e) => navigate(`/review/${runId}/${encodeURIComponent(e.target.value)}`)}>
+                {files.map(([f, n]) => <option key={f} value={f}>{shortOf(f)} ({n})</option>)}
+              </select>
+            </label>
+          )}
+          <div className="rf-pills">
+            <span className="pill"><b>{issues.length}</b>&nbsp;{impact ? `use${issues.length === 1 ? '' : 's'}` : `issue${issues.length === 1 ? '' : 's'}`}</span>
+            {impact && <span className="pill" title="The code is read from the org now. If it changed since the analysis, the lines may have moved.">live from the org</span>}
+            {counts.map(([p, n]) => <span key={p} className="pill" style={{ borderColor: P_HEX[p], color: P_HEX[p] }}>{impact ? PN[p] : `P${p} ${PN[p]}`} · {n}</span>)}
+          </div>
         </div>
       </div>
 

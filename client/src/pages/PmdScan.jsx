@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { api, download, readFile, fmtDate, navigate, orgLabel, useJob } from '../lib.js';
-import { Attention, Button, Card, Donut, DonutLegend, Dropzone, Empty, Icon, IconTile, Loading, Num, OrgSelect, SearchBox, Tabs, matches } from '../ui.jsx';
+import { api, download, readFile, fmtDate, navigate, orgFacts, orgLabel, useDismiss, useJob } from '../lib.js';
+import { Attention, Button, Card, Donut, DonutLegend, Dropzone, Empty, Facts, Icon, IconTile, Loading, Num, OrgSelect, SearchBox, SharePointMark, Tabs, matches } from '../ui.jsx';
 import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 import Pal from '../components/Pal.jsx';
@@ -198,7 +198,14 @@ export function PmdResults({ run: initial }) {
           <span className={`gate ${s.gate}`}><Icon name={s.gate === 'passed' ? 'checkCircle' : 'xCircle'} size={18} />Quality gate {s.gate}</span>
           <div className="grow">
             <h2>{run.title}</h2>
-            <div className="small muted">{fmtDate(run.createdAt)} · {run.ruleset}{run.pmdVersion ? ` · PMD ${run.pmdVersion}` : ''}{run.standards ? ` · standards: ${run.standards.name}` : ''} · {(run.durationMs / 1000).toFixed(1)} s{run.org ? ` · ${orgLabel(run.org)}` : ''}</div>
+            <Facts items={[
+              { label: 'Rules used', value: run.ruleset },
+              { label: 'PMD version', value: run.pmdVersion },
+              { label: 'Project standards', value: run.standards ? run.standards.name : '' },
+              ...orgFacts(run.org),
+              { label: 'Run on', value: fmtDate(run.createdAt) },
+              { label: 'Took', value: `${(run.durationMs / 1000).toFixed(1)} s` },
+            ]} />
           </div>
           <ReportActions run={run} />
         </div>
@@ -321,6 +328,11 @@ export default function PmdScan() {
   const [run, setRun] = useState(null);
   const [fresh, setFresh] = useState(false);
   const [fileQ, setFileQ] = useState('');
+  const [spData, setSpData] = useState(null);
+  const [spOpen, setSpOpen] = useState(false);
+  const [spFetching, setSpFetching] = useState(false);
+  const spRef = useRef(null);
+  useDismiss(spRef, spOpen, () => setSpOpen(false));
   const j = useJob('code-review');
   const job = fresh ? null : j.job;
   // The review runs on the server. Leave the page and come back, and the newest review is still here, running or done.
@@ -333,6 +345,22 @@ export default function PmdScan() {
   useEffect(() => { api.get('/api/tools/pmd/status').then(setStatus).catch((e) => setStatus({ error: e.message })); }, []);
 
   const addFiles = (list) => setFiles((f) => [...f, ...list.filter((n) => !f.some((x) => x.name === n.name))]);
+  // The PMD ruleset can come from a SharePoint folder connected for PMD rulesets (the newest ruleset in it is read).
+  const rulesetFolders = [...(spData?.folders || [])].filter((f) => f.purpose === 'pmd').sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  const toggleSpRuleset = () => {
+    setSpOpen((o) => !o);
+    api.get('/api/sharepoint?scan=0').then(setSpData).catch((e) => setSpData({ available: false, folders: [], reason: e.message }));
+  };
+  const fromSharePoint = async (f) => {
+    setSpOpen(false);
+    setSpFetching(true);
+    try {
+      const r = await api.post('/api/sharepoint/ruleset', { folderId: f.id });
+      const bytes = Uint8Array.from(atob(r.content), (c) => c.charCodeAt(0));
+      setRuleset(new File([bytes], r.name, { type: 'application/xml' }));
+      toast(`Ruleset ${r.name} loaded from ${f.name}`, 'ok');
+    } catch (e) { toast(e.message, 'bad'); } finally { setSpFetching(false); }
+  };
   const toggleCat = (id) => setCats((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
   const stratos = (status?.categories || []).filter((c) => c.stratos);
   const pmdCats = (status?.categories || []).filter((c) => !c.stratos);
@@ -412,7 +440,27 @@ export default function PmdScan() {
           <div className="grid g2 mt">
             <div>
               <Dropzone accept=".xml" file={ruleset} onFile={setRuleset} title="Your PMD ruleset (optional)" hint="PMD 7 ruleset XML, e.g. pmd-ruleset.xml" />
-              {ruleset && <Button size="sm" variant="ghost" icon="x" onClick={() => setRuleset(null)} style={{ marginTop: 6 }}>Remove ruleset</Button>}
+              <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                <span className="sp-pick" ref={spRef}>
+                  <Button size="sm" disabled={!pmdReady || spFetching} aria-haspopup="menu" aria-expanded={spOpen} title={pmdReady ? 'Read the newest ruleset from a SharePoint folder' : 'Connect PMD first'} onClick={toggleSpRuleset}>
+                    {spFetching ? <span className="spin" /> : <SharePointMark size={15} />}SharePoint ruleset<Icon name="chevDown" size={13} />
+                  </Button>
+                  {spOpen && (
+                    <div className="export-menu sp-menu" role="menu">
+                      {!spData ? <div className="sp-menu-note"><span className="spin" /> Looking at your folders…</div>
+                        : !spData.available ? <div className="sp-menu-note">{spData.reason || 'SharePoint folders are not available here.'}</div>
+                          : !rulesetFolders.length ? (
+                            <div className="sp-menu-note">No folder is connected for PMD rulesets yet.<button type="button" className="sp-menu-link" onClick={() => navigate('/connections')}>Connect a folder</button></div>
+                          ) : rulesetFolders.map((f) => (
+                            <button key={f.id} type="button" role="menuitem" className="menu-item" disabled={!f.ok} title={f.ok ? `Use the newest ruleset in ${f.name}` : f.reason} onClick={() => fromSharePoint(f)}>
+                              <SharePointMark size={15} /><span className="grow wrap-all">{f.name}</span>{!f.ok && <span className="faint small">Not ready</span>}
+                            </button>
+                          ))}
+                    </div>
+                  )}
+                </span>
+                {ruleset && <Button size="sm" variant="ghost" icon="x" onClick={() => setRuleset(null)}>Remove ruleset</Button>}
+              </div>
             </div>
             <div>
               <Dropzone accept={STD_ACCEPT} file={standards} onFile={setStandards} title="Project standards (optional)" hint="Your coding template: Word, PDF, Excel, text or markdown. AI follows it when fixing" />

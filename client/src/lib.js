@@ -225,6 +225,18 @@ export function useStored(key, initial) {
 
 export const fmtDate = (s) => (s ? new Date(s).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
 export const orgLabel = (o) => (o ? o.alias || o.username : '');
+/** Labelled facts about an org for a report header: name, id, user and server. Empty ones are left out by <Facts>. */
+export function orgFacts(org, prefix = '') {
+  if (!org) return [];
+  let server = '';
+  try { server = new URL(org.instanceUrl).host; } catch { server = org.instanceUrl || ''; }
+  return [
+    { label: `${prefix}Org`, value: org.alias || org.username },
+    { label: `${prefix}Org ID`, value: org.orgId, mono: true, copy: true, title: 'The 18-character Salesforce org id. Click to copy.' },
+    { label: `${prefix}Username`, value: org.alias ? org.username : '', title: 'The user Stratos signed in as' },
+    { label: `${prefix}Server`, value: server, mono: true, title: 'The address of the Salesforce server this org runs on' },
+  ];
+}
 export const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
 export function download(filename, content, mime = 'text/plain') {

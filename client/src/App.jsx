@@ -38,6 +38,7 @@ import Roadmap from './pages/Roadmap.jsx';
 import AdminConsole from './pages/AdminConsole.jsx';
 import { Appearance, Notifications } from './pages/Settings.jsx';
 import Updates from './pages/Updates.jsx';
+import Sources from './pages/Sources.jsx';
 
 // The menu is grouped by what a person wants to do, and every item opens a page directly. `hint` is the tooltip,
 // `needs` hides an item until the chosen cloud offers it.
@@ -72,6 +73,7 @@ const NAV = [
     { id: 'orgs', label: 'Connected orgs', icon: 'db', count: true, hint: 'The Salesforce orgs Stratos can work with' },
     { id: 'connections', label: 'Connections', icon: 'plug', hint: 'Jira, SharePoint, GitHub and the tools on this computer' },
     { id: 'usage', label: 'Plan & usage', icon: 'gauge', hint: 'Your Cursor plan, usage and time saved' },
+    { id: 'sources', label: 'Sources', icon: 'book', hint: 'Where the rules, limits and checks in every feature come from' },
     { id: 'logs', label: 'Logs', icon: 'rows', hint: 'Errors and warnings, in case something goes wrong' },
   ] },
 ];
@@ -79,7 +81,7 @@ const NAV = [
 // Page titles for the top bar. Pages opened from an overview or the dashboard show their parent as a link.
 const TITLES = {
   '': 'Dashboard', history: 'Reports', logs: 'Logs', quality: 'Quality', practices: 'Code & health', insights: 'Salesforce Pulse', activity: 'Activity', roadmap: 'Roadmap',
-  connections: 'Connections', orgs: 'Connected orgs', usage: 'Plan & usage', notifications: 'Notifications', appearance: 'Appearance',
+  connections: 'Connections', orgs: 'Connected orgs', usage: 'Plan & usage', sources: 'Sources', notifications: 'Notifications', appearance: 'Appearance',
   updates: 'Updates', 'admin-console': 'Admin Console',
   readiness: 'Org readiness', compare: 'Compare', gate: 'Deployment gate',
   'quality/testcases': 'Test cases', 'quality/validate': 'Validate a feature',
@@ -139,6 +141,7 @@ export default function App() {
     case 'logs': case 'errors': view = <Logs />; break;
     case 'connections': case 'integrations': view = <Connections />; break;
     case 'usage': view = <Usage />; break;
+    case 'sources': view = <Sources />; break;
     case 'notifications': view = <Notifications />; break;
     case 'appearance': view = <Appearance />; break;
     case 'updates': view = <Updates />; break;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { api, fmtDate, navigate, orgLabel } from '../lib.js';
-import { Button, Card, Empty, Icon, IconTile, Modal, OrgSelect, SearchBox, matches, Attention } from '../ui.jsx';
+import { api, fmtDate, navigate, orgFacts, orgLabel } from '../lib.js';
+import { Button, Card, Empty, Facts, Icon, IconTile, Modal, OrgSelect, SearchBox, matches, Attention } from '../ui.jsx';
 import ReportActions from './ReportActions.jsx';
 import '../pages/tools.css';
 
@@ -111,7 +111,13 @@ export function OrgDeployResults({ run }) {
           <IconTile icon={s.success ? 'checkCircle' : 'xCircle'} hue={s.success ? 'green' : 'rose'} size={46} />
           <div className="grow">
             <h2>{run.title}</h2>
-            <div className="small muted">{fmtDate(run.createdAt)} · {orgLabel(run.org)} ({run.production ? 'production' : 'sandbox'}) · {run.testLevel}{run.deployId ? ` · ${run.deployId}` : ''}</div>
+            <Facts items={[
+              ...orgFacts(run.org),
+              { label: 'Org type', value: run.production ? 'Production' : 'Sandbox' },
+              { label: 'Tests run', value: run.testLevel },
+              { label: 'Deployment ID', value: run.deployId, mono: true, copy: true, title: 'The Salesforce deployment id. Find it in Setup > Deployment Status.' },
+              { label: 'Run on', value: fmtDate(run.createdAt) },
+            ]} />
           </div>
           <ReportActions run={run} />
         </div>

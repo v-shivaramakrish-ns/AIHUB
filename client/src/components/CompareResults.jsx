@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
-import { fmtDate, orgLabel } from '../lib.js';
-import { Badge, Card, Donut, DonutLegend, Icon, ScoreRing, Stat, StatusPill } from '../ui.jsx';
+import { fmtDate, orgFacts, orgLabel } from '../lib.js';
+import { Badge, Card, Donut, DonutLegend, Facts, Icon, ScoreRing, Stat, StatusPill } from '../ui.jsx';
 import { ErrorsPanel } from './ReadinessResults.jsx';
 import StepsResults from './StepsResults.jsx';
 
@@ -80,7 +80,13 @@ function OrgsResults({ run }) {
           <div className="grow" style={{ minWidth: 280 }}>
             <div className="eyebrow">Org comparison{run.fileName ? ` · ${run.fileName}` : ''}</div>
             <h2>{orgLabel(run.org)} <Icon name="arrowRight" size={16} /> {orgLabel(run.target)}</h2>
-            <div className="small muted" style={{ marginTop: 4 }}>{fmtDate(run.createdAt)} · {(run.durationMs / 1000).toFixed(1)} s · {run.apiCalls} API calls</div>
+            <Facts items={[
+              ...orgFacts(run.org, 'From '),
+              ...orgFacts(run.target, 'To '),
+              { label: 'Run on', value: fmtDate(run.createdAt) },
+              { label: 'Took', value: `${(run.durationMs / 1000).toFixed(1)} s` },
+              { label: 'Salesforce calls made', value: run.apiCalls },
+            ]} />
             <p className="mt">
               {s.onlySource + s.onlyTarget + (s.missingBoth || 0) + (s.different || 0) === 0
                 ? <b style={{ color: 'var(--ok)' }}>Both orgs match{hasContent ? ', including content' : ''}.</b>

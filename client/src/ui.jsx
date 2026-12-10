@@ -326,6 +326,29 @@ export function SearchBox({ value, onChange, placeholder = 'Search', width = 240
 }
 
 /**
+ * Labelled facts for a report header: a small caption over each value, so nothing is a bare "a · b · c" line.
+ * Items are { label, value, mono?, copy?, title? }; ones without a value are left out.
+ */
+export function Facts({ items, className = '' }) {
+  const { toast } = useApp();
+  const list = (items || []).filter((i) => i && i.value !== undefined && i.value !== null && i.value !== '');
+  if (!list.length) return null;
+  const copy = (v) => { navigator.clipboard?.writeText(String(v)).then(() => toast('Copied', 'ok'), () => {}); };
+  return (
+    <dl className={`facts ${className}`}>
+      {list.map((i) => (
+        <div key={i.label} className="fact" title={i.title}>
+          <dt>{i.label}</dt>
+          <dd className={i.mono ? 'mono' : ''}>
+            {i.copy ? <button type="button" className="fact-copy" onClick={() => copy(i.value)} title="Click to copy">{i.value}<Icon name="copy" size={12} /></button> : i.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
  * Banner at the top of a result that puts what is wrong first. Each item is { tone: 'bad' | 'warn', text, action? }
  * with action { label, onClick }. With no items and `okText`, shows a calm green "all clear" instead.
  */

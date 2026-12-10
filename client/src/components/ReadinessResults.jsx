@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { api, fmtDate, navigate, orgLabel } from '../lib.js';
-import { Badge, Button, Card, Icon, Modal, ScoreRing, Stat, StatusIcon, StatusPill, ValidationBadge } from '../ui.jsx';
+import { api, fmtDate, navigate, orgFacts, orgLabel } from '../lib.js';
+import { Badge, Button, Card, Facts, Icon, Modal, ScoreRing, Stat, StatusIcon, StatusPill, ValidationBadge } from '../ui.jsx';
 import ReportActions from './ReportActions.jsx';
 import DeployResults from './DeployResults.jsx';
 
@@ -136,7 +136,11 @@ export default function ReadinessResults({ run, catalog, live, onBack, onRerun, 
           <div className="grow" style={{ minWidth: 300 }}>
             <div className="eyebrow">{run.cloudName} readiness{run.catalogName ? ` · ${run.catalogName}` : ''}</div>
             <h2>{orgLabel(run.org)}</h2>
-            <div className="muted small mt" style={{ marginTop: 6 }}>{run.org.username} · {run.org.instanceUrl} · {fmtDate(run.createdAt)} · {(run.durationMs / 1000).toFixed(1)}s</div>
+            <Facts items={[
+              ...orgFacts(run.org),
+              { label: 'Run on', value: fmtDate(run.createdAt) },
+              { label: 'Took', value: `${(run.durationMs / 1000).toFixed(1)} s` },
+            ]} />
             <p className="mt">
               <b style={{ color: 'var(--ok)' }}>{s.ready}</b> of <b>{s.evaluable}</b> verifiable prerequisites are ready.
               {s.manual ? <> {s.manual} need manual confirmation.</> : null}

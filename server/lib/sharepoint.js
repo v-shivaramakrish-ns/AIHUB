@@ -273,13 +273,16 @@ function readFile(folderId, rel) {
   if (!f) throw fail('That SharePoint folder is no longer connected. Connect it again under Settings > Connections.', 404);
   const c = checkFolder(f.path, { write: false });
   if (!c.ok) throw fail(`${f.name}: ${c.reason}`);
-  const scan = scanFolder(c.path, 'readiness');
+  // The folder's own purpose decides which file types count (readiness documents, or PMD ruleset XML).
+  const kind = PURPOSES[f.purpose] && PURPOSES[f.purpose].ext ? f.purpose : 'readiness';
+  const scan = scanFolder(c.path, kind);
   const ready = scan.files.filter((x) => x.state === 'ready');
   const pick = rel ? ready.find((x) => x.rel === rel) : ready[0];
   if (!pick) {
+    const want = (PURPOSES[kind] && PURPOSES[kind].hint) || 'file Stratos can read';
     if (scan.syncing) throw fail(`The files in "${f.name}" are still syncing. Wait for OneDrive to finish, then try again.`);
-    if (!scan.total) throw fail(`The folder "${f.name}" is empty. Add the document (Excel, CSV, Word or PDF) in SharePoint, let it sync, then try again.`);
-    throw fail(`"${f.name}" has no Excel, CSV, Word or PDF file Stratos can read.`);
+    if (!scan.total) throw fail(`The folder "${f.name}" is empty. Add the file (${want.toLowerCase()}) in SharePoint, let it sync, then try again.`);
+    throw fail(`"${f.name}" has no file Stratos can read here (${want.toLowerCase()}).`);
   }
   if (pick.size > MAX_READ) throw fail(`${pick.name} is larger than ${MAX_READ / (1024 * 1024)} MB, which is too big to read here.`);
   let buffer;

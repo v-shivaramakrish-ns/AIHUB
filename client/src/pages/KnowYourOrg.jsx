@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, fmtDate, orgLabel, useJob } from '../lib.js';
-import { Attention, Button, Card, Donut, DonutLegend, Empty, Icon, IconTile, Loading, Num, OrgSelect, ScoreRing, SearchBox, matches } from '../ui.jsx';
+import { Attention, Button, Card, Donut, DonutLegend, Empty, Facts, Icon, IconTile, Loading, Num, OrgSelect, ScoreRing, SearchBox, matches } from '../ui.jsx';
 import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 import './tools.css';
@@ -68,8 +68,19 @@ export function OrgProfileResults({ run }) {
           <div className="grow">
             <div className={`pill kyo-rate ${s.color}`}>{WORD[s.color]} · {s.score}%</div>
             <h2 style={{ margin: '6px 0 2px' }}>{p.name || run.org.username}</h2>
-            <div className="small muted">{p.edition}{p.sandbox ? ' · sandbox' : ' · production'} · {p.instance} · created {String(p.created || '').slice(0, 10)} · API {p.apiVersion} · {orgLabel(run.org)}</div>
-            <div className="small muted">{p.locale} · {p.timezone}{p.namespace ? ` · namespace ${p.namespace}` : ''} · read {fmtDate(run.createdAt)}</div>
+            <Facts items={[
+              { label: 'Org ID', value: run.org.orgId, mono: true, copy: true, title: 'The 18-character Salesforce org id. Click to copy.' },
+              { label: 'Login username', value: run.org.username },
+              { label: 'Edition', value: p.edition },
+              { label: 'Org type', value: p.sandbox ? 'Sandbox' : 'Production' },
+              { label: 'Salesforce server', value: p.instance, mono: true, title: 'The Salesforce server (instance) this org runs on' },
+              { label: 'Created on', value: String(p.created || '').slice(0, 10) },
+              { label: 'API version', value: p.apiVersion },
+              { label: 'Language', value: p.locale },
+              { label: 'Time zone', value: p.timezone },
+              { label: 'Namespace', value: p.namespace },
+              { label: 'Read on', value: fmtDate(run.createdAt) },
+            ]} />
             <div className="row wrap mt" style={{ gap: 6 }}>
               <span className="pill hue-rose"><Icon name="alert" size={13} />{s.red} red</span>
               <span className="pill hue-amber"><Icon name="alert" size={13} />{s.orange} orange</span>

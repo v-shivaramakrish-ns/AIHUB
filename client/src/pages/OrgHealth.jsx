@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { api, fmtDate, orgLabel, useStored } from '../lib.js';
-import { Button, Card, ConnectGate, Donut, Icon, IconTile, OrgSelect, ScoreRing, StatusPill } from '../ui.jsx';
+import { api, fmtDate, orgFacts, orgLabel, useStored } from '../lib.js';
+import { Button, Card, ConnectGate, Donut, Facts, Icon, IconTile, OrgSelect, ScoreRing, StatusPill } from '../ui.jsx';
 import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
 
 const CAT = { 'Code quality': ['code', 'violet'], Automation: ['zap', 'amber'], Security: ['lock', 'rose'], 'Users & licenses': ['users', 'blue'], 'Limits & storage': ['db', 'teal'], Operations: ['activity', 'green'] };
@@ -24,7 +24,13 @@ export function HealthResults({ run }) {
           <Donut value={s.score} label="healthy" size={140} segments={[{ label: 'Healthy', value: s.ok, color: 'var(--ok)' }, { label: 'Review', value: s.warn, color: 'var(--warn)' }, { label: 'Action needed', value: s.fail, color: 'var(--bad)' }, { label: 'Info / not checked', value: (s.info || 0) + (s.error || 0), color: 'var(--manual)' }]} />
           <div className="grow">
             <h2>{run.title}</h2>
-            <div className="small muted">{fmtDate(run.createdAt)} · API {run.apiVersion} · {run.apiCalls} API calls · {(run.durationMs / 1000).toFixed(1)} s</div>
+            <Facts items={[
+              ...orgFacts(run.org),
+              { label: 'API version', value: run.apiVersion },
+              { label: 'Salesforce calls made', value: run.apiCalls },
+              { label: 'Run on', value: fmtDate(run.createdAt) },
+              { label: 'Took', value: `${(run.durationMs / 1000).toFixed(1)} s` },
+            ]} />
             <div className="row wrap mt">
               <span className="pill hue-green"><Icon name="checkCircle" size={13} />{s.ok} healthy</span>
               <span className="pill hue-amber"><Icon name="alert" size={13} />{s.warn} to review</span>

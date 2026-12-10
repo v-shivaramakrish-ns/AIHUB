@@ -111,10 +111,11 @@ export default function Connections() {
         })}
       </div>
 
+      <div className="conn-groups">
       {groups.map((g) => (
-        <div key={g} style={{ marginBottom: 'var(--gap)' }}>
+        <div key={g} className="conn-group">
           <div className="nav-label" style={{ padding: '6px 2px 10px' }}>{g}</div>
-          <div className="grid g3">
+          <div className="conn-stack">
             {live.filter((i) => i.group === g).map((i) => {
               const inner = (
                 <>
@@ -148,6 +149,7 @@ export default function Connections() {
           </div>
         </div>
       ))}
+      </div>
 
       {spOpen && <div ref={spPanel}><SharePointFolders onChanged={() => load(false)} onClose={() => setSpOpen(false)} /></div>}
 

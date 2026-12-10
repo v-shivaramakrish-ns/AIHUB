@@ -133,8 +133,9 @@ const onRunSaved = (fn) => { savedListeners.push(fn); };
 
 const RUN_TITLE = {
   readiness: 'Readiness check finished', 'compare-orgs': 'Org comparison finished', 'compare-package': 'Post-deployment check finished', 'pd-steps': 'Post-deployment steps checked', 'compare-files': 'File diff finished',
-  pmd: 'PMD scan finished', sizing: 'Story sizing ready', health: 'Org health scan finished', deploy: 'Deployment finished',
+  pmd: 'Code review finished', sizing: 'Effort estimation ready', health: 'Org health scan finished', deploy: 'Deployment finished',
   gate: 'Deployment gate finished', testcases: 'Test cases ready', uat: 'Feature validation finished',
+  impact: 'Impact analysis ready', 'org-profile': 'Know your org report ready', 'org-deploy': 'Deployment to org finished',
 };
 function runNotice(r) {
   const s = r.summary || {};
@@ -148,9 +149,12 @@ function runNotice(r) {
     : r.kind === 'gate' ? `${s.approved ? 'Approved for deployment' : 'Not approved'}${s.coverage != null ? ` · coverage ${s.coverage}%` : ''}`
     : r.kind === 'testcases' ? `${s.total} test case(s) written`
     : r.kind === 'uat' ? `${s.passed} of ${s.total} test case(s) passed`
+    : r.kind === 'impact' ? `${s.references} reference(s) to ${s.components} component(s), ${s.high} high impact`
+    : r.kind === 'org-deploy' ? `${s.success ? `${s.components} component(s) deployed to` : 'Not deployed to'} ${r.org ? r.org.username : ''}${s.success ? '' : '. Nothing was changed.'}`
+    : r.kind === 'org-profile' ? `${r.org ? r.org.alias || r.org.username : ''}: ${s.score}% headroom, ${s.risks} caution(s)`
     : r.kind === 'compare-orgs' ? `${r.title}: ${s.onlySource} only in source, ${s.onlyTarget} only in target${s.different != null ? `, ${s.different} with different content` : ''}`
     : r.title || '';
-  const tone = r.kind === 'gate' ? (s.approved ? 'ok' : 'bad') : s.score == null ? 'info' : s.score >= 80 ? 'ok' : s.score >= 50 ? 'warn' : 'bad';
+  const tone = r.kind === 'gate' ? (s.approved ? 'ok' : 'bad') : r.kind === 'impact' ? (s.high ? 'warn' : 'ok') : s.score == null ? 'info' : s.score >= 80 ? 'ok' : s.score >= 50 ? 'warn' : 'bad';
   return { kind: r.kind, title: RUN_TITLE[r.kind] || 'Activity finished', text, tone, link: `/history/${r.id}` };
 }
 

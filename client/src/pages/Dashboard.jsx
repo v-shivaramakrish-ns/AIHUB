@@ -22,7 +22,7 @@ const WORKFLOWS = [
   { route: '/readiness', icon: 'shield', hue: 'blue', title: 'Org readiness', text: 'Check an org against your readiness document and fix what can be fixed.', readiness: true },
   { route: '/compare/orgs', icon: 'compare', hue: 'violet', title: 'Compare orgs', text: 'Find what is missing or different between two orgs.' },
   { route: '/quality/testcases', icon: 'flask', hue: 'amber', title: 'Test cases', text: 'Turn a Jira story into ready-to-run test cases.' },
-  { route: '/practices/pmd', icon: 'code', hue: 'rose', title: 'PMD code scan', text: 'Find security, performance and design problems in your code.' },
+  { route: '/practices/pmd', icon: 'code', hue: 'rose', title: 'Code review', text: 'PMD, best practices and governor limits, with AI fixes you can deploy.' },
   { route: '/practices/health', icon: 'activity', hue: 'green', title: 'Org health', text: 'Score an org on limits, security settings and technical debt.' },
 ];
 

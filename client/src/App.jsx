@@ -24,6 +24,9 @@ import Practices from './pages/Practices.jsx';
 import PmdScan from './pages/PmdScan.jsx';
 import StorySizing from './pages/StorySizing.jsx';
 import OrgHealth from './pages/OrgHealth.jsx';
+import ImpactAnalysis from './pages/ImpactAnalysis.jsx';
+import XmlGenerator from './pages/XmlGenerator.jsx';
+import KnowYourOrg from './pages/KnowYourOrg.jsx';
 import Pulse from './pages/Pulse.jsx';
 import Gate from './pages/Gate.jsx';
 import TestCases from './pages/TestCases.jsx';
@@ -50,9 +53,12 @@ const NAV = [
     { id: 'quality/validate', label: 'Validate a feature', icon: 'checkCircle', hint: 'Check test cases against an org and get a report' },
   ] },
   { group: 'Code & health', items: [
-    { id: 'practices/pmd', label: 'PMD code scan', icon: 'code', hint: 'Find security, performance and design problems in your code' },
-    { id: 'practices/sizing', label: 'Story sizing', icon: 'ruler', hint: 'Estimate story points for a set of user stories' },
+    { id: 'practices/pmd', label: 'Code review', icon: 'code', hint: 'PMD, best practices and governor limits, with AI fixes you can deploy' },
+    { id: 'practices/impact', label: 'Impact analysis', icon: 'target', hint: 'Every place a package.xml component is used in an org, and the features it touches' },
+    { id: 'practices/xml', label: 'XML generator', icon: 'layers', hint: 'Build a package.xml from Copado or a list, or fix a broken one' },
+    { id: 'practices/sizing', label: 'Effort estimation', icon: 'ruler', hint: 'Estimate story points for a set of user stories' },
     { id: 'practices/health', label: 'Org health', icon: 'activity', hint: 'Score an org on limits, security and technical debt' },
+    { id: 'practices/org', label: 'Know your org', icon: 'globe', hint: 'Limits, licenses, clouds, packages, storage and metadata headroom' },
   ] },
   { group: 'Insights', items: [
     { id: 'history', label: 'Reports', icon: 'clock', hint: 'Every report you have run, ready to open or download' },
@@ -75,11 +81,12 @@ const TITLES = {
   updates: 'Updates', 'admin-console': 'Admin Console',
   readiness: 'Org readiness', compare: 'Compare', gate: 'Deployment gate',
   'quality/testcases': 'Test cases', 'quality/validate': 'Validate a feature',
-  'practices/pmd': 'PMD code scan', 'practices/sizing': 'Story sizing', 'practices/health': 'Org health',
+  'practices/pmd': 'Code review', 'practices/sizing': 'Effort estimation', 'practices/health': 'Org health',
+  'practices/impact': 'Impact analysis', 'practices/xml': 'XML generator', 'practices/org': 'Know your org',
 };
 const PARENT = {
   'quality/testcases': ['Quality', '/quality'], 'quality/validate': ['Quality', '/quality'],
-  'practices/pmd': ['Code & health', '/practices'], 'practices/sizing': ['Code & health', '/practices'], 'practices/health': ['Code & health', '/practices'],
+  ...Object.fromEntries(['pmd', 'sizing', 'health', 'impact', 'xml', 'org'].map((t) => [`practices/${t}`, ['Code & health', '/practices']])),
 };
 
 /** Tells the user when the connection is offline or requests are unusually slow. */
@@ -135,6 +142,9 @@ export default function App() {
     case 'practices/pmd': view = <PmdScan />; break;
     case 'practices/sizing': view = <StorySizing />; break;
     case 'practices/health': view = <OrgHealth />; break;
+    case 'practices/impact': view = <ImpactAnalysis />; break;
+    case 'practices/xml': view = <XmlGenerator />; break;
+    case 'practices/org': view = <KnowYourOrg />; break;
     case 'insights': view = <Pulse />; break;
     case 'gate': view = <Gate />; break;
     case 'quality': view = <Quality />; break;

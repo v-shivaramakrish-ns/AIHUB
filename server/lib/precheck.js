@@ -133,7 +133,7 @@ const STEPS = {
   async java({ tools }) {
     const s = tools && tools.pmd ? await tools.pmd.status().catch(() => null) : null;
     if (s && s.java) return pass(`${`${s.java.vendor} ${s.java.version}`.trim()}`);
-    return warn('Java 11 or newer was not found. The PMD code scan and the PMD step of the Deployment gate stay off until it is installed.', {
+    return warn('Java 11 or newer was not found. The PMD rules of Code review and the PMD step of the Deployment gate stay off until it is installed.', {
       steps: ['Install Java 11 or newer (17 is a good choice).', 'Open a new terminal and check it with java -version. If it is installed but not found, set JAVA_HOME to its folder.', RESTART, 'Press Run again.'],
       commands: [win ? 'winget install --id Microsoft.OpenJDK.17 -e' : mac ? 'brew install openjdk@17' : 'sudo apt install openjdk-17-jre', 'java -version'],
       url: 'https://www.azul.com/downloads/?package=jdk#zulu', urlLabel: 'Download Java',
@@ -144,7 +144,7 @@ const STEPS = {
   async pmd({ tools }) {
     const s = tools && tools.pmd ? await tools.pmd.status().catch(() => null) : null;
     if (s && s.pmd) return pass(`PMD ${s.pmd.version}`);
-    return warn('PMD was not found. The PMD code scan and the PMD step of the Deployment gate stay off until it is installed.', {
+    return warn('PMD was not found. The PMD rules of Code review and the PMD step of the Deployment gate stay off until it is installed.', {
       steps: ['Install the Salesforce Code Analyzer, which includes PMD 7.', 'Or download PMD 7, unzip it and set HUB_PMD_HOME to that folder.', RESTART, 'Press Run again.'],
       commands: ['sf plugins install @salesforce/sfdx-scanner'],
       url: 'https://github.com/pmd/pmd/releases', urlLabel: 'PMD releases',

@@ -219,9 +219,9 @@ export function toCsv(rows, columns) {
   return [columns.map((c) => esc(c.label)).join(','), ...rows.map((r) => columns.map((c) => esc(c.get(r))).join(','))].join('\n');
 }
 
-export const ACTIVITY_LABEL = { readiness: 'Readiness check', deploy: 'Deployment', 'compare-orgs': 'Org comparison', 'compare-package': 'Post-deployment check', 'pd-steps': 'Post-deployment steps', 'compare-files': 'File diff', pmd: 'PMD code scan', sizing: 'Story sizing', health: 'Org health scan', gate: 'Deployment gate', testcases: 'Test cases', uat: 'Feature validation' };
-export const ACTIVITY_ICON = { readiness: 'shield', deploy: 'rocket', 'compare-orgs': 'compare', 'compare-package': 'checkCircle', 'pd-steps': 'checkCircle', 'compare-files': 'file', document: 'file', catalog: 'file', fix: 'wrench', test: 'bell', pmd: 'code', sizing: 'ruler', health: 'activity', gate: 'checkCircle', testcases: 'file', uat: 'shield' };
-export const ACTIVITY_HUE = { readiness: 'blue', deploy: 'rose', 'compare-orgs': 'violet', 'compare-package': 'teal', 'pd-steps': 'teal', 'compare-files': 'amber', document: 'amber', catalog: 'violet', fix: 'green', test: 'rose', pmd: 'violet', sizing: 'amber', health: 'green', gate: 'teal', testcases: 'blue', uat: 'green' };
+export const ACTIVITY_LABEL = { readiness: 'Readiness check', deploy: 'Deployment', 'compare-orgs': 'Org comparison', 'compare-package': 'Post-deployment check', 'pd-steps': 'Post-deployment steps', 'compare-files': 'File diff', pmd: 'Code review', sizing: 'Effort estimation', health: 'Org health scan', gate: 'Deployment gate', testcases: 'Test cases', uat: 'Feature validation', impact: 'Impact analysis', 'org-profile': 'Know your org', 'org-deploy': 'Deploy to org' };
+export const ACTIVITY_ICON = { readiness: 'shield', deploy: 'rocket', 'compare-orgs': 'compare', 'compare-package': 'checkCircle', 'pd-steps': 'checkCircle', 'compare-files': 'file', document: 'file', catalog: 'file', fix: 'wrench', test: 'bell', pmd: 'code', sizing: 'ruler', health: 'activity', gate: 'checkCircle', testcases: 'file', uat: 'shield', impact: 'target', 'org-profile': 'globe', 'org-deploy': 'rocket' };
+export const ACTIVITY_HUE = { readiness: 'blue', deploy: 'rose', 'compare-orgs': 'violet', 'compare-package': 'teal', 'pd-steps': 'teal', 'compare-files': 'amber', document: 'amber', catalog: 'violet', fix: 'green', test: 'rose', pmd: 'violet', sizing: 'amber', health: 'green', gate: 'teal', testcases: 'blue', uat: 'green', impact: 'rose', 'org-profile': 'teal', 'org-deploy': 'blue' };
 
 /**
  * Follows a server-side job. The job lives on the server, so a refresh or restart picks up where it was.
@@ -275,6 +275,9 @@ export function runHeadline(r) {
   if (r.kind === 'gate') return `${s.approved ? 'Approved' : 'Not approved'} · ${s.coverage ?? '-'}% coverage · ${s.components ?? 0} components`;
   if (r.kind === 'testcases') return `${s.total ?? 0} test cases${s.jiraKey ? ` · ${s.jiraKey}` : ''}`;
   if (r.kind === 'uat') return `${s.passed ?? 0}/${s.total ?? 0} passed · ${s.failed ?? 0} failed${s.blocked ? ` · ${s.blocked} blocked` : ''}`;
+  if (r.kind === 'impact') return `${s.references ?? 0} references · ${s.referencedBy ?? 0} components · ${s.high ?? 0} high impact`;
+  if (r.kind === 'org-profile') return `${s.score ?? 0}% headroom · ${s.risks ?? 0} caution(s)`;
+  if (r.kind === 'org-deploy') return `${s.success ? 'Deployed' : 'Not deployed'} · ${s.components ?? 0} component(s)`;
   if (s.score != null) return `${s.score}%`;
   return s.total != null ? `${s.total} items` : '';
 }
@@ -295,6 +298,9 @@ export function runOutcome(r) {
     case 'pd-steps': return (s.failed || 0) > 0 ? 'failed' : (s.needsManual || 0) > 0 ? 'warn' : 'passed';
     case 'pmd': return s.gate === 'failed' ? 'failed' : 'passed';
     case 'health': return (s.fail || 0) > 0 ? 'failed' : (s.warn || 0) > 0 ? 'warn' : 'passed';
+    case 'impact': return (s.high || 0) > 0 ? 'warn' : 'passed';
+    case 'org-profile': return (s.red || 0) > 0 ? 'failed' : (s.orange || 0) > 0 ? 'warn' : 'passed';
+    case 'org-deploy': return s.success ? 'passed' : 'failed';
     default: return 'passed';
   }
 }

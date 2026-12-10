@@ -3,7 +3,7 @@ import { useApp } from '../store.jsx';
 import { api, navigate, timeAgo, runHeadline, ACTIVITY_ICON, ACTIVITY_HUE, ACTIVITY_LABEL } from '../lib.js';
 import { Card, Empty, Icon, IconTile } from '../ui.jsx';
 
-const KINDS = ['pmd', 'sizing', 'health'];
+const KINDS = ['pmd', 'sizing', 'health', 'impact', 'org-profile', 'org-deploy'];
 const ROLES = ['Everyone', 'Developer', 'Architect', 'Manager', 'Director'];
 
 export default function Practices() {
@@ -22,7 +22,7 @@ export default function Practices() {
         <div>
           <div className="eyebrow">Code &amp; health</div>
           <h1>Code &amp; health</h1>
-          <p>Three tools that turn Salesforce standards into evidence: a code scan, story estimates and an org health score. Each gives you a Word report to share with the team, clients or leadership.</p>
+          <p>Tools that turn Salesforce standards into evidence: code review with fixes you can deploy, impact analysis, package.xml generation, effort estimates, org health and a full picture of your org. Each gives you a report to share with the team, clients or leadership.</p>
         </div>
         <div className="seg">{ROLES.map((r) => <button key={r} className={role === r ? 'on' : ''} onClick={() => setRole(r)}>{r}</button>)}</div>
       </div>
@@ -31,7 +31,7 @@ export default function Practices() {
         {tools.map((t) => {
           const body = (
             <>
-              <div className="row"><IconTile icon={t.icon} hue={t.hue} size={46} /><div className="grow" />{t.status !== 'active' && <span className="pill">Coming soon</span>}{needsSetup(t) && <span className="pill hue-amber" title="PMD or Java was not found on this computer. Open Connections to set it up."><Icon name="alert" size={12} />Needs setup</span>}</div>
+              <div className="row"><IconTile icon={t.icon} hue={t.hue} size={46} /><div className="grow" />{t.status !== 'active' && <span className="pill">Coming soon</span>}{needsSetup(t) && <span className="pill hue-amber" title="PMD or Java was not found on this computer, so only the Stratos rules run. Open Connections to set it up."><Icon name="alert" size={12} />PMD off</span>}</div>
               <div><h3>{t.name}</h3><p style={{ marginTop: 4 }}>{t.description}</p></div>
               <div className="foot">
                 {(t.audience || []).map((a) => <span key={a} className="aud">{a}</span>)}
@@ -48,7 +48,7 @@ export default function Practices() {
 
       <div className="grid g2 mt" style={{ alignItems: 'start' }}>
         <Card title="Recent best-practice runs" subtitle="Open any run to see results and download its report">
-          {!runs ? null : !runs.length ? <Empty icon="sparkles" title="Nothing yet" text="Run a PMD scan, size a backlog or check org health to see it here." /> : runs.map((r) => (
+          {!runs ? null : !runs.length ? <Empty icon="sparkles" title="Nothing yet" text="Run a code review, an impact analysis, an effort estimate or an org report to see it here." /> : runs.map((r) => (
             <div key={r.id} className="row" style={{ padding: '10px 0', borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => navigate(`/history/${r.id}`)}>
               <IconTile icon={ACTIVITY_ICON[r.kind]} hue={ACTIVITY_HUE[r.kind]} size={34} />
               <div className="grow" style={{ minWidth: 0 }}><div className="wrap-all" style={{ fontWeight: 600 }}>{r.title}</div><div className="small muted">{ACTIVITY_LABEL[r.kind]} · {timeAgo(r.createdAt)}</div></div>

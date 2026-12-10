@@ -12,13 +12,17 @@ import { HealthResults } from './OrgHealth.jsx';
 import { GateResults } from './Gate.jsx';
 import { TestCaseResults } from './TestCases.jsx';
 import { ValidationResults } from './ValidateFeature.jsx';
+import { ImpactResults } from './ImpactAnalysis.jsx';
+import { OrgProfileResults } from './KnowYourOrg.jsx';
+import { OrgDeployResults } from '../components/DeployToOrg.jsx';
 
 const KIND = {
   readiness: ['Readiness', 'accent'], deploy: ['Deployment', 'bad'], 'compare-orgs': ['Org compare', 'info'], 'compare-package': ['Post-deploy', 'ok'], 'pd-steps': ['Post-deploy steps', 'ok'], 'compare-files': ['File diff', 'gold'],
-  pmd: ['PMD scan', 'block'], sizing: ['Story sizing', 'warn'], health: ['Org health', 'ok'],
+  pmd: ['Code review', 'block'], sizing: ['Effort estimation', 'warn'], health: ['Org health', 'ok'],
   gate: ['Deployment gate', 'info'], testcases: ['Test cases', 'accent'], uat: ['Feature validation', 'ok'],
+  impact: ['Impact analysis', 'bad'], 'org-profile': ['Know your org', 'info'], 'org-deploy': ['Deploy to org', 'accent'],
 };
-const OWN_ACTIONS = ['pmd', 'sizing', 'health', 'gate', 'testcases', 'uat'];
+const OWN_ACTIONS = ['pmd', 'sizing', 'health', 'gate', 'testcases', 'uat', 'impact', 'org-profile', 'org-deploy'];
 
 function RunView({ id }) {
   const { toast } = useApp();
@@ -47,6 +51,9 @@ function RunView({ id }) {
                 : run.kind === 'gate' ? <GateResults run={run} />
                   : run.kind === 'testcases' ? <TestCaseResults run={run} />
                     : run.kind === 'uat' ? <ValidationResults run={run} />
+                    : run.kind === 'impact' ? <ImpactResults run={run} />
+                    : run.kind === 'org-profile' ? <OrgProfileResults run={run} />
+                    : run.kind === 'org-deploy' ? <OrgDeployResults run={run} />
                       : <CompareResults run={run} />}
     </>
   );

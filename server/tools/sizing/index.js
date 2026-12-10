@@ -156,7 +156,7 @@ function analyze(ctx, body) {
   if (!raw.length) throw new Error('No stories found. Use one story per row (with a Title/Summary column), or start each story with an ID like US-101 or "As a ...".');
   const velocity = Math.max(1, Number(body.velocity) || 30);
   const stories = raw.map(sizeStory);
-  return store.saveRun({ kind: 'sizing', title: `Story sizing: ${sources.join(', ')}`, source: sources.join(', '), velocity, model: 'Stratos driver model v1', durationMs: Date.now() - started, stories, summary: summarize(stories, velocity) });
+  return store.saveRun({ kind: 'sizing', title: `Effort estimation: ${sources.join(', ')}`, source: sources.join(', '), velocity, model: 'Stratos driver model v1', durationMs: Date.now() - started, stories, summary: summarize(stories, velocity) });
 }
 
 function update(ctx, id, body) {
@@ -195,7 +195,7 @@ async function refine(ctx, id, body) {
 const CONF_FILL = { High: 'DCF5E7', Medium: 'FFF6D6', Low: 'FDE2E1' };
 function report(run, docx) {
   const s = run.summary;
-  const d = docx.create({ title: 'Story sizing estimate', subtitle: `${run.source} · ${new Date(run.updatedAt || run.createdAt).toLocaleString()}` });
+  const d = docx.create({ title: 'Effort estimation', subtitle: `${run.source} · ${new Date(run.updatedAt || run.createdAt).toLocaleString()}` });
   d.heading('Summary').kv([
     ['Stories', String(s.count)],
     ['Total points', String(s.totalPoints)],

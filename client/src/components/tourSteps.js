@@ -17,8 +17,8 @@ export const TOUR = [
   { id: 'testcases', route: '/quality/testcases', target: HEAD, place: 'bottom', title: 'Test cases', body: 'Give a Jira story key and get ready-to-run test cases as an Excel sheet.' },
   { id: 'validate', route: '/quality/validate', target: HEAD, place: 'bottom', title: 'Validate a feature', body: 'Upload test cases and Cursor checks each one against the org, then reports what passed, what failed and what to do next.' },
 
-  { id: 'pmd', route: '/practices/pmd', target: HEAD, place: 'bottom', title: 'PMD code scan', body: 'Finds security, performance and design problems in Apex, Visualforce and Lightning code, with every rule named in full and a Word report for sign-off.' },
-  { id: 'sizing', route: '/practices/sizing', target: HEAD, place: 'bottom', title: 'Story sizing', body: 'Estimates story points for a set of user stories and totals them, so planning starts from a number.' },
+  { id: 'pmd', route: '/practices/pmd', target: HEAD, place: 'bottom', title: 'Code review', body: 'Finds PMD issues, naming and spacing problems and governor limit risks in Apex, Visualforce and Lightning code. It can fix them with AI, show old against new, and deploy the fix to an org.' },
+  { id: 'sizing', route: '/practices/sizing', target: HEAD, place: 'bottom', title: 'Effort estimation', body: 'Estimates story points for a set of user stories and totals them, so planning starts from a number.' },
   { id: 'health', route: '/practices/health', target: HEAD, place: 'bottom', title: 'Org health', body: 'Scores an org on limits, security settings and technical debt, and shows what to fix first.' },
 
   { id: 'reports', route: '/history', target: HEAD, place: 'bottom', title: 'Reports', body: 'Everything you have run, kept in your own workspace. Open any report again, download it as Word, Excel or CSV, or print it to PDF.' },

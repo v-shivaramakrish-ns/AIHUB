@@ -58,7 +58,7 @@ function fixFor(id, { cli, java, sdkReason } = {}) {
   if (id === 'java') {
     return {
       problem: 'Java was not found, so PMD cannot run.',
-      needsFor: ['PMD code scan', 'The PMD step of the Deployment gate'],
+      needsFor: ['The PMD rules of Code review', 'The PMD step of the Deployment gate'],
       steps: ['Install Java 11 or later (17 is a good choice).', 'Open a new terminal and check it with java -version. If it is installed but not found, set JAVA_HOME to its folder.', restart, 'Press Connect on this card to look again.'],
       commands: [win ? 'winget install --id Microsoft.OpenJDK.17 -e' : mac ? 'brew install openjdk@17' : 'sudo apt install openjdk-17-jre', 'java -version'],
       url: 'https://www.azul.com/downloads/?package=jdk#zulu', urlLabel: 'Download Java (Azul Zulu)',
@@ -71,7 +71,7 @@ function fixFor(id, { cli, java, sdkReason } = {}) {
     steps.push('Install the Salesforce Code Analyzer, which includes PMD 7.', 'Or download PMD 7 from the PMD releases page, unzip it and set the HUB_PMD_HOME environment variable to that folder.', restart, 'Press Connect on this card to look again.');
     return {
       problem: 'PMD was not found on this computer, so code scans cannot run.',
-      needsFor: ['PMD code scan', 'The PMD step of the Deployment gate'],
+      needsFor: ['The PMD rules of Code review', 'The PMD step of the Deployment gate'],
       steps,
       commands: ['sf plugins install @salesforce/sfdx-scanner', win ? 'setx HUB_PMD_HOME "C:\\tools\\pmd-bin-7.x.x"' : 'export HUB_PMD_HOME=/opt/pmd-bin-7.x.x'],
       url: 'https://github.com/pmd/pmd/releases', urlLabel: 'PMD releases',

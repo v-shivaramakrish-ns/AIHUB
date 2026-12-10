@@ -1046,6 +1046,9 @@ test('deployment gate converts source format and refuses what it cannot convert'
       assert(src.includes(r), `${r} is registered with consoleRoute`);
     }
   });
+  const tools = require('./selftest-tools');
+  await tools.done();
+  failures += tools.failures();
   fs.rmSync(TMP, { recursive: true, force: true });
   console.log(failures ? `\n${failures} test(s) failed` : '\nAll tests passed');
   process.exit(failures ? 1 : 0);

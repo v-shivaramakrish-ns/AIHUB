@@ -347,14 +347,14 @@ async function retrieve(c, types, { timeoutMs = 6 * 60 * 1000 } = {}) {
 }
 
 /**
- * Metadata API deploy of a zip. Stratos only ever uses checkOnly (validation): nothing is saved in the org.
- * Returns the async id, poll it with checkDeploy.
+ * Metadata API deploy of a zip. Check-only (validation, nothing saved) unless `checkOnly: false`, which only the
+ * Deploy to org tool passes, after the person confirmed the target username. Returns the async id, poll it with checkDeploy.
  */
 async function deployZip(c, zipBase64, { checkOnly = true, singlePackage = true, testLevel = 'NoTestRun', runTests = [] } = {}) {
   const tests = testLevel === 'RunSpecifiedTests' ? runTests.map((t) => `<runTests>${xml.escape(t)}</runTests>`).join('') : '';
   const opts = `<allowMissingFiles>false</allowMissingFiles><autoUpdatePackage>false</autoUpdatePackage><checkOnly>${checkOnly}</checkOnly><ignoreWarnings>false</ignoreWarnings><performRetrieve>false</performRetrieve><rollbackOnError>true</rollbackOnError>${tests}<singlePackage>${singlePackage}</singlePackage><testLevel>${xml.escape(testLevel)}</testLevel>`;
   const [r] = await soap(c, `<deploy xmlns="${MD_NS}"><ZipFile>${zipBase64}</ZipFile><DeployOptions>${opts}</DeployOptions></deploy>`);
-  if (!r || !r.id) throw new Error('The validation did not start');
+  if (!r || !r.id) throw new Error(checkOnly ? 'The validation did not start' : 'The deployment did not start');
   return r.id;
 }
 

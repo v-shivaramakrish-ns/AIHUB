@@ -62,7 +62,7 @@ export function SizingResults({ run: initial }) {
   const shown = stories.filter((x) => !filter || (filter === 'split' ? x.points >= 13 : filter === 'low' ? x.confidence === 'Low' : x.type === filter));
 
   useEffect(() => {
-    setAiContext(`Story sizing of ${run.source}: ${stories.length} stories, ${total} points, velocity ${velocity}. Stories: ${stories.slice(0, 25).map((x) => `${x.ref || x.id} "${x.title.slice(0, 60)}" ${x.points}pts`).join('; ')}`);
+    setAiContext(`Effort estimation of ${run.source}: ${stories.length} stories, ${total} points, velocity ${velocity}. Stories: ${stories.slice(0, 25).map((x) => `${x.ref || x.id} "${x.title.slice(0, 60)}" ${x.points}pts`).join('; ')}`);
     return () => setAiContext(null);
   }, [run, stories, total, velocity, setAiContext]);
 
@@ -199,7 +199,7 @@ export default function StorySizing() {
       <div className="page-head">
         <div>
           <div className="eyebrow"><a href="#/practices">Code &amp; health</a></div>
-          <h1>Story sizing</h1>
+          <h1>Effort estimation</h1>
           <p>Upload your requirements and get story points on the Fibonacci scale, with the reasoning behind each one: what drives the effort, what is included and what is not. Adjust the numbers, then save and export them for sprint planning.</p>
         </div>
         <Button icon="info" onClick={() => setInfo(true)}>How points are calculated</Button>

@@ -21,7 +21,7 @@ const xlsx = require('./xlsx');
 
 const PURPOSES = {
   readiness: { label: 'Readiness documents', hint: 'Excel, CSV, Word or PDF files', ext: ['.csv', '.xlsx', '.xls', '.docx', '.pdf'] },
-  sizing: { label: 'Story sizing', hint: 'Excel, CSV, Word or PDF files', ext: ['.csv', '.xlsx', '.xls', '.docx', '.pdf'] },
+  sizing: { label: 'Effort estimation', hint: 'Excel, CSV, Word or PDF files', ext: ['.csv', '.xlsx', '.xls', '.docx', '.pdf'] },
   pmd: { label: 'PMD rulesets', hint: 'PMD ruleset XML files', ext: ['.xml'] },
   reports: { label: 'Reports (Stratos saves here)', hint: 'Each finished report is copied here as Word', ext: null },
   suggestions: { label: 'Suggestions (Stratos saves here)', hint: 'Every idea shared in Stratos is added as a row in Stratos Suggestions.xlsx', ext: null },

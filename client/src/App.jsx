@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from './store.jsx';
 import { useRoute } from './lib.js';
-import { Icon, Logo } from './ui.jsx';
+import { Icon, IconTile, Logo } from './ui.jsx';
 import ProfileMenu from './components/ProfileMenu.jsx';
 import NotificationBell from './components/NotificationBell.jsx';
 import CloudPicker from './components/CloudPicker.jsx';

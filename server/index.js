@@ -386,6 +386,8 @@ route('POST', '/api/sharepoint/folders', async ({ body }) => sharepoint.addFolde
 route('DELETE', '/api/sharepoint/folders/:id', async ({ params }) => sharepoint.removeFolder(params.id));
 route('GET', '/api/runs', async () => store.listRuns());
 route('GET', '/api/runs/:id', async ({ params }) => store.getRun(params.id));
+// The code of one file of a deployment or gate run, for opening it with the failing line highlighted.
+route('GET', '/api/runs/:id/source', async ({ params, query }) => require('./lib/sources').read(store, params.id, query.get('file')));
 route('DELETE', '/api/runs/:id', async ({ params }) => { store.deleteRun(params.id); return { deleted: true }; });
 route('GET', '/api/runs/:id/report.docx', async ({ params }) => {
   const run = store.getRun(params.id);

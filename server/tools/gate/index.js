@@ -231,6 +231,9 @@ function finish(ctx) {
     try { org = sf.orgInfo(await sf.getConn(job.input.target)); } catch { /* keep the key */ }
     const counted = job.steps.filter((s) => s.status !== 'skipped');
     const coverage = st.coverage || by.coverage.data || null;
+    // The package that was checked, kept with the run so a failed component can be opened at its line.
+    let kept = [];
+    try { const z = readZip(fs.readFileSync(jobs.attachment(job.id, 'pkg.zip'))); kept = z.names().map((name) => ({ name, data: z.read(name) })); } catch { /* not built */ }
     const run = store.saveRun({
       kind: 'gate', title: `Deployment gate: ${st.components ? st.components.length : 0} component(s) to ${org.alias || org.username}`, org, jobId: job.id,
       durationMs: Date.now() - new Date(job.createdAt).getTime(),
@@ -245,6 +248,7 @@ function finish(ctx) {
       validationFailures: (st.validateResult && st.validateResult.failures) || [], testFailures: st.testResult ? st.testResult.tests.failures : [],
       deployFailures: st.testResult ? st.testResult.failures : [], coverage, pmd: st.pmd || null, pmdRunId: st.pmdRunId || null, testLevel: st.testLevel || null, testsRun: st.testsRun || [],
     });
+    try { require('../../lib/sources').keep(store, run.id, kept); } catch { /* the run is saved even if the code cannot be */ }
     return { runId: run.id, outcome: approved ? { label: 'Approved for deployment', tone: 'ok', text: 'Validation, PMD, tests and coverage all passed.' } : { label: 'Not approved', tone: 'bad', text: reasons[0] || 'A step did not pass.' } };
   };
 }

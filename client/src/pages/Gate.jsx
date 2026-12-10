@@ -68,7 +68,7 @@ export function GateResults({ run }) {
         <Card title={`Component errors (${fails.length})`}>
           <div className="table-wrap" style={{ maxHeight: 360 }}>
             <table className="t"><thead><tr><th>Component</th><th>Line</th><th>Problem</th></tr></thead>
-              <tbody>{fails.slice(0, 300).map((f, i) => <tr key={i} className="row-bad"><td className="mono small">{[f.type, f.name].filter(Boolean).join(' ')}</td><td className="small">{f.line || ''}</td><td className="small">{f.problem}</td></tr>)}</tbody>
+              <tbody>{fails.slice(0, 300).map((f, i) => <tr key={i} className="row-bad"><td className="mono small">{f.file && f.line ? <a className="code-link" href={`#/review/${run.id}/${encodeURIComponent(f.file)}/${f.line}`} title="Open the code with this line highlighted">{[f.type, f.name].filter(Boolean).join(' ')}</a> : [f.type, f.name].filter(Boolean).join(' ')}</td><td className="small">{f.file && f.line ? <a className="code-link line" href={`#/review/${run.id}/${encodeURIComponent(f.file)}/${f.line}`} title="Open the code with this line highlighted">{f.line}</a> : (f.line || '')}</td><td className="small">{f.problem}</td></tr>)}</tbody>
             </table>
           </div>
         </Card>

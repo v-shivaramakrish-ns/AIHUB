@@ -33,6 +33,8 @@ export default function ReviewFile({ runId, file, line }) {
     api.get(`/api/runs/${runId}`).then(setRun).catch((e) => { toast(e.message, 'bad'); setRun(false); });
   }, [runId]); // eslint-disable-line react-hooks/exhaustive-deps
   const impact = !!(run && run.kind === 'impact');
+  // Deployments and deployment gates: the failing components, with the code that was sent kept with the run.
+  const deploy = !!(run && (run.kind === 'org-deploy' || run.kind === 'gate'));
   const PN = impact ? { 2: 'High impact', 3: 'Medium impact', 5: 'Low impact' } : PRIORITY;
   useEffect(() => {
     setSrc(null); setTab('code'); setSel(-1); setQ(''); setPrio(0);
@@ -40,14 +42,20 @@ export default function ReviewFile({ runId, file, line }) {
     if (run.kind === 'impact') {
       const i = file.indexOf(':');
       api.get(`/api/tools/impact/source?run=${encodeURIComponent(runId)}&type=${encodeURIComponent(file.slice(0, i))}&name=${encodeURIComponent(file.slice(i + 1))}`).then(setSrc).catch((e) => setSrc({ error: e.message }));
+    } else if (deploy) {
+      api.get(`/api/runs/${encodeURIComponent(runId)}/source?file=${encodeURIComponent(file)}`).then(setSrc).catch((e) => setSrc({ error: e.message }));
     } else {
       api.get(`/api/tools/pmd/source?run=${encodeURIComponent(runId)}&file=${encodeURIComponent(file)}`).then(setSrc).catch((e) => setSrc({ error: e.message }));
     }
-  }, [runId, file, run && run.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [runId, file, run && run.id, deploy]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The places to show: code review findings, or the lines of one place that uses a component in an impact analysis.
+  // The places to show: code review findings, the failing lines of a deployment, or the lines of one place that uses a component in an impact analysis.
   const allRows = useMemo(() => {
     if (!run) return [];
+    if (deploy) {
+      const fails = run.kind === 'gate' ? [...(run.validationFailures || []), ...(run.deployFailures || [])] : (run.failures || []);
+      return fails.filter((f) => f.file && f.line).map((f) => ({ file: f.file, line: Number(f.line), priority: 1, rule: [f.type, f.name].filter(Boolean).join(' ') || 'Component error', ruleset: f.problemType || 'Deployment', message: f.problem || '' }));
+    }
     if (run.kind !== 'impact') return run.rows || [];
     const LEVEL_P = { High: 2, Medium: 3, Low: 5 };
     const out = [];
@@ -56,7 +64,7 @@ export default function ReviewFile({ runId, file, line }) {
       for (const l of r.lines || []) out.push({ file: `${r.refType}:${r.refName}`, line: l.line, priority: LEVEL_P[r.level] || 5, rule: `Uses ${comp.name || 'the component'}`, ruleset: r.category, message: l.snippet });
     }
     return out;
-  }, [run]);
+  }, [run, deploy]);
   const issues = useMemo(() => allRows.filter((r) => r.file === file).sort((a, b) => a.line - b.line || a.priority - b.priority), [allRows, file]);
   const shown = useMemo(() => issues.filter((r) => (!prio || r.priority === prio) && matches(q, r.rule, r.message, r.ruleset, r.line)), [issues, q, prio]);
   const lines = useMemo(() => (src && src.content != null ? src.content.replace(/\r\n?/g, '\n').split('\n') : []), [src]);
@@ -120,7 +128,7 @@ export default function ReviewFile({ runId, file, line }) {
         <div className="row" style={{ gap: 14, alignItems: 'center' }}>
           <IconTile icon="code" hue="violet" size={48} />
           <div>
-            <div className="eyebrow">{impact ? 'Impact analysis · where it is used' : 'Code review · issues in this file'}</div>
+            <div className="eyebrow">{impact ? 'Impact analysis · where it is used' : deploy ? 'Deployment · failing lines in this file' : 'Code review · issues in this file'}</div>
             <h1 className="mono" style={{ fontSize: 22 }}>{short}</h1>
             <p className="small muted mono" style={{ margin: 0 }}>{file}</p>
           </div>
@@ -140,7 +148,7 @@ export default function ReviewFile({ runId, file, line }) {
               <CodeDiff before={fix.before} after={fix.after} labels={['Old', 'New']} />
             </Card>
           ) : !src ? <Loading text="Reading the code…" /> : src.error ? (
-            <Card><Empty icon="file" title={impact ? 'The code could not be read' : 'The code is not stored for this review'} text={impact ? `${src.error} The places are still listed on the right.` : `${src.error} The issues are still listed on the right. Run the review again to keep the code and see it highlighted.`} /></Card>
+            <Card><Empty icon="file" title={impact ? 'The code could not be read' : deploy ? 'The code is not stored for this run' : 'The code is not stored for this review'} text={impact ? `${src.error} The places are still listed on the right.` : deploy ? `${src.error} The failing lines are still listed on the right.` : `${src.error} The issues are still listed on the right. Run the review again to keep the code and see it highlighted.`} /></Card>
           ) : (
             <div className="rf-code">
               <div className="rf-scroll">

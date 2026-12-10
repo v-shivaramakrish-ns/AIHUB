@@ -5,7 +5,7 @@
 const fs = require('fs');
 const jobs = require('../../lib/jobs');
 const pkgxml = require('../../lib/pkgxml');
-const { writeZip } = require('../../lib/zip');
+const { readZip, writeZip } = require('../../lib/zip');
 
 const POLL_MS = 3000;
 const MAX_WAIT_MS = 90 * 60 * 1000;
@@ -115,6 +115,9 @@ const finish = (ctx) => async (job) => {
   const c = await ctx.sf.getConn(job.input.org);
   const r = job.state.result || { success: false, failures: [], errorMessage: (job.steps.find((s) => s.status === 'failed') || {}).detail || 'Not deployed' };
   const components = job.state.components || [];
+  // The code that was sent, kept with the run so a failed component can be opened at its line.
+  let kept = [];
+  try { const z = readZip(fs.readFileSync(jobs.attachment(job.id, 'pkg.zip'))); kept = z.names().map((name) => ({ name, data: z.read(name) })); } catch { /* not built */ }
   fs.rmSync(jobs.attachment(job.id, 'pkg.zip'), { force: true });
   const run = ctx.store.saveRun({
     kind: 'org-deploy', title: `Deploy to ${c.alias || c.username}: ${job.input.label}`, org: ctx.sf.orgInfo(c), source: job.input.label, sourceRunId: job.input.sourceRunId || null,
@@ -122,6 +125,7 @@ const finish = (ctx) => async (job) => {
     failures: r.failures || [], tests: r.tests || null, errorMessage: r.errorMessage || '', durationMs: Date.now() - new Date(job.createdAt).getTime(),
     summary: { success: !!r.success, components: components.length, failed: (r.failures || []).length, score: r.success ? 100 : 0 },
   });
+  try { require('../../lib/sources').keep(ctx.store, run.id, kept); } catch { /* the run is saved even if the code cannot be */ }
   return { runId: run.id, outcome: { label: r.success ? 'Deployed' : 'Not deployed', tone: r.success ? 'ok' : 'bad', text: r.success ? `${components.length} component(s) are live in ${c.username}` : 'Nothing was changed: Salesforce rolls back a failed deployment.' } };
 };
 

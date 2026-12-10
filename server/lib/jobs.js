@@ -39,7 +39,7 @@ const summaryOf = (j) => ({ id: j.id, kind: j.kind, title: j.title, status: j.st
 function list(kind) {
   if (!fs.existsSync(dir())) return [];
   return fs.readdirSync(dir()).filter((f) => f.endsWith('.json')).map((f) => { try { return JSON.parse(fs.readFileSync(path.join(dir(), f), 'utf8')); } catch { return null; } })
-    .filter((j) => j && (!kind || j.kind === kind)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(summaryOf);
+    .filter((j) => j && (!kind || j.kind === kind)).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).map(summaryOf);
 }
 
 /** `files` ({ name: Buffer }) are written next to the job before it starts, so the first step can read them. */

@@ -13,6 +13,7 @@ import Tour from './components/Tour.jsx';
 import UpdateNotice from './components/UpdateNotice.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
 import { PageTransition } from './components/Motion.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { motion } from 'motion/react';
 import Dashboard from './pages/Dashboard.jsx';
 import Readiness from './pages/Readiness.jsx';
@@ -251,7 +252,7 @@ export default function App() {
           <NotificationBell />
           <ProfileMenu />
         </header>
-        <PageTransition key={key}>{view}</PageTransition>
+        <PageTransition key={key}><ErrorBoundary resetKey={key}>{view}</ErrorBoundary></PageTransition>
       </main>
       <NetBanner />
       <CloudPicker />

@@ -8,6 +8,7 @@ import App from './App.jsx';
 import Landing from './pages/Landing.jsx';
 import { Splash } from './components/Brand.jsx';
 import { Motion } from './components/Motion.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { API_BASE, api, probeHelper } from './lib.js';
 import './polish.css'; // last, so it wins over the page stylesheets
 
@@ -45,4 +46,4 @@ function Root() {
   );
 }
 
-createRoot(document.getElementById('root')).render(<Root />);
+createRoot(document.getElementById('root')).render(<ErrorBoundary><Root /></ErrorBoundary>);

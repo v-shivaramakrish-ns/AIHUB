@@ -32,13 +32,32 @@ export default function ReviewFile({ runId, file, line }) {
     setRun(null);
     api.get(`/api/runs/${runId}`).then(setRun).catch((e) => { toast(e.message, 'bad'); setRun(false); });
   }, [runId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const impact = !!(run && run.kind === 'impact');
+  const PN = impact ? { 2: 'High impact', 3: 'Medium impact', 5: 'Low impact' } : PRIORITY;
   useEffect(() => {
     setSrc(null); setTab('code'); setSel(-1); setQ(''); setPrio(0);
-    if (!file) return;
-    api.get(`/api/tools/pmd/source?run=${encodeURIComponent(runId)}&file=${encodeURIComponent(file)}`).then(setSrc).catch((e) => setSrc({ error: e.message }));
-  }, [runId, file]);
+    if (!file || !run) return;
+    if (run.kind === 'impact') {
+      const i = file.indexOf(':');
+      api.get(`/api/tools/impact/source?run=${encodeURIComponent(runId)}&type=${encodeURIComponent(file.slice(0, i))}&name=${encodeURIComponent(file.slice(i + 1))}`).then(setSrc).catch((e) => setSrc({ error: e.message }));
+    } else {
+      api.get(`/api/tools/pmd/source?run=${encodeURIComponent(runId)}&file=${encodeURIComponent(file)}`).then(setSrc).catch((e) => setSrc({ error: e.message }));
+    }
+  }, [runId, file, run && run.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const issues = useMemo(() => (run ? run.rows.filter((r) => r.file === file).sort((a, b) => a.line - b.line || a.priority - b.priority) : []), [run, file]);
+  // The places to show: code review findings, or the lines of one place that uses a component in an impact analysis.
+  const allRows = useMemo(() => {
+    if (!run) return [];
+    if (run.kind !== 'impact') return run.rows || [];
+    const LEVEL_P = { High: 2, Medium: 3, Low: 5 };
+    const out = [];
+    for (const r of run.references || []) {
+      const comp = (run.components || [])[r.comp] || {};
+      for (const l of r.lines || []) out.push({ file: `${r.refType}:${r.refName}`, line: l.line, priority: LEVEL_P[r.level] || 5, rule: `Uses ${comp.name || 'the component'}`, ruleset: r.category, message: l.snippet });
+    }
+    return out;
+  }, [run]);
+  const issues = useMemo(() => allRows.filter((r) => r.file === file).sort((a, b) => a.line - b.line || a.priority - b.priority), [allRows, file]);
   const shown = useMemo(() => issues.filter((r) => (!prio || r.priority === prio) && matches(q, r.rule, r.message, r.ruleset, r.line)), [issues, q, prio]);
   const lines = useMemo(() => (src && src.content != null ? src.content.replace(/\r\n?/g, '\n').split('\n') : []), [src]);
   const byLine = useMemo(() => {
@@ -54,9 +73,9 @@ export default function ReviewFile({ runId, file, line }) {
   const files = useMemo(() => {
     if (!run) return [];
     const c = new Map();
-    for (const r of run.rows) c.set(r.file, (c.get(r.file) || 0) + 1);
+    for (const r of allRows) c.set(r.file, (c.get(r.file) || 0) + 1);
     return [...c.entries()].sort((a, b) => b[1] - a[1]);
-  }, [run]);
+  }, [run, allRows]);
   const fix = run && run.fixes ? run.fixes.files.find((x) => x.file === file && x.status === 'fixed') : null;
 
   const jump = (r) => {
@@ -80,7 +99,8 @@ export default function ReviewFile({ runId, file, line }) {
   };
   const hue = (n) => { const l = byLine.get(n); return l ? P_HEX[Math.min(...l.map((r) => r.priority))] : null; };
   const counts = [1, 2, 3, 4, 5].map((p) => [p, issues.filter((r) => r.priority === p).length]).filter(([, n]) => n);
-  const short = (file || '').split('/').pop();
+  const short = impact ? (file || '').slice((file || '').indexOf(':') + 1) : (file || '').split('/').pop();
+  const shortOf = (f) => (impact ? f.slice(f.indexOf(':') + 1) : f.split('/').pop());
 
   if (run === false) return <Empty icon="xCircle" title="This review could not be opened" text="It may have been deleted." action={<Button onClick={() => goBack()}>Back</Button>} />;
   if (!run) return <Loading text="Opening the file…" />;
@@ -92,7 +112,7 @@ export default function ReviewFile({ runId, file, line }) {
         <div className="grow" />
         {files.length > 1 && (
           <select className="select" value={file} onChange={(e) => navigate(`/review/${runId}/${encodeURIComponent(e.target.value)}`)} style={{ maxWidth: 360 }} title="Other files with issues">
-            {files.map(([f, n]) => <option key={f} value={f}>{f.split('/').pop()} ({n})</option>)}
+            {files.map(([f, n]) => <option key={f} value={f}>{shortOf(f)} ({n})</option>)}
           </select>
         )}
       </div>
@@ -100,14 +120,15 @@ export default function ReviewFile({ runId, file, line }) {
         <div className="row" style={{ gap: 14, alignItems: 'center' }}>
           <IconTile icon="code" hue="violet" size={48} />
           <div>
-            <div className="eyebrow">Code review · issues in this file</div>
+            <div className="eyebrow">{impact ? 'Impact analysis · where it is used' : 'Code review · issues in this file'}</div>
             <h1 className="mono" style={{ fontSize: 22 }}>{short}</h1>
             <p className="small muted mono" style={{ margin: 0 }}>{file}</p>
           </div>
         </div>
         <div className="row wrap" style={{ gap: 8 }}>
-          <span className="pill"><b>{issues.length}</b>&nbsp;issue{issues.length === 1 ? '' : 's'}</span>
-          {counts.map(([p, n]) => <span key={p} className="pill" style={{ borderColor: P_HEX[p], color: P_HEX[p] }}>P{p} {PRIORITY[p]} · {n}</span>)}
+          <span className="pill"><b>{issues.length}</b>&nbsp;{impact ? `use${issues.length === 1 ? '' : 's'}` : `issue${issues.length === 1 ? '' : 's'}`}</span>
+          {impact && <span className="pill" title="The code is read from the org now. If it changed since the analysis, the lines may have moved.">live from the org</span>}
+          {counts.map(([p, n]) => <span key={p} className="pill" style={{ borderColor: P_HEX[p], color: P_HEX[p] }}>{impact ? PN[p] : `P${p} ${PN[p]}`} · {n}</span>)}
         </div>
       </div>
 
@@ -119,7 +140,7 @@ export default function ReviewFile({ runId, file, line }) {
               <CodeDiff before={fix.before} after={fix.after} labels={['Old', 'New']} />
             </Card>
           ) : !src ? <Loading text="Reading the code…" /> : src.error ? (
-            <Card><Empty icon="file" title="The code is not stored for this review" text={`${src.error} The issues are still listed on the right. Run the review again to keep the code and see it highlighted.`} /></Card>
+            <Card><Empty icon="file" title={impact ? 'The code could not be read' : 'The code is not stored for this review'} text={impact ? `${src.error} The places are still listed on the right.` : `${src.error} The issues are still listed on the right. Run the review again to keep the code and see it highlighted.`} /></Card>
           ) : (
             <div className="rf-code">
               <div className="rf-scroll">
@@ -136,7 +157,7 @@ export default function ReviewFile({ runId, file, line }) {
                       </div>
                       {starts.map((r, k) => (
                         <div key={k} className="rf-note" style={{ '--hit': P_HEX[r.priority] }}>
-                          <span className={`prio p${r.priority}`} title={PRIORITY[r.priority]}>{r.priority}</span>
+                          <span className={`prio p${r.priority}`} title={PN[r.priority]}>{r.priority}</span>
                           <span><b>{r.rule}</b> · {r.message}</span>
                         </div>
                       ))}
@@ -149,13 +170,13 @@ export default function ReviewFile({ runId, file, line }) {
         </div>
 
         <div className="rf-sticky">
-          <Card title={`Issues (${shown.length}${shown.length !== issues.length ? ` of ${issues.length}` : ''})`} subtitle="Click one to jump to the line"
+          <Card title={`${impact ? 'Uses' : 'Issues'} (${shown.length}${shown.length !== issues.length ? ` of ${issues.length}` : ''})`} subtitle="Click one to jump to the line"
             actions={<><Button size="sm" variant="ghost" icon="arrowLeft" title="Previous issue" onClick={() => step(-1)} /><Button size="sm" variant="ghost" icon="arrowRight" title="Next issue" onClick={() => step(1)} /></>}>
             <div className="list-tools">
               <SearchBox value={q} onChange={setQ} placeholder="Search rule, message or line" width={220} shown={shown.length} total={issues.length} />
               <select className="select" value={prio} onChange={(e) => setPrio(Number(e.target.value))} style={{ width: 130 }}>
                 <option value={0}>All priorities</option>
-                {[1, 2, 3, 4, 5].map((p) => <option key={p} value={p}>P{p} {PRIORITY[p]}</option>)}
+                {[1, 2, 3, 4, 5].filter((p) => !impact || PN[p]).map((p) => <option key={p} value={p}>{impact ? PN[p] : `P${p} ${PN[p]}`}</option>)}
               </select>
             </div>
             {!shown.length ? <Empty icon="search" title={issues.length ? 'Nothing matches' : 'No issues in this file'} /> : (
@@ -163,7 +184,7 @@ export default function ReviewFile({ runId, file, line }) {
                 {shown.map((r, i) => (
                   <button key={i} className={`rf-issue ${issues[sel] === r ? 'on' : ''}`} style={{ '--hit': P_HEX[r.priority] }} onClick={() => jump(r)}>
                     <div className="row" style={{ gap: 8 }}>
-                      <span className={`prio p${r.priority}`} title={PRIORITY[r.priority]}>{r.priority}</span>
+                      <span className={`prio p${r.priority}`} title={PN[r.priority]}>{r.priority}</span>
                       <b className="small grow wrap-all">{r.rule}</b>
                       <span className="l">Line {r.line}{r.endLine && r.endLine > r.line ? `–${r.endLine}` : ''}</span>
                     </div>

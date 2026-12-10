@@ -94,3 +94,9 @@ h1, h2, h3 { overflow-wrap: anywhere; }
   .g4, .g5 { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .file-row, .tray-pop, .attn { animation: none; transition: none; } }
+
+/* Links that open the code at the line that breaks a rule */
+a.code-link { color: var(--accent-text); font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); text-underline-offset: 3px; cursor: pointer; }
+a.code-link:hover { text-decoration-color: currentColor; }
+a.code-link.line { display: inline-block; min-width: 34px; padding: 1px 8px; text-align: center; text-decoration: none; border-radius: 99px; background: var(--accent-soft); }
+a.code-link.line:hover { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }

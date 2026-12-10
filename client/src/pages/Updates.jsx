@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, timeAgo } from '../lib.js';
-import { Badge, Button, Card, Modal } from '../ui.jsx';
+import { Button, Card, Modal } from '../ui.jsx';
+import Pal from '../components/Pal.jsx';
 import { UpdateOverlay, useUpdateFlow } from '../components/UpdateNotice.jsx';
 import '../components/update.css';
 
@@ -10,6 +11,8 @@ export default function Updates() {
   const [checking, setChecking] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [last, setLast] = useState(null);
+  const [mountedAt] = useState(() => new Date().toISOString());
+  const [checkedNow, setCheckedNow] = useState(null);
 
   useEffect(() => {
     api.get('/api/update/progress').then(setLast).catch(() => setLast(null));
@@ -18,19 +21,22 @@ export default function Updates() {
   const check = async () => {
     setChecking(true);
     await refresh(true);
+    setCheckedNow(new Date().toISOString());
     setChecking(false);
   };
 
   const start = () => { setConfirming(false); install(); };
 
-  let state;
-  if (!info) state = <span className="small muted">Checking for updates…</span>;
-  else if (!info.supported) state = <Badge>Not a Git copy</Badge>;
-  else if (!info.checked) state = <Badge tone="warn" dot>Could not reach GitHub</Badge>;
-  else if (info.available) state = <Badge tone="warn" dot>Update available</Badge>;
-  else state = <Badge tone="ok" dot>Up to date</Badge>;
-
   const ready = !!(info && info.available);
+  // One plain message for the state Stratos is in: a picture, an emoji, a headline and what to do next.
+  const n = info && (info.behind || (info.changes || []).length);
+  let hero;
+  if (!info) hero = { tone: 'wait', emoji: '🔎', pal: 'einstein', title: 'Checking for updates…', text: 'Asking GitHub for the latest version.' };
+  else if (!info.supported) hero = { tone: 'info', emoji: 'ℹ️', pal: 'appy', title: 'Updates are not available for this copy', text: info.reason };
+  else if (!info.checked) hero = { tone: 'warn', emoji: '📡', pal: 'appy', title: 'Could not reach GitHub', text: info.reason || 'Check the internet connection, then try again.' };
+  else if (info.available) hero = { tone: 'new', emoji: '✨', pal: 'codey', title: 'A new version is ready', text: `${n} improvement${n === 1 ? '' : 's'} waiting for you. Install it with one click.` };
+  else hero = { tone: 'ok', emoji: '🎉', pal: 'astro', title: "You're on the latest version", text: 'Stratos is up to date. There is nothing to install right now.' };
+  const checkedAt = info ? (checkedNow || mountedAt) : null;
 
   return (
     <>
@@ -39,32 +45,36 @@ export default function Updates() {
           <h1>Updates</h1>
           <p>Stratos checks GitHub when you sign in. When a newer version is ready, install it here. One update brings in everything that is new.</p>
         </div>
-        <Button icon="refresh" onClick={check} loading={checking}>Check again</Button>
+        {ready && <Button icon="refresh" onClick={check} loading={checking}>Check again</Button>}
       </div>
 
-      <Card title="Status" subtitle={info?.supported ? 'Compared with the latest version in the Stratos repository.' : undefined}>
-        <div className="upd-hero">
-          <div className="grow">
-            <div style={{ fontSize: 16, fontWeight: 600 }}>{state}</div>
-            {info?.supported && info?.checked && (
-              <div className="small muted" style={{ marginTop: 6 }}>
-                Installed: <b>{info.current}</b>
-                {info.available && <> · Latest: <b>{info.latest}</b></>}
-              </div>
-            )}
-            {info && !info.supported && <div className="small muted" style={{ marginTop: 6 }}>{info.reason}</div>}
-            {info?.supported && !info.checked && <div className="small muted" style={{ marginTop: 6 }}>{info.reason}</div>}
-          </div>
-          {ready && (
-            <Button variant="primary" icon="refresh" disabled={!info.canUpdate} title={info.canUpdate ? 'Install the latest version' : info.reason} onClick={() => setConfirming(true)}>
-              Update now
-            </Button>
+      <section className={`upd-status ${hero.tone}`} aria-live="polite">
+        <div className="upd-status-main">
+          <div className="upd-emoji" aria-hidden="true">{hero.emoji}</div>
+          <h2>{hero.title}</h2>
+          <p>{hero.text}</p>
+          {info?.supported && info?.checked && (
+            <div className="upd-facts">
+              <span><small>Installed version</small><b>{info.version ? `v${info.version}` : 'Stratos'} <i className="mono">{info.current}</i></b></span>
+              {info.available && <span><small>Latest version</small><b><i className="mono">{info.latest}</i></b></span>}
+              <span><small>Last checked</small><b>{timeAgo(checkedAt)}</b></span>
+              <span><small>Status</small><b>{info.available ? 'Update ready' : 'Up to date'}</b></span>
+            </div>
           )}
+          <div className="upd-status-actions">
+            {ready && (
+              <Button variant="primary" size="lg" icon="rocket" disabled={!info.canUpdate} title={info.canUpdate ? 'Install the latest version' : info.reason} onClick={() => setConfirming(true)}>
+                Update now
+              </Button>
+            )}
+            {info && !ready && <Button icon="refresh" onClick={check} loading={checking}>Check again</Button>}
+          </div>
+          {ready && !info.canUpdate && <div className="upd-warn" style={{ marginTop: 12 }}>{info.reason}</div>}
+          {ready && info.canUpdate && info.handEdits?.length > 0 && <div className="small muted" style={{ marginTop: 12 }}>Your hand edits to {info.handEdits.slice(0, 3).join(', ')}{info.handEdits.length > 3 ? ` and ${info.handEdits.length - 3} more` : ''} are saved as a patch in data/system/hand-changes, then undone for the update.</div>}
+          {ready && info.canUpdate && <div className="small muted" style={{ marginTop: 12 }}>Stratos restarts to install it, then this page reloads by itself. It takes a few minutes.</div>}
         </div>
-        {ready && !info.canUpdate && <div className="upd-warn" style={{ marginTop: 12 }}>{info.reason}</div>}
-        {ready && info.canUpdate && info.handEdits?.length > 0 && <div className="small muted" style={{ marginTop: 12 }}>Your hand edits to {info.handEdits.slice(0, 3).join(', ')}{info.handEdits.length > 3 ? ` and ${info.handEdits.length - 3} more` : ''} are saved as a patch in data/system/hand-changes, then undone for the update.</div>}
-        {ready && info.canUpdate && <div className="small muted" style={{ marginTop: 12 }}>Stratos restarts to install it, then this page reloads by itself. It takes a few minutes.</div>}
-      </Card>
+        <Pal name={hero.pal} size={190} className="upd-pal" fallback={<span className="upd-pal-fb" aria-hidden="true">{hero.emoji}</span>} />
+      </section>
 
       {ready && info.changes?.length > 0 && (
         <Card className="mt" title="What's included" subtitle={`${info.behind || info.changes.length} change${(info.behind || info.changes.length) === 1 ? '' : 's'} in this update, newest first. Installing it brings all of them in one go.`}>

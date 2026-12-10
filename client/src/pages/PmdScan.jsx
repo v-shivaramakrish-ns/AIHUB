@@ -288,8 +288,8 @@ export function PmdResults({ run: initial }) {
                 {rows.slice(0, limit).map((r, i) => (
                   <tr key={i} className={r.priority <= 2 ? 'row-bad' : r.priority === 3 ? 'row-warn' : ''} style={{ cursor: 'pointer' }} onClick={() => viewFile(run, r.file, r.line)} title="Open the code at this line">
                     <td><span className={`prio p${r.priority}`} title={PRIORITY[r.priority]}>{r.priority}</span></td>
-                    <td className="mono small break"><a href={`#/review/${run.id}/${encodeURIComponent(r.file)}/${r.line}`} onClick={(e) => e.stopPropagation()}>{r.file}</a></td>
-                    <td className="small">{r.line}</td>
+                    <td className="mono small break"><a className="code-link" href={`#/review/${run.id}/${encodeURIComponent(r.file)}/${r.line}`} onClick={(e) => e.stopPropagation()} title="Open the code with this line highlighted">{r.file}</a></td>
+                    <td className="small"><a className="code-link line" href={`#/review/${run.id}/${encodeURIComponent(r.file)}/${r.line}`} onClick={(e) => e.stopPropagation()} title="Open the code with this line highlighted">{r.line}</a></td>
                     <td className="small wrap-all">{r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.rule}</a> : r.rule}<div className="faint">{r.ruleset}</div></td>
                     <td className="small">{r.message}</td>
                   </tr>

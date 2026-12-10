@@ -27,28 +27,6 @@ const CHECK_STEPS = [
   { id: 'build', label: 'Client build', cmd: 'npm --prefix client run build' },
 ];
 const KIND_ICON = { thinking: 'sparkles', read: 'file', edit: 'pencil', search: 'search', shell: 'terminal', tool: 'wrench' };
-// What the admin can start with. Each card puts a message in the box with what to fill in marked <like this>.
-const LAB = [
-  {
-    group: 'Build', hint: 'The agent builds it on its own branch. You review the diff, run the checks, then publish to Git.', items: [
-      { icon: 'plus', title: 'Add a new automation tool', text: 'Answer a few questions: where it goes, which clouds, who uses it', mode: 'change', wizard: true, prompt: 'Add a new automation tool called <name> that <what it should do>. Build it the way the existing tools in server/tools are built: the server side, a page in the menu, and a self-test. Tell me which files you add.' },
-      { icon: 'pencil', title: 'Add something to a page', text: 'A section, a setting, a button or some text', mode: 'change', prompt: 'On the <page name> page, add <what you want>. Keep the style the same as the rest of the page.' },
-    ],
-  },
-  {
-    group: 'Fix and improve', hint: 'Describe what you see. The agent finds the cause and changes only what is needed.', items: [
-      { icon: 'wrench', title: 'Fix a problem', text: 'Something looks wrong or does not work', mode: 'change', prompt: 'On the <page name> page, <what goes wrong>. Find the cause and fix it.' },
-      { icon: 'flask', title: 'Add tests', text: 'Cover a feature with self-tests', mode: 'change', prompt: 'Add self-tests for <feature or file> in scripts/selftest.js, in the same style as the existing tests.' },
-    ],
-  },
-  {
-    group: 'Research', hint: 'Read only. The agent looks through the code and reports. No files change.', items: [
-      { icon: 'search', title: 'How does it work?', text: 'Which files are involved and where to change it', mode: 'research', prompt: 'Explain how <feature> works, which files are involved, and where I would change it.' },
-      { icon: 'sparkles', title: 'Review for risks', text: 'Bugs, security and unclear wording', mode: 'research', prompt: 'Review <file or feature> for bugs, security problems or unclear text, and list what you would change first.' },
-      { icon: 'message', title: 'What should I build next?', text: 'Ideas for useful tools, with the files each touches', mode: 'research', prompt: 'Look at the tools in this project and suggest three useful automation tools I could add next, with a one-line reason and the files each would touch.' },
-    ],
-  },
-];
 const MAX_FILE_LINES = 800;
 const MAX_LOG = 400;
 
@@ -464,80 +442,12 @@ function HostingSettings() {
   );
 }
 
-/**
- * Questions about where a new tool goes, so the agent does not have to guess. Fills in the message for the agent from the
- * answers: menu group, dashboard Launchpad, which clouds, who may use it, org and AI needs.
- */
-const MENU_GROUPS = ['Deliver', 'Quality', 'Code & health', 'Insights', 'Setup'];
-function PlacementWizard({ clouds, onSend, onFill, onSkip, onCancel }) {
-  const [f, setF] = useState({ name: '', what: '', menu: 'suggest', launchpad: 'suggest', scope: 'all', picked: [], org: 'suggest', ai: 'suggest', who: 'everyone' });
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  const togglePick = (id) => set('picked', f.picked.includes(id) ? f.picked.filter((x) => x !== id) : [...f.picked, id]);
-  const ok = f.name.trim() && f.what.trim() && (f.scope === 'all' || f.picked.length);
-  const yn = (v, yes, no, ask) => (v === 'yes' ? yes : v === 'no' ? no : ask);
-  const text = () => {
-    const names = clouds.filter((c) => f.picked.includes(c.id)).map((c) => c.name);
-    return [
-      `Add a new automation tool called "${f.name.trim()}". What it does: ${f.what.trim()}`,
-      `Menu: ${f.menu === 'none' ? 'no menu item' : f.menu === 'suggest' ? 'choose the best menu group and tell me which you chose' : `put it in the ${f.menu} group of the left menu`}.`,
-      `Dashboard: ${yn(f.launchpad, 'show it on the dashboard Launchpad', 'do not show it on the dashboard', 'decide whether it belongs on the dashboard Launchpad and tell me')}.`,
-      `Clouds: ${f.scope === 'all' ? 'it works for all clouds' : `only for ${names.join(', ')}; hide it for the other clouds`}.`,
-      `Salesforce org: ${yn(f.org, 'it needs a connected org', 'it does not need an org', 'say whether it needs a connected org')}.`,
-      `AI: ${yn(f.ai, 'it uses the Cursor agent', 'it does not use AI', 'say whether AI helps here')}.`,
-      `Who can use it: ${f.who === 'everyone' ? 'everyone who signs in' : 'admins only'}.`,
-      'Build it the way the existing tools in server/tools are built: the server side, the page, the menu entry and a self-test. Tell me which files you add.',
-    ].join('\n');
-  };
-  const choice = (key, options) => (
-    <div className="ac-wz-opts" role="radiogroup">
-      {options.map(([v, label]) => <button key={v} type="button" role="radio" aria-checked={f[key] === v} className={`ac-wz-opt ${f[key] === v ? 'on' : ''}`} onClick={() => set(key, v)}>{label}</button>)}
-    </div>
-  );
-  return (
-    <div className="ac-wizard">
-      <div className="ac-wz-head">
-        <div><h3>Add a new automation tool</h3><p>Answer these so the agent puts the tool in the right place. Anything you leave on “You decide” is chosen by the agent, who tells you what it picked.</p></div>
-        <button type="button" className="ac-mini" onClick={onCancel} aria-label="Close"><Icon name="x" size={13} /></button>
-      </div>
-      <div className="ac-wz-grid">
-        <label className="ac-wz-f wide"><b>Name</b><input className="input" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="For example: Permission set checker" /></label>
-        <label className="ac-wz-f wide"><b>What does it do?</b><textarea className="input" rows={3} value={f.what} onChange={(e) => set('what', e.target.value)} placeholder="One or two sentences. What goes in, what comes out." /></label>
-        <div className="ac-wz-f"><b>Where in the menu?</b>
-          <select className="input" value={f.menu} onChange={(e) => set('menu', e.target.value)}>
-            <option value="suggest">You decide</option>
-            {MENU_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
-            <option value="none">No menu item</option>
-          </select>
-        </div>
-        <div className="ac-wz-f"><b>On the dashboard Launchpad?</b>{choice('launchpad', [['yes', 'Yes'], ['no', 'No'], ['suggest', 'You decide']])}</div>
-        <div className="ac-wz-f wide"><b>Which clouds?</b>
-          {choice('scope', [['all', 'All clouds'], ['some', 'Only some clouds']])}
-          {f.scope === 'some' && (
-            <div className="ac-wz-opts">
-              {clouds.map((c) => <button key={c.id} type="button" aria-pressed={f.picked.includes(c.id)} className={`ac-wz-opt ${f.picked.includes(c.id) ? 'on' : ''}`} onClick={() => togglePick(c.id)}>{c.name}</button>)}
-            </div>
-          )}
-        </div>
-        <div className="ac-wz-f"><b>Needs a connected Salesforce org?</b>{choice('org', [['yes', 'Yes'], ['no', 'No'], ['suggest', 'You decide']])}</div>
-        <div className="ac-wz-f"><b>Uses AI?</b>{choice('ai', [['yes', 'Yes'], ['no', 'No'], ['suggest', 'You decide']])}</div>
-        <div className="ac-wz-f"><b>Who can use it?</b>{choice('who', [['everyone', 'Everyone'], ['admins', 'Admins only']])}</div>
-      </div>
-      <div className="ac-wz-foot">
-        <Button size="sm" variant="primary" icon="send" disabled={!ok} title={ok ? '' : 'Give it a name, say what it does, and pick the clouds'} onClick={() => onSend(text())}>Send to the agent</Button>
-        <Button size="sm" icon="pencil" disabled={!ok} onClick={() => onFill(text())}>Put it in the message box to edit</Button>
-        <button type="button" className="ac-link small" onClick={onSkip}>Skip. Let the agent ask me instead</button>
-      </div>
-    </div>
-  );
-}
-
 export default function AdminConsole({ full = false }) {
   const { health, toast, registry } = useApp();
   const [status, setStatus] = useState(null);
   // The model for this chat: empty means the one chosen in Settings. The list is what the Cursor sign-in offers.
   const [pickedModel, setPickedModel] = useStored('ac.model', '');
   const [models, setModels] = useState([]);
-  const [wizard, setWizard] = useState(false);
   // The two side panes fold away to a thin rail, so the chat can have the whole width.
   const [listOpen, setListOpen] = useStored('ac.listOpen', true);
   const [reviewOpen, setReviewOpen] = useStored('ac.reviewOpen', true);
@@ -648,7 +558,6 @@ export default function AdminConsole({ full = false }) {
   const sendText = (text) => {
     if (!text || run || busy) return;
     setDraft('');
-    setWizard(false);
     // The message shows at once; the server keeps the saved version.
     setDetail((d) => ({ ...(d || { id: selected, title: text, messages: [], files: [], status: 'working' }), status: 'working', messages: [...((d && d.messages) || []), { role: 'user', text, at: new Date().toISOString() }] }));
     const chosen = model || (status && status.model) || '';
@@ -752,21 +661,6 @@ export default function AdminConsole({ full = false }) {
   };
   const newRequest = () => { setSelected(null); setDetail(null); setDraft(''); setError(''); };
 
-  /** Puts a suggested message in the box, switches to its mode, and selects the first <blank> so it can be typed over. */
-  const pickIdea = (it) => {
-    setMode(it.mode || 'change');
-    if (it.wizard) { setWizard(true); return; }
-    setDraft(it.prompt);
-    setTimeout(() => {
-      const el = boxRef.current;
-      if (!el) return;
-      el.focus();
-      const i = it.prompt.indexOf('<');
-      const j = it.prompt.indexOf('>', i);
-      if (i >= 0 && j > i) el.setSelectionRange(i, j + 1);
-    }, 0);
-  };
-
   if (health && !health.adminConsole) {
     return health.hosted ? (
       <Card title="Admin Console" subtitle="Only on the computer where Stratos runs">
@@ -798,26 +692,6 @@ export default function AdminConsole({ full = false }) {
   const lastActivity = [...messages].reverse().find((m) => m.activity && m.activity.length);
   const consoleLines = liveHere ? run.log
     : lastActivity ? lastActivity.activity.map((a) => ({ at: a.at, kind: a.kind, text: `${String(a.status).padEnd(7)} ${a.label}` })) : [];
-
-  // What to do next, as clickable suggestions above the box: run something now, or put a ready message in the box.
-  const nextSteps = (() => {
-    if (!detail || !detail.id || finished || liveHere || remoteBusy || busy) return [];
-    const files = detail.files || [];
-    const steps = [];
-    if (files.length && detail.coverReason) steps.push({ label: 'Run the checks', icon: 'play', run: checks, help: 'Runs the self-test and the client build on these exact files' });
-    if (files.length && !detail.coverReason) steps.push({ label: 'Publish to Git', icon: 'rocket', run: publish, help: 'The checks passed. Pushes this change to main on GitHub', primary: true });
-    if (files.length) {
-      steps.push({ label: 'Explain what you changed', icon: 'message', prompt: 'Explain what you changed in plain words and what I should check.', mode: 'research' });
-      steps.push({ label: 'Add tests for it', icon: 'flask', prompt: 'Add self-tests for what you changed in scripts/selftest.js.', mode: 'change' });
-      steps.push({ label: 'What could go wrong?', icon: 'search', prompt: 'What could go wrong with this change? List the risks and how to check each one.', mode: 'research' });
-    } else {
-      const lastReply = [...((detail && detail.messages) || [])].reverse().find((m) => m.role === 'assistant');
-      if (lastReply && /\?/.test(lastReply.text || '')) steps.push({ label: 'Use your suggested defaults', icon: 'check', prompt: 'Use the defaults you suggested for all of your questions, and go ahead.', mode: 'change', primary: true });
-      steps.push({ label: 'Go ahead and make that change', icon: 'pencil', prompt: 'Go ahead and make the change you described.', mode: 'change' });
-      steps.push({ label: 'Suggest another approach', icon: 'sparkles', prompt: 'Suggest another approach and the trade-offs.', mode: 'research' });
-    }
-    return steps;
-  })();
 
   return (
     <>
@@ -906,39 +780,11 @@ export default function AdminConsole({ full = false }) {
           {error && <div className="ac-error" role="alert"><span className="grow">{error}</span><button type="button" className="ac-mini" onClick={() => setError('')} aria-label="Dismiss"><Icon name="x" size={12} /></button></div>}
 
           <div className="ac-thread" ref={threadRef}>
-            {messages.length === 0 && !run && wizard && (
-              <PlacementWizard
-                clouds={(registry && registry.clouds) || []}
-                onCancel={() => setWizard(false)}
-                onSend={(t) => sendText(t)}
-                onFill={(t) => { setDraft(t); setWizard(false); setTimeout(() => boxRef.current && boxRef.current.focus(), 0); }}
-                onSkip={() => { setWizard(false); const it = LAB[0].items[0]; setDraft(it.prompt); setTimeout(() => boxRef.current && boxRef.current.focus(), 0); }}
-              />
-            )}
-            {messages.length === 0 && !run && !wizard && (
-              <div className="ac-lab">
-                <div className="ac-lab-head">
-                  <span className="ac-welcome-ico"><Icon name="sparkles" size={22} /></span>
-                  <div>
-                    <h3>Stratos Lab</h3>
-                    <p>Work with the Cursor agent on this project: build a tool, fix something, or investigate first. Each job gets its own branch, and nothing reaches Git until you publish it.</p>
-                  </div>
-                </div>
-                {LAB.map((g) => (
-                  <section key={g.group} className="ac-lab-group">
-                    <h4>{g.group}</h4>
-                    <p className="ac-lab-hint">{g.hint}</p>
-                    <div className="ac-lab-cards">
-                      {g.items.map((it) => (
-                        <button key={it.title} type="button" className="ac-lab-card" onClick={() => pickIdea(it)}>
-                          <span className="ac-lab-ico"><Icon name={it.icon} size={16} /></span>
-                          <span className="ac-lab-t"><b>{it.title}</b><small>{it.text}</small></span>
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                ))}
-                <p className="ac-lab-foot">Or type your own request below. Not sure how to word it? Pick a card, then change the parts in &lt;angle brackets&gt;.</p>
+            {messages.length === 0 && !run && (
+              <div className="ac-welcome ac-simple">
+                <span className="ac-welcome-ico"><Icon name="sparkles" size={22} /></span>
+                <h3>What do you want to change?</h3>
+                <p>Describe it below. Each request gets its own branch, and nothing reaches Git until you publish it.</p>
               </div>
             )}
             {messages.map((m, i) => <Message key={`${i}-${m.at || ''}`} m={m} dev={dev} />)}
@@ -970,17 +816,6 @@ export default function AdminConsole({ full = false }) {
           )}
 
           <form className="ac-composer" onSubmit={send}>
-            {nextSteps.length > 0 && (
-              <div className="ac-next" aria-label="Suggested next steps">
-                <span className="ac-next-l">Suggested next</span>
-                {nextSteps.map((s) => (
-                  <button key={s.label} type="button" className={`ac-next-chip ${s.primary ? 'primary' : ''}`} title={s.help || 'Puts this message in the box. Press Enter to send it.'}
-                    onClick={() => (s.run ? s.run() : pickIdea(s))}>
-                    <Icon name={s.icon} size={13} />{s.label}
-                  </button>
-                ))}
-              </div>
-            )}
             <div className={`ac-box ${liveHere ? 'busy' : ''} ${mode === 'research' ? 'research' : ''}`}>
               <textarea
                 ref={boxRef}
@@ -1016,7 +851,7 @@ export default function AdminConsole({ full = false }) {
                 ) : (
                   <Button size="sm" variant="primary" icon="send" disabled={!draft.trim() || !!busy || !!run || !!finished}>Send</Button>
                 )}
-                <span className="ac-hint">{mode === 'research' ? 'Research: reads and reports, changes no files.' : 'Change: edits files on its own branch.'} Enter to send, Shift+Enter for a new line.</span>
+                <span className="ac-hint">{mode === 'research' ? 'Reads only, changes no files.' : 'Edits files on its own branch.'}</span>
               </div>
             </div>
           </form>

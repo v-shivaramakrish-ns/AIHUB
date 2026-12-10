@@ -11,7 +11,7 @@ The Admin Console is a chat inside Stratos that changes Stratos itself. Open it 
 
 ## Working in it
 
-- **Start screen (Stratos Lab).** Cards for building, fixing and researching. *Add a new automation tool* opens a short set of questions first: name, what it does, which menu group, whether it goes on the dashboard Launchpad, all clouds or only some, whether it needs a Salesforce org, whether it uses AI, and who may use it. The answers become the message. If a request leaves any of that open, the agent is told to ask numbered questions with suggested defaults before it changes a file, and a *Use your suggested defaults* chip appears.
+- **Start screen.** A plain chat: describe what you want in the box and send it. There are no suggestion cards or chips. If a request leaves something open, the agent asks numbered questions before it changes a file.
 - **Model.** The box under the chat has a model picker. *Settings default* uses the model from Settings. Picking another one starts a fresh agent for that request with the earlier messages repeated to it.
 - **Change or Research.** Research only reads and reports.
 - **Voice.** The microphone next to Send turns speech into text in the box (the same button is in the AI chat window). Press it, speak, press it again to stop. Nothing is sent until you press Send. It uses the speech recognition built into Chrome and Edge, so it needs an internet connection and a microphone the browser may use. It is hidden in browsers without it, and the Cursor built-in browser cannot do it: open Stratos in Chrome or Edge.

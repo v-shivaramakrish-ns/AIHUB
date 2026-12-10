@@ -15,6 +15,11 @@ const CAT_COLOR = { Logic: 'DC2626', 'User interface': '7C3AED', Access: '0EA5E9
 const LEVEL_HUE = { High: 'rose', Medium: 'amber', Low: 'blue', New: 'green', None: 'slate' };
 export const LevelPill = ({ level }) => <span className={`pill small hue-${LEVEL_HUE[level] || 'slate'}`}>{level === 'None' ? 'Not used' : level === 'New' ? 'New' : level}</span>;
 
+// Apex code and Visualforce can be opened with the line highlighted (the code is read from the org).
+const OPENABLE = ['ApexClass', 'ApexTrigger', 'ApexPage', 'ApexComponent'];
+const openable = (r) => OPENABLE.includes(r.refType) && /^[A-Za-z0-9_]+$/.test(r.refName);
+const codeHref = (run, r, line) => `#/review/${run.id}/${encodeURIComponent(`${r.refType}:${r.refName}`)}/${line}`;
+
 export function ImpactResults({ run }) {
   const { setAiContext } = useApp();
   const s = run.summary;
@@ -147,9 +152,9 @@ export function ImpactResults({ run }) {
               <tbody>{refs.slice(0, limit).map((r, i) => (
                 <tr key={i} className={r.level === 'High' ? 'row-bad' : r.level === 'Medium' ? 'row-warn' : ''}>
                   <td className="small"><span className="faint">{c(r.comp).type}</span><div className="mono break">{c(r.comp).name}</div></td>
-                  <td className="small"><span className="faint"><i className="dot" style={{ background: `#${CAT_COLOR[r.category]}` }} />{r.category} · {r.refType}</span><div className="mono break">{r.refName}</div>{r.feature && <span className="pill small hue-amber mono">{r.feature}</span>}</td>
+                  <td className="small"><span className="faint"><i className="dot" style={{ background: `#${CAT_COLOR[r.category]}` }} />{r.category} · {r.refType}</span><div className="mono break">{openable(r) && r.lines.length ? <a className="code-link" href={codeHref(run, r, r.lines[0].line)} title="Open the code with the line highlighted">{r.refName}</a> : r.refName}</div>{r.feature && <span className="pill small hue-amber mono">{r.feature}</span>}</td>
                   <td><LevelPill level={r.level} />{r.confidence === 'possible' && <div className="faint small" title="The same name was found, but the object was not mentioned in this file">possible</div>}</td>
-                  <td className="small">{r.lines.length ? r.lines.slice(0, 2).map((l) => <div key={l.line} className="mono break"><span className="faint">L{l.line}</span> {l.snippet}</div>) : <span className="muted">{r.snippet}</span>}{r.count > 2 && <div className="faint">{r.count} use(s) in total</div>}</td>
+                  <td className="small">{r.lines.length ? r.lines.slice(0, 2).map((l) => <div key={l.line} className="mono break">{openable(r) ? <a className="code-link line" href={codeHref(run, r, l.line)} title="Open the code with this line highlighted">L{l.line}</a> : <span className="faint">L{l.line}</span>} {l.snippet}</div>) : <span className="muted">{r.snippet}</span>}{r.count > 2 && <div className="faint">{r.count} use(s) in total</div>}</td>
                   <td className="small">{r.via.map((v) => <span key={v} className={`pill small ${v === 'dependency' ? 'hue-teal' : ''}`}>{v === 'dependency' ? 'Salesforce' : 'Search'}</span>)}</td>
                 </tr>
               ))}</tbody>

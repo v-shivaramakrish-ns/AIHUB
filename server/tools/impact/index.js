@@ -514,5 +514,19 @@ module.exports = {
         files: { 'package.xml': Buffer.from(text, 'utf8') },
       });
     });
+    // The code of one place that uses a component, read from the org now, so its lines can be shown highlighted.
+    route('GET', '/api/tools/impact/source', async ({ query }) => {
+      const run = ctx.store.getRun(String(query.get('run') || ''));
+      if (!run || run.kind !== 'impact') throw bad('This analysis could not be found.');
+      const type = String(query.get('type') || '');
+      const name = String(query.get('name') || '');
+      const field = { ApexClass: 'Body', ApexTrigger: 'Body', ApexPage: 'Markup', ApexComponent: 'Markup' }[type];
+      if (!field || !/^[A-Za-z0-9_]+$/.test(name)) throw bad('Only Apex classes and triggers, and Visualforce pages and components, can be opened here.');
+      const c = await ctx.sf.getConn(run.org.alias || run.org.username);
+      const r = await ctx.sf.request(c, `/services/data/v${c.apiVersion}/query?q=${encodeURIComponent(`SELECT ${field} FROM ${type} WHERE Name = '${ctx.sf.soqlEscape(name)}' AND NamespacePrefix = null LIMIT 1`)}`);
+      const rec = (r.records || [])[0];
+      if (!rec || !rec[field] || rec[field] === '(hidden)') throw Object.assign(new Error(`${type} ${name} was not found in the org any more, or its code is hidden.`), { status: 404 });
+      return { file: `${type}:${name}`, content: rec[field], live: true };
+    });
   },
 };

@@ -185,10 +185,14 @@ function workbookPaths() {
   try {
     for (const name of fs.readdirSync(os.homedir())) if (/^OneDrive/i.test(name)) roots.add(path.join(os.homedir(), name));
   } catch { /* no home directory */ }
+  // A path saved in the Admin Console (or applied by a generated setup file) is tried before the shipped ones.
+  let saved = '';
+  try { saved = require('./hosting').sheetFolderSaved(); } catch { /* the shipped paths still work */ }
+  const rels = [...(saved ? [saved.split('\\').filter(Boolean)] : []), ...relativePaths()];
   const seen = new Set();
   const hits = [];
   for (const root of roots) {
-    for (const rel of relativePaths()) {
+    for (const rel of rels) {
       const full = path.join(root, ...rel);
       try {
         if (!fs.statSync(full).isFile()) continue;
@@ -234,4 +238,4 @@ function record(entry = {}) {
   return { saved: saved > 0, files };
 }
 
-module.exports = { record, upsertWorkbook, workbookPaths, stamp, writeFile };
+module.exports = { record, upsertWorkbook, workbookPaths, relativePaths, stamp, writeFile };

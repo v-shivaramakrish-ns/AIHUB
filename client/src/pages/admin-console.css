@@ -60,3 +60,15 @@
   .ac-panel { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .ac-callout { animation: none; } .ac-step { transition: none; } }
+
+/* Setup files: what to generate, and who runs each file */
+.ac-callout.warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); background: color-mix(in srgb, var(--warn) 12%, var(--surface)); }
+.ac-callout.warn > svg { color: var(--warn); }
+.ac-files { display: grid; gap: 12px; }
+.ac-file { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.ac-file-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ac-file-head code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; font-weight: 650; }
+.ac-file ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.ac-file ul b { color: var(--text); }
+.ac-when { display: grid; gap: 6px; padding: 12px 14px; border: 1px dashed var(--border); border-radius: 12px; font-size: 13px; line-height: 1.5; }
+.ac-when ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }

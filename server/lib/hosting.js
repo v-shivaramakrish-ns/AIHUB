@@ -7,6 +7,8 @@ const path = require('path');
 const { execFile } = require('child_process');
 const store = require('./store');
 const auth = require('./auth');
+const signins = require('./signins');
+const setupfiles = require('./setupfiles');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SETTINGS = () => path.join(store.DATA, 'system', 'hosting.json');
@@ -80,6 +82,26 @@ function sheetOf(text) {
   return t;
 }
 
+/**
+ * Where OneDrive keeps the sign-in workbook on each computer, relative to the OneDrive folder, for example
+ * AI Hub\Login Users\Users.xlsx. It goes into the generated setup files, so only plain folder names are accepted.
+ * Empty means "use the paths shipped in server/signin-sheet.json".
+ */
+function sheetFolderOf(text) {
+  const t = String(text || '').trim().replace(/\//g, '\\').replace(/^\\+|\\+$/g, '');
+  if (!t) return '';
+  const parts = t.split('\\');
+  const plain = /^[A-Za-z0-9 _.()-]+$/;
+  if (parts.length > 8 || !parts.every((p) => plain.test(p) && !/^\.+$/.test(p) && p === p.trim())) {
+    throw bad('Use only letters, numbers, spaces and - _ . ( ) in the OneDrive path, for example AI Hub\\Login Users\\Users.xlsx');
+  }
+  if (!/\.xlsx$/i.test(parts[parts.length - 1])) throw bad('The OneDrive path must end with the workbook name, for example AI Hub\\Login Users\\Users.xlsx');
+  return parts.join('\\');
+}
+
+/** The OneDrive paths the sheet was shipped with, used when none was saved. */
+const defaultSheetFolder = () => (signins.relativePaths()[0] || []).join('\\');
+
 /** Saves the sign-in sheet link under data/ (never in Git). */
 function setSignInSheet(link) {
   const data = read();
@@ -120,15 +142,54 @@ function applyAtStartup() {
   if (saved) auth.config.origins = [...new Set([saved, ...auth.config.origins])];
 }
 
+/** Saves where OneDrive keeps the workbook on each computer. Empty goes back to the shipped paths. */
+function setSheetFolder(value) {
+  const data = read();
+  if (value) data.sheetFolder = value; else delete data.sheetFolder;
+  data.changed = new Date().toISOString();
+  write(data);
+}
+const sheetFolderSaved = () => read().sheetFolder || '';
+
+/**
+ * The generated setup files are tied to the settings they were made from. When the Git repository, the website, the
+ * sign-in sheet link or its OneDrive path changes afterwards, the files are out of date and have to be generated again.
+ */
+const settingsKey = ({ repo, websites, signInSheet, sheetFolder }) => JSON.stringify([repo || '', (websites || [])[0] || '', signInSheet || '', sheetFolder || '']);
+
+function filesState(st) {
+  const made = read().setupFiles || null;
+  if (!made) return { at: null, stale: false, never: true };
+  return { at: made.at, stale: made.key !== settingsKey(st), never: false };
+}
+
 async function status(root = ROOT) {
-  return {
+  const sheetFolder = read().sheetFolder || '';
+  const base = {
     websites: auth.config.origins,
     websiteSaved: !!read().website,
     signInSheet: read().signInSheet || '',
     signInCheck: read().signInCheck || null,
+    sheetFolder,
+    sheetFolderDefault: defaultSheetFolder(),
     repo: await currentRepo(root),
     branch: 'main',
   };
+  return { ...base, setupFiles: filesState(base) };
+}
+
+/**
+ * Makes the setup files for the settings saved now: one for a new computer and one for computers that already have
+ * Stratos. Remembers which settings they were made from, so the Admin Console can say when they are out of date.
+ */
+async function generateSetupFiles({ root = ROOT } = {}) {
+  const st = await status(root);
+  if (!st.repo) throw bad('Save a Git repository first. The setup files install Stratos from it.');
+  const files = setupfiles.build({ repo: st.repo, website: st.websites[0] || '', sheetFolder: st.sheetFolder || st.sheetFolderDefault });
+  const data = read();
+  data.setupFiles = { at: new Date().toISOString(), key: settingsKey(st) };
+  write(data);
+  return { files, setupFiles: filesState(st) , at: data.setupFiles.at };
 }
 
 /**
@@ -140,10 +201,12 @@ async function save(body = {}, { root = ROOT, verify = true } = {}) {
   const website = b.website !== undefined ? websiteOf(b.website) : null;
   const repo = b.repo !== undefined ? repoOf(b.repo) : null;
   const sheet = b.signInSheet !== undefined ? sheetOf(b.signInSheet) : null;
+  const folder = b.sheetFolder !== undefined ? sheetFolderOf(b.sheetFolder) : null;
   if (repo) await setRepo(repo, { root, verify });
   if (website) setWebsite(website);
   if (sheet !== null) setSignInSheet(sheet);
+  if (folder !== null) setSheetFolder(folder);
   return status(root);
 }
 
-module.exports = { status, save, applyAtStartup, websiteOf, repoOf, sheetOf, setRepo, currentRepo, noteSignInCheck, signInStatus };
+module.exports = { status, save, applyAtStartup, websiteOf, repoOf, sheetOf, sheetFolderOf, sheetFolderSaved, setRepo, currentRepo, noteSignInCheck, signInStatus, generateSetupFiles };

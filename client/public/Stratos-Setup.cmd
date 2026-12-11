@@ -8,6 +8,8 @@ setlocal
 title Stratos setup
 set "REPO=__REPO__"
 set "WEBSITE=__WEBSITE__"
+set "SHEET=__SHEET__"
+if defined SHEET if "%SHEET:~0,2%"=="__" set "SHEET="
 if defined STRATOS_HOME (set "HOME_DIR=%STRATOS_HOME%") else (set "HOME_DIR=%USERPROFILE%\Stratos")
 
 echo.
@@ -69,6 +71,8 @@ call :optional java Microsoft.OpenJDK.17 "Java"
 echo Registering the Start Stratos button on this computer...
 node scripts\install-launcher.js --origin "%WEBSITE%"
 if errorlevel 1 goto :fail
+rem Tell Stratos where OneDrive keeps the sign-in sheet on this computer (only when the Admin Console set one).
+if defined SHEET node scripts\apply-settings.js --sheet "%SHEET%"
 echo Starting Stratos...
 call :start_and_wait
 if errorlevel 1 goto :fail

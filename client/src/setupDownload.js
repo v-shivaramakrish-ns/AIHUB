@@ -20,7 +20,7 @@ export async function downloadSetup({ repo, website } = {}) {
   if (!SAFE_SITE.test(site)) throw new Error('The website address must be a plain address, for example https://stratos-scc.vercel.app');
   const res = await fetch('/Stratos-Setup.cmd', { cache: 'no-store' });
   if (!res.ok) throw new Error('The setup file is not available right now. Try again in a minute.');
-  const text = (await res.text()).replaceAll('__REPO__', repoUrl).replaceAll('__WEBSITE__', site);
+  const text = (await res.text()).replaceAll('__REPO__', repoUrl).replaceAll('__WEBSITE__', site).replaceAll('__SHEET__', '');
   const url = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' }));
   const a = document.createElement('a');
   a.href = url;

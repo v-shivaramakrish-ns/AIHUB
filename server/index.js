@@ -562,6 +562,8 @@ const hosting = require('./lib/hosting');
 hosting.applyAtStartup();
 consoleRoute('GET', '/api/hosting', async () => hosting.status());
 consoleRoute('POST', '/api/hosting', async ({ body }) => hosting.save(body));
+// The command files for new computers and for computers that already have Stratos, made for the settings saved now.
+consoleRoute('POST', '/api/setup-files', async () => hosting.generateSetupFiles());
 // Sign-in tracking. The login flow (server/flows.json) writes the shared sheet. This reports whether the flow is set up
 // and sends the admin's own sign-in through it, so a moved sheet can be checked with one button.
 consoleRoute('GET', '/api/signin-sheet', async () => ({ flowConfigured: flows.loginConfigured(), ...hosting.signInStatus() }));

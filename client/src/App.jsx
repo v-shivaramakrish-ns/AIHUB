@@ -227,7 +227,7 @@ export default function App() {
             <Icon name="search" size={15} /><span>Search or jump to…</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>
           <RunningTray />
-          <GuestAiChip />
+          {key !== 'admin-console' && <GuestAiChip />}
           <NotificationBell />
           <ProfileMenu />
         </header>
@@ -235,7 +235,7 @@ export default function App() {
       </main>
       <NetBanner />
       <CloudPicker />
-      <AiAssistant />
+      {key !== 'admin-console' && <AiAssistant />}
       <CommandPalette nav={NAV} />
       <Tour />
       <UpdateNotice />

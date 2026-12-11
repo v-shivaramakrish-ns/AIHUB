@@ -784,6 +784,48 @@ test('deployment gate converts source format and refuses what it cannot convert'
     assert.strictEqual(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: repoDir }).toString().trim(), 'https://example.com/o/second.git');
     auth.config.origins = before;
   });
+  await atest('setup files: made from the saved repository, website and sheet path, and out of date once one of them changes', async () => {
+    const hosting = require('../server/lib/hosting');
+    const auth = require('../server/lib/auth');
+    const { execFileSync } = require('child_process');
+    const before = auth.config.origins;
+    assert.strictEqual(hosting.sheetFolderOf('AI Hub/Login Users/Users.xlsx'), 'AI Hub\\Login Users\\Users.xlsx');
+    assert.strictEqual(hosting.sheetFolderOf(''), '');
+    assert.throws(() => hosting.sheetFolderOf('..\\secret\\Users.xlsx'), /Use only letters/);
+    assert.throws(() => hosting.sheetFolderOf('Login Users\\a&b\\Users.xlsx'), /Use only letters/);
+    assert.throws(() => hosting.sheetFolderOf('Login Users\\Users.txt'), /must end with the workbook name/);
+
+    const dir = fs.mkdtempSync(path.join(TMP, 'setupfiles-'));
+    execFileSync('git', ['init', '-q', dir]);
+    await hosting.save({ website: 'https://files-host.example.com', sheetFolder: 'Team Hub\\Logins\\Users.xlsx' }, { root: dir, verify: false });
+    await assert.rejects(hosting.generateSetupFiles({ root: dir }), /Save a Git repository first/);
+    await hosting.setRepo('https://example.com/o/stratos.git', { root: dir, verify: false });
+    const r = await hosting.generateSetupFiles({ root: dir });
+    assert.deepStrictEqual(r.files.map((f) => f.name), ['Stratos-Setup.cmd', 'Stratos-Apply-Changes.cmd']);
+    for (const f of r.files) {
+      assert.ok(f.text.includes('https://example.com/o/stratos.git'), `${f.name} has the repository`);
+      assert.ok(f.text.includes('https://files-host.example.com'), `${f.name} has the website`);
+      assert.ok(f.text.includes('Team Hub\\Logins\\Users.xlsx'), `${f.name} has the OneDrive path`);
+      assert.ok(!/__(REPO|WEBSITE|SHEET)__/.test(f.text), `${f.name} has nothing left to fill in`);
+      assert.ok(!/(^|[^\r])\n/.test(f.text), `${f.name} uses Windows line endings`);
+    }
+    assert.match(r.files[1].text, /git remote set-url origin/);
+    assert.match(r.files[1].text, /scripts\\apply-settings\.js/);
+    let st = await hosting.status(dir);
+    assert.strictEqual(st.setupFiles.stale, false);
+    assert.strictEqual(st.setupFiles.never, false);
+    await hosting.save({ sheetFolder: 'Team Hub\\Moved\\Users.xlsx' }, { root: dir, verify: false });
+    st = await hosting.status(dir);
+    assert.strictEqual(st.setupFiles.stale, true, 'a new sheet path makes the files out of date');
+    await hosting.generateSetupFiles({ root: dir });
+    st = await hosting.status(dir);
+    assert.strictEqual(st.setupFiles.stale, false);
+    await hosting.save({ signInSheet: 'https://example.sharepoint.com/sites/x/Users.xlsx' }, { root: dir, verify: false });
+    assert.strictEqual((await hosting.status(dir)).setupFiles.stale, true, 'a new sheet link makes the files out of date');
+    assert.ok(require('../server/lib/signins').workbookPaths, 'the saved path is read by the sign-in writer');
+    await hosting.save({ sheetFolder: '', signInSheet: '' }, { root: dir, verify: false });
+    auth.config.origins = before;
+  });
   const tools = require('./selftest-tools');
   await tools.done();
   failures += tools.failures();

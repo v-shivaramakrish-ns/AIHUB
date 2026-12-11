@@ -279,6 +279,81 @@ testAsync('code review: scan, then fix with AI, reject a fix that breaks the bra
   }
 });
 
+// ---------- localization ----------
+{
+  const loc = require('../server/tools/localization');
+  const parsers = require('../server/lib/parsers');
+  const xlsx = require('../server/lib/xlsx');
+  const HEAD = ['Metadata Type', 'API Name', 'Label Type', 'Label', 'Localized Text', 'Full Key (optional)', 'Notes'];
+  const book = (rows) => xlsx.workbook([{ name: 'Localization', columns: HEAD.map((label) => ({ label })), rows }]).toString('base64');
+  const run = (rows, extra, ctx = { parsers }) => loc.generate(ctx, { file: { name: 'in.xlsx', content: book(rows) }, language: 'es', ...extra });
+
+  test('localization: the template is an Excel with the columns and only example rows', () => {
+    const sheets = parsers.parseFile('t.xlsx', loc.templateBuffer()).sheets;
+    assert.deepStrictEqual(sheets.map((s) => s.name), ['Localization', 'Guide']);
+    assert.deepStrictEqual(sheets[0].rows[0], HEAD);
+    const t = loc.readTable(sheets);
+    assert.strictEqual(t.items.length, 0);
+    assert.strictEqual(t.examples, 3);
+  });
+
+  testAsync('localization: the .stf file has the Salesforce header, the language code and one line per translated key', async () => {
+    const r = await run([['CustomField', 'iQuoteCustomSettings__c.ProfileName', 'FieldLabel', 'Profile Name', 'Nombre de perfil', '', ''], ['', '', '', 'Save', 'Guardar', 'CustomLabel.Save', '']]);
+    const lines = r.stf.split('\n');
+    assert.strictEqual(lines[0], '# Use the Source file to translate labels for the first time.');
+    assert.ok(lines.includes('# Language: Spanish') && lines.includes('Language code: es') && lines.includes('Type: Source') && lines.includes('Translation type: Metadata'));
+    assert.ok(lines.includes('# KEY\tLABEL'));
+    assert.ok(lines.includes('CustomField.iQuoteCustomSettings__c.ProfileName.FieldLabel\tNombre de perfil'));
+    assert.ok(lines.includes('CustomLabel.Save\tGuardar'));
+    assert.strictEqual(r.filename, 'Translations-es.stf');
+    assert.strictEqual(r.written, 2);
+    assert.strictEqual(r.review, null, 'nothing to review when every row was translated by hand');
+  });
+
+  testAsync('localization: tabs and line breaks are written as \\t, \\n and \\r, and example rows are skipped', async () => {
+    const r = await run([['CustomLabel', 'Two', '', 'a', 'uno\tdos\nlinea', '', ''], ['CustomLabel', 'Skip', '', 'x', 'y', '', 'Example: ignore']]);
+    assert.ok(r.stf.includes('CustomLabel.Two\tuno\\tdos\\nlinea\n'));
+    assert.strictEqual(loc.esc('a\r\nb'), 'a\\r\\nb');
+    assert.ok(!r.stf.includes('CustomLabel.Skip'));
+    assert.ok(r.warnings.some((w) => /1 example row was skipped/.test(w)));
+    assert.strictEqual(loc.esc('a\tb'), 'a\\tb');
+  });
+
+  testAsync('localization: blank translations are left out, or translated by Cursor and marked for review', async () => {
+    const rows = [['CustomLabel', 'A', '', 'Cancel', '', '', ''], ['CustomLabel', 'B', '', 'Save', 'Guardar', '', '']];
+    const left = await run(rows, { ai: false });
+    assert.strictEqual(left.written, 1);
+    assert.strictEqual(left.left, 1);
+    assert.ok(!left.stf.includes('CustomLabel.A\t'));
+    assert.ok(left.warnings.some((w) => /left out/.test(w)) && left.review);
+    let asked = null;
+    const ai = { ask: async (p) => { asked = p; return { text: 'Sure:\n```json\n[{"i":0,"t":"Cancelar"}]\n```' }; } };
+    const done = await run(rows, { ai: true }, { parsers, ai });
+    assert.ok(done.stf.includes('CustomLabel.A\tCancelar'));
+    assert.ok(/Spanish/.test(asked) && /Cancel/.test(asked) && !/Guardar/.test(asked), 'only the blank rows are sent to Cursor');
+    assert.strictEqual(done.fromAi, 1);
+    assert.strictEqual(done.fromExcel, 1);
+    const sheet = parsers.parseFile('r.xlsx', Buffer.from(done.review.base64, 'base64')).sheets[0].rows;
+    assert.ok(sheet.some((r) => r.includes('Cancelar') && r.includes('Translated by Cursor. Please review.')));
+    const broken = await run(rows, { ai: true }, { parsers, ai: { ask: async () => { throw new Error('Sign in with Cursor'); } } });
+    assert.strictEqual(broken.written, 1, 'when Cursor fails the hand-made translations still come out');
+    assert.ok(broken.warnings.some((w) => /Sign in with Cursor/.test(w)));
+  });
+
+  testAsync('localization: bad input says what is wrong', async () => {
+    await assert.rejects(() => run([['CustomLabel', 'A', '', 'x', 'y', '', '']], { language: '' }), /Choose a language/);
+    await assert.rejects(() => run([['CustomLabel', 'A', '', 'x', 'y', '', '']], { language: 'German!' }), /Choose a language/);
+    await assert.rejects(() => run([['CustomLabel', 'A', '', 'x', 'y', '', 'Example']]), /Only the example rows/);
+    await assert.rejects(() => loc.generate({ parsers }, { language: 'de' }), /Choose the Excel file/);
+    const notExcel = Buffer.from('a,b\n1,2').toString('base64');
+    await assert.rejects(() => loc.generate({ parsers }, { file: { name: 'x.csv', content: notExcel }, language: 'de' }), /Excel/);
+    const odd = await run([['CustomLabel', 'A', '', 'x', 'y', '', ''], ['CustomLabel', 'A', '', 'x', 'z', '', ''], ['', '', '', 'orphan', 'huérfano', '', '']], { language: 'fr_CA' });
+    assert.ok(/Language code: fr_CA/.test(odd.stf) && odd.stf.includes('CustomLabel.A\tz'), 'a duplicate key keeps the last translation');
+    assert.strictEqual(odd.skipped.length, 1);
+    assert.ok(odd.warnings.some((w) => /more than once/.test(w)));
+  });
+}
+
 module.exports = { failures: () => failures, done: () => Promise.all(pending) };
 if (require.main === module) {
   Promise.all(pending).then(() => {

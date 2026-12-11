@@ -118,6 +118,15 @@ const FEATURES = [
     ],
   },
   {
+    id: 'localization', group: 'Code & health', icon: 'type', hue: 'violet', title: 'Localization',
+    what: 'A Salesforce .stf translation file is built from your Excel.',
+    uses: [
+      { kind: 'sf', name: 'Translation file format', note: 'The header, the Source type, the KEY and LABEL columns and the escaping of tabs and line breaks follow the file Salesforce exports from Translation Workbench.' },
+      { kind: 'you', name: 'Your Excel', note: 'The keys and the translations are exactly what you wrote. Stratos does not check a key against your org, so copy keys from a Source file exported from Translation Workbench.' },
+      { kind: 'ai', name: 'Optional translation by Cursor', note: 'Only when you choose it: rows with no translation are sent to Cursor, through your own account. Each one is marked in a review sheet, because machine translations need a human check.', url: L.cursorDocs },
+    ],
+  },
+  {
     id: 'sizing', group: 'Code & health', icon: 'ruler', hue: 'rose', title: 'Effort estimation',
     what: 'Story points are estimated for a set of user stories.',
     uses: [

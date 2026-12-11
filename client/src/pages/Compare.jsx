@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, navigate, readFile, useStored } from '../lib.js';
 import { Button, Card, Dropzone, Icon, OrgSelect } from '../ui.jsx';
+import Reveal from '../components/Reveal.jsx';
 import NeedOrg from '../components/NeedOrg.jsx';
 import CompareResults from '../components/CompareResults.jsx';
 import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
@@ -226,7 +227,7 @@ export default function Compare({ tab = 'orgs' }) {
   const [lastIds, setLastIds] = useStored('hub.lastCompare', {});
   const current = MODES.some((t) => t.id === tab) ? tab : 'orgs';
   useEffect(() => setResult(null), [tab]);
-  const done = (r) => { setResult(r); setLastIds((m) => ({ ...m, [current]: r.id })); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const done = (r) => { setResult(r); setLastIds((m) => ({ ...m, [current]: r.id })); };
   const lastId = lastIds[current];
   return (
     <>
@@ -251,7 +252,7 @@ export default function Compare({ tab = 'orgs' }) {
         ))}
       </div>
       {/* The first two modes work on orgs, so with no org connected the form is hidden. The file diff needs no org. */}
-      {result ? <CompareResults run={result} />
+      {result ? <Reveal watch={result.id}><CompareResults run={result} /></Reveal>
         : current !== 'files' && !connectedOrgs.length ? (orgsLoaded ? <NeedOrg what={current === 'orgs' ? 'Comparing two orgs' : 'Checking a deployment'} /> : <div className="loading-block"><span className="spin" /> <span className="pulse">Loading…</span></div>)
           : current === 'orgs' ? <OrgsCompare onResult={done} /> : current === 'package' ? <PostDeploy onResult={done} /> : <FilesCompare onResult={done} />}
     </>

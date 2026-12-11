@@ -7,6 +7,8 @@
 .content > :is(.card, .grid, .gate-card, .jp, .attn, .kpi, .col, .back-bar, .net-banner, .runbar) + :is(.card, .grid, .gate-card, .jp, .attn, .col) { margin-top: var(--gap); }
 .content > .page-head { margin-bottom: calc(var(--gap) + 6px); }
 .content > .page-head + * { margin-top: 0; }
+/* A result that is scrolled into view stops below the sticky top bar (see components/Reveal.jsx). */
+.reveal { scroll-margin-top: 76px; }
 .card-head { align-items: center; flex-wrap: wrap; row-gap: 10px; }
 .card-head > :first-child { min-width: 0; flex: 1 1 220px; }
 .card-head h3, .card-head h2 { line-height: 1.3; }

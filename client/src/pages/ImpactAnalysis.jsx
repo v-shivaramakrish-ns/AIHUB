@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, fmtDate, navigate, orgFacts, orgLabel, useJob } from '../lib.js';
 import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Facts, Icon, IconTile, Num, OrgSelect, SearchBox, matches, Attention, ReportHero } from '../ui.jsx';
+import Reveal from '../components/Reveal.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 import { IMPACT_HANDOFF } from './XmlGenerator.jsx';
@@ -273,7 +274,7 @@ export default function ImpactAnalysis() {
         </>
       )}
 
-      {run && run.kind === 'impact' && <div className="mt"><ImpactResults run={run} /></div>}
+      {run && run.kind === 'impact' && <Reveal className="mt" watch={run.id}><ImpactResults run={run} /></Reveal>}
     </>
   );
 }

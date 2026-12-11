@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, download, readFile, fmtDate, navigate, orgFacts, orgLabel, useDismiss, useJob } from '../lib.js';
 import { Attention, Button, Card, Donut, DonutLegend, Dropzone, Empty, Facts, Icon, IconTile, Loading, Num, OrgSelect, SearchBox, SharePointMark, Tabs, matches, ReportHero } from '../ui.jsx';
+import Reveal from '../components/Reveal.jsx';
 import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 import Pal from '../components/Pal.jsx';
@@ -37,6 +38,7 @@ function FixPanel({ run, onRun }) {
   const [openFile, setOpenFile] = useState(null);
   const [fq, setFq] = useState('');
   const [fstat, setFstat] = useState('');
+  const [fresh, setFresh] = useState(false);
   const fixes = run.fixes;
   const fixed = fixes ? fixes.files.filter((x) => x.status === 'fixed') : [];
   const filesWithFindings = useMemo(() => new Set(run.rows.filter((r) => r.priority <= maxPriority).map((r) => r.file)).size, [run, maxPriority]);
@@ -49,7 +51,8 @@ function FixPanel({ run, onRun }) {
     if (!job) return undefined;
     if (job.status === 'done' || job.status === 'failed' || job.status === 'cancelled') {
       localStorage.removeItem(FIX_KEY(run.id));
-      if (job.status === 'done') api.get(`/api/runs/${run.id}`).then((r) => { onRun(r); setJob(null); }).catch(() => {});
+      // `fresh` makes the new fixes scroll into view, but only when a fix has just finished, not when an old review is opened.
+      if (job.status === 'done') api.get(`/api/runs/${run.id}`).then((r) => { setFresh(true); onRun(r); setJob(null); }).catch(() => {});
       return undefined;
     }
     const t = setTimeout(() => api.get(`/api/jobs/${job.id}`).then(setJob).catch(() => {}), 2500);
@@ -106,6 +109,7 @@ function FixPanel({ run, onRun }) {
   const deployFiles = fixed.map((x) => ({ path: x.file, content: x.after }));
   const fixList = fixes.files.filter((x) => (!fstat || x.status === fstat) && matches(fq, x.file, (x.changes || []).join(' ')));
   return (
+    <Reveal active={fresh} watch={fixes.at}>
     <Card title={`Fixed code (${fixed.length} of ${fixes.files.length} file(s))`} subtitle={`Fixed ${fmtDate(fixes.at)}. Review old against new before you use it`} actions={<>
       <Button size="sm" icon="download" disabled={!fixed.length} onClick={zip}>Export fixed files (.zip)</Button>
       <DeployToOrg files={deployFiles} label={`Code review fixes (${fixed.length} file(s))`} sourceRunId={run.id} />
@@ -147,6 +151,7 @@ function FixPanel({ run, onRun }) {
         })}
       </div>
     </Card>
+    </Reveal>
   );
 }
 
@@ -516,7 +521,7 @@ export default function PmdScan() {
       </div>
       </>}
 
-      {run && <div className="mt"><PmdResults run={run} /></div>}
+      {run && <Reveal className="mt" watch={run.id}><PmdResults run={run} /></Reveal>}
       {job && job.status === 'done' && job.runId && !run && <Loading text="Opening the results…" />}
     </>
   );

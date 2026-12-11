@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, download, readFile } from '../lib.js';
 import { Badge, Button, Card, Dropzone, Icon, IconTile, SearchBox, matches } from '../ui.jsx';
+import Reveal from '../components/Reveal.jsx';
 import './tools.css';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -96,6 +97,7 @@ export default function Localization() {
   const [ai, setAi] = useState(true);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  const [tplOpen, setTplOpen] = useState(false);
 
   useEffect(() => { api.get('/api/tools/localization/info').then(setInfo).catch((e) => toast(e.message, 'bad')); }, [toast]);
 
@@ -124,18 +126,30 @@ export default function Localization() {
         </div>
       </div>
 
-      <Card title="1. Start from the template" subtitle="One row for each label. The Guide sheet inside the template explains every column."
-        actions={<Button variant="primary" icon="download" onClick={getTemplate}>Download the Excel template</Button>}>
-        {info ? (
-          <div className="table-wrap">
-            <table className="t">
-              <thead><tr><th>Column</th><th>What goes there</th><th>Example</th></tr></thead>
-              <tbody>{info.columns.map((c) => <tr key={c.label}><td><b>{c.label}</b></td><td className="small">{c.what}</td><td className="mono small break">{c.example}</td></tr>)}</tbody>
-            </table>
+      <div className={`card acc ${tplOpen ? 'open' : ''}`}>
+        <div className="card-head acc-head" role="button" tabIndex={0} aria-expanded={tplOpen} aria-controls="loc-template-body"
+          onClick={() => setTplOpen((o) => !o)}
+          onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setTplOpen((o) => !o); } }}>
+          <div className="acc-title">
+            <Icon name={tplOpen ? 'chevDown' : 'chevRight'} size={18} />
+            <div><h3>1. Start from the template</h3><p>{tplOpen ? 'One row for each label. The Guide sheet inside the template explains every column.' : 'Download the Excel, then fill one row for each label. Open this to see what goes in each column.'}</p></div>
           </div>
-        ) : <p className="muted small">Loading...</p>}
-        <p className="small muted" style={{ marginBottom: 0 }}>The key in the file is <span className="mono">Metadata Type.API Name.Label Type</span>, for example <span className="mono">CustomField.iQuoteCustomSettings__c.ProfileName.FieldLabel</span>. If you already have whole keys, put them in <b>Full Key</b> instead.</p>
-      </Card>
+          <div className="row"><Button variant="primary" icon="download" onClick={(e) => { e.stopPropagation(); getTemplate(); }}>Download the Excel template</Button></div>
+        </div>
+        {tplOpen && (
+          <div id="loc-template-body">
+            {info ? (
+              <div className="table-wrap">
+                <table className="t">
+                  <thead><tr><th>Column</th><th>What goes there</th><th>Example</th></tr></thead>
+                  <tbody>{info.columns.map((c) => <tr key={c.label}><td><b>{c.label}</b></td><td className="small">{c.what}</td><td className="mono small break">{c.example}</td></tr>)}</tbody>
+                </table>
+              </div>
+            ) : <p className="muted small">Loading...</p>}
+            <p className="small muted" style={{ marginBottom: 0 }}>The key in the file is <span className="mono">Metadata Type.API Name.Label Type</span>, for example <span className="mono">CustomField.iQuoteCustomSettings__c.ProfileName.FieldLabel</span>. If you already have whole keys, put them in <b>Full Key</b> instead.</p>
+          </div>
+        )}
+      </div>
 
       <Card className="mt" title="2. Your Excel and the language" subtitle="The language code goes into the header of the file">
         <div className="grid g2" style={{ alignItems: 'start' }}>
@@ -175,7 +189,7 @@ export default function Localization() {
         <Button variant="primary" icon="sparkles" loading={busy} disabled={!file || !code} onClick={run}>Create .stf file</Button>
       </div>
 
-      {result && <div className="mt"><Result r={result} /></div>}
+      {result && <Reveal className="mt" watch={result}><Result r={result} /></Reveal>}
     </>
   );
 }

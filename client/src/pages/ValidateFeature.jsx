@@ -3,6 +3,7 @@ import { useApp } from '../store.jsx';
 import { api, downloadUrl, fmtDate, orgFacts, orgLabel, readFile, useJob } from '../lib.js';
 import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Facts, Icon, IconTile, Num, OrgSelect, SearchBox, Tabs, matches, ReportHero } from '../ui.jsx';
 import { Attention } from '../ui.jsx';
+import Reveal from '../components/Reveal.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 
@@ -198,7 +199,7 @@ export default function ValidateFeature() {
         </>
       )}
 
-      {run && run.kind === 'uat' && <div className="mt"><ValidationResults run={run} /></div>}
+      {run && run.kind === 'uat' && <Reveal className="mt" watch={run.id}><ValidationResults run={run} /></Reveal>}
     </>
   );
 }

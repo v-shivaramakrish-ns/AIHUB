@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, fmtDate, orgFacts, orgLabel, useStored } from '../lib.js';
 import { Button, Card, ConnectGate, Donut, Facts, Icon, IconTile, OrgSelect, ScoreRing, StatusPill, ReportHero, DonutLegend } from '../ui.jsx';
+import Reveal from '../components/Reveal.jsx';
 import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
 
 const CAT = { 'Code quality': ['code', 'violet'], Automation: ['zap', 'amber'], Security: ['lock', 'rose'], 'Users & licenses': ['users', 'blue'], 'Limits & storage': ['db', 'teal'], Operations: ['activity', 'green'] };
@@ -102,7 +103,7 @@ export default function OrgHealth() {
         </div>
         <div className="row wrap mt">{Object.entries(CAT).map(([n, [ic, hue]]) => <span key={n} className={`pill hue-${hue}`}><Icon name={ic} size={13} />{n}</span>)}</div>
       </Card>
-      {run && <div className="mt"><HealthResults run={run} /></div>}
+      {run && <Reveal className="mt" watch={run.id}><HealthResults run={run} /></Reveal>}
     </>
   );
 }

@@ -1,4 +1,11 @@
 /* Impact analysis, XML generator, Code review fixes, Deploy to org and Know your org. */
+/* A card that opens and closes: the whole header is the toggle, and its buttons stay usable while it is closed. */
+.acc-head { cursor: pointer; align-items: center; margin-bottom: 0; border-radius: 10px; }
+.acc.open .acc-head { margin-bottom: 16px; }
+.acc-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.acc-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.acc-title > svg { flex: none; color: var(--faint); transition: transform 0.15s; }
+.acc-head:hover .acc-title > svg { color: var(--text); }
 .tool-ta { width: 100%; min-height: 220px; resize: vertical; font-size: 12.5px; line-height: 1.5; tab-size: 4; white-space: pre; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
 .bad-t { color: var(--bad); }

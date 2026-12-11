@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, fmtDate, navigate, orgFacts, orgLabel, readFile, useJob } from '../lib.js';
 import { Button, Card, Dropzone, Empty, Facts, Icon, IconTile, Num, OrgSelect, Tabs, ReportHero, Donut } from '../ui.jsx';
+import Reveal from '../components/Reveal.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 
@@ -182,7 +183,7 @@ export default function Gate() {
         </>
       )}
 
-      {run && run.kind === 'gate' && <div className="mt"><GateResults run={run} /></div>}
+      {run && run.kind === 'gate' && <Reveal className="mt" watch={run.id}><GateResults run={run} /></Reveal>}
     </>
   );
 }

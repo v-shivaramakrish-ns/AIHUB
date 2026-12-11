@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, readFile, fmtDate } from '../lib.js';
 import { Button, Card, Dropzone, Empty, Icon, IconTile, Modal, SearchBox, matches, ReportHero } from '../ui.jsx';
+import Reveal from '../components/Reveal.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 
 const FIB = [1, 2, 3, 5, 8, 13, 21];
@@ -221,7 +222,7 @@ export default function StorySizing() {
         <Button variant="primary" icon="sparkles" loading={busy} disabled={!files.length && !text.trim()} onClick={analyze}>Size stories</Button>
       </div>
 
-      {run && <div className="mt"><SizingResults run={run} /></div>}
+      {run && <Reveal className="mt" watch={run.id}><SizingResults run={run} /></Reveal>}
       {info && <ModelInfo onClose={() => setInfo(false)} />}
     </>
   );

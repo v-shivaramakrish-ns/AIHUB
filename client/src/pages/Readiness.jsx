@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, downloadUrl, navigate, readFile, timeAgo, useDismiss, useStored } from '../lib.js';
 import { Badge, Button, ConnectGate, Dropzone, Empty, Icon, IconTile, Loading, Modal, OrgSelect, Overlay, SharePointMark, ValidationBadge } from '../ui.jsx';
+import Reveal from '../components/Reveal.jsx';
 import ReadinessResults from '../components/ReadinessResults.jsx';
 import { ShowResult } from '../components/ReportActions.jsx';
 
@@ -225,7 +226,6 @@ export default function Readiness() {
       const r = await api.post('/api/validate', { org, cloud, items, inputs, catalogId: catalog.catalogId });
       setRun(r);
       setLastRunId(r.id);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
       toast(e.message, 'bad');
     } finally {
@@ -256,7 +256,7 @@ export default function Readiness() {
       </div>
 
       {run ? (
-        <ReadinessResults run={run} catalog={catalog} live onBack={() => setRun(null)} onRerun={() => execute(run.requested)} rerunning={running} />
+        <Reveal watch={run.id}><ReadinessResults run={run} catalog={catalog} live onBack={() => setRun(null)} onRerun={() => execute(run.requested)} rerunning={running} /></Reveal>
       ) : (
         <>
           <div className="picker">

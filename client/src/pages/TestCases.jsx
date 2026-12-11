@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, downloadUrl, fmtDate, navigate, useJob } from '../lib.js';
 import { Button, Card, Donut, DonutLegend, Empty, IconTile, Loading, Num, OrgSelect, SearchBox, Tabs, ReportHero, Icon } from '../ui.jsx';
+import Reveal from '../components/Reveal.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 
@@ -220,7 +221,7 @@ export default function TestCases() {
         </>
       )}
 
-      {run && run.kind === 'testcases' && <div className="mt"><TestCaseResults run={run} /></div>}
+      {run && run.kind === 'testcases' && <Reveal className="mt" watch={run.id}><TestCaseResults run={run} /></Reveal>}
     </>
   );
 }

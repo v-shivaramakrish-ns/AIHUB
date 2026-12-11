@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, fmtDate, orgLabel, useJob } from '../lib.js';
 import { Attention, Button, Card, Donut, DonutLegend, Empty, Facts, Icon, IconTile, Loading, Num, OrgSelect, ScoreRing, SearchBox, matches, ReportHero } from '../ui.jsx';
+import Reveal from '../components/Reveal.jsx';
 import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 import './tools.css';
@@ -286,7 +287,7 @@ export default function KnowYourOrg() {
         </div>
       )}
       {job && job.status === 'done' && job.runId && !run && <Loading text="Opening the profile…" />}
-      {run && <div className="mt"><OrgProfileResults run={run} /></div>}
+      {run && <Reveal className="mt" watch={run.id}><OrgProfileResults run={run} /></Reveal>}
     </>
   );
 }

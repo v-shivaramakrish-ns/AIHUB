@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, download, navigate } from '../lib.js';
 import { Button, Card, Dropzone, Empty, Icon, IconTile, OrgSelect, SearchBox, Tabs, matches } from '../ui.jsx';
+import Reveal from '../components/Reveal.jsx';
 import './tools.css';
 
 export const IMPACT_HANDOFF = 'stratos.impactXml';
@@ -172,7 +173,7 @@ export default function XmlGenerator() {
         <Button variant="primary" icon={mode === 'xml' ? 'wrench' : 'sparkles'} loading={busy} disabled={!ready} onClick={run}>{mode === 'xml' ? 'Check XML' : 'Generate XML'}</Button>
       </div>
 
-      {result && <div className="mt"><XmlResult r={result} /></div>}
+      {result && <Reveal className="mt" watch={result}><XmlResult r={result} /></Reveal>}
     </>
   );
 }

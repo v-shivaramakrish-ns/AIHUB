@@ -207,7 +207,7 @@ export default function AdminConsole() {
         <nav className="ac-steps" aria-label="Setup levels">
           {LEVELS.map((l, i) => (
             <button key={l.id} type="button" className={`ac-step ${statusOf[l.id]} ${l.id === current.id ? 'on' : ''}`} onClick={() => setLevel(l.id)} aria-current={l.id === current.id ? 'step' : undefined}>
-              <span className="ac-num">{statusOf[l.id] === 'done' ? <Icon name="check" size={13} stroke={2.6} /> : i + 1}</span>
+              <span className="ac-num">{i + 1}</span>
               <span className="grow"><b>{l.title}</b><small>{l.sub}</small></span>
             </button>
           ))}

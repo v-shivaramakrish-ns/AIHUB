@@ -41,13 +41,15 @@ const COLUMNS = [
   { field: 'source', label: 'Label', width: 34, what: 'The text in your org\'s default language. It is not written to the file. It shows what is being translated, and it is what Cursor translates.', example: 'Profile Name' },
   { field: 'target', label: 'Localized Text', width: 34, what: 'The translation, in the language you choose when you localize. Leave it blank to let Cursor translate it, or to leave the row out of the file.', example: 'Nombre de perfil' },
   { field: 'key', label: 'Full Key (optional)', width: 50, what: 'Use this instead of the first three columns when you already have the whole key, for example copied from a Source file exported from Translation Workbench.', example: 'CustomField.iQuoteCustomSettings__c.ProfileName.FieldLabel' },
-  { field: 'notes', label: 'Notes', width: 30, what: 'Not used. A row whose note starts with "Example" is skipped, so the example rows can stay.', example: '' },
+  { field: 'notes', label: 'Notes', width: 30, what: 'Not used for the file. A row whose note starts with "Example" is skipped. The three dummy rows in the template are not skipped: they are there for testing, so delete them before a real run.', example: '' },
 ];
 
+// Dummy rows for trying the tool. They are real rows: they go into the file (the first two are translated into Spanish, the
+// third has no translation so Cursor can be tried). Delete them before a real run.
 const EXAMPLES = [
-  ['CustomField', 'iQuoteCustomSettings__c.ProfileName', 'FieldLabel', 'Profile Name', 'Nombre de perfil', '', 'Example: replace or delete this row'],
-  ['CustomLabel', 'Welcome_Message', '', 'Welcome to our store', 'Bienvenido a nuestra tienda', '', 'Example: a custom label has no label type'],
-  ['', '', '', 'Order Status', '', 'CustomField.Order__c.Status__c.FieldLabel', 'Example: a whole key, and no translation yet'],
+  ['CustomField', 'iQuoteCustomSettings__c.ProfileName', 'FieldLabel', 'Profile Name', 'Nombre de perfil', '', 'Dummy test row: a field label. Delete it before a real run'],
+  ['CustomLabel', 'Welcome_Message', '', 'Welcome to our store', 'Bienvenido a nuestra tienda', '', 'Dummy test row: a custom label has no label type'],
+  ['', '', '', 'Order Status', '', 'CustomField.Order__c.Status__c.FieldLabel', 'Dummy test row: a whole key in Full Key, and no translation yet'],
 ];
 
 const GUIDE_ROWS = [

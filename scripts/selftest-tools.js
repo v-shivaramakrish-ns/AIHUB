@@ -288,13 +288,21 @@ testAsync('code review: scan, then fix with AI, reject a fix that breaks the bra
   const book = (rows) => xlsx.workbook([{ name: 'Localization', columns: HEAD.map((label) => ({ label })), rows }]).toString('base64');
   const run = (rows, extra, ctx = { parsers }) => loc.generate(ctx, { file: { name: 'in.xlsx', content: book(rows) }, language: 'es', ...extra });
 
-  test('localization: the template is an Excel with the columns and only example rows', () => {
+  testAsync('localization: the template has the columns and three dummy rows that work as a test input', async () => {
     const sheets = parsers.parseFile('t.xlsx', loc.templateBuffer()).sheets;
     assert.deepStrictEqual(sheets.map((s) => s.name), ['Localization', 'Guide']);
     assert.deepStrictEqual(sheets[0].rows[0], HEAD);
     const t = loc.readTable(sheets);
-    assert.strictEqual(t.items.length, 0);
-    assert.strictEqual(t.examples, 3);
+    assert.strictEqual(t.items.length, 3);
+    assert.strictEqual(t.examples, 0);
+    const r = await loc.generate({ parsers }, { file: { name: 'template.xlsx', content: loc.templateBuffer().toString('base64') }, language: 'es' });
+    assert.ok(r.stf.includes('CustomField.iQuoteCustomSettings__c.ProfileName.FieldLabel\tNombre de perfil\n'));
+    assert.ok(r.stf.includes('CustomLabel.Welcome_Message\tBienvenido a nuestra tienda\n'));
+    assert.strictEqual(r.written, 2);
+    assert.strictEqual(r.left, 1, 'the third dummy row has no translation');
+    const ai = await loc.generate({ parsers, ai: { ask: async () => ({ text: '[{"i":0,"t":"Estado del pedido"}]' }) } }, { file: { name: 'template.xlsx', content: loc.templateBuffer().toString('base64') }, language: 'es', ai: true });
+    assert.ok(ai.stf.includes('CustomField.Order__c.Status__c.FieldLabel\tEstado del pedido\n'));
+    assert.strictEqual(ai.written, 3);
   });
 
   testAsync('localization: the .stf file has the Salesforce header, the language code and one line per translated key', async () => {

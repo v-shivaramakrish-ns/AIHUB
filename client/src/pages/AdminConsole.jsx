@@ -166,10 +166,8 @@ export default function AdminConsole() {
       </Card>
     ) : (
       <Card title="Admin Console" subtitle="For admins only">
-        {health.loginFlow === false ? (
-          <p className="muted">Stratos is not connected to the users sheet yet, so everyone is a Developer, including you. The login flow has to be set up first, and Stratos needs its address in server/flows.json. After that, mark your row Admin in the sheet, then sign out and sign in again.</p>
-        ) : health.profileSource !== 'sheet' ? (
-          <p className="muted">Stratos could not read your profile from the users sheet when you signed in, so you are a Developer for now. Check that the login flow is running and answers with a profile, then sign out and sign in again.</p>
+        {health.profileSource !== 'sheet' ? (
+          <p className="muted">Stratos could not read your row in the users sheet when you signed in, so you are a Developer for now. It reads the sheet through the login flow (server/flows.json) or from the OneDrive copy of Users.xlsx on this computer. Make sure one of them works, that your row says Admin in the Profile column, then sign out and sign in again.</p>
         ) : (
           <p className="muted">Your profile is {health.profile || 'Developer'}. The Admin Console is only for people marked Admin in the Stratos users sheet. Ask an admin to change your profile, then sign out and sign in again.</p>
         )}
@@ -368,8 +366,8 @@ export default function AdminConsole() {
               <div className="ac-status">
                 <StatusRow label="Your profile" tone={health.profile === 'Admin' ? 'ok' : 'muted'} text={health.profile || 'Developer'}
                   detail={health.profileSource === 'sheet' ? 'Read from the sign-in sheet at your last sign-in.' : 'Not read from the sheet at your last sign-in.'} />
-                <StatusRow label="Who can open this page" tone={health.adminGate ? 'ok' : 'warn'} text={health.adminGate ? 'Admins only' : 'Everyone signed in'}
-                  detail={health.adminGate ? 'People marked Admin in the sign-in sheet.' : 'Start Stratos with STRATOS_ADMIN_GATE=1 to limit this page to Admins.'} />
+                <StatusRow label="Who can open this page" tone="ok" text="Admins only"
+                  detail="Only people whose row in the sign-in sheet says Admin. Everyone else does not see the menu entry." />
               </div>
               <ol className="ac-plain">
                 <li>Everyone who signs in is added to the sheet as <b>Developer</b>.</li>

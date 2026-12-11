@@ -118,8 +118,15 @@ async function openSession(req, res, session) {
   const loginType = how === 'Email' ? 'Email' : 'Cursor';
   const when = signins.stamp();
   const sent = await flows.recordLogin(person, 'Developer', { loginType, when });
+  // When the login flow gave no answer, the OneDrive copy of the sheet on this computer is read for the person's profile.
+  if (sent.source !== 'sheet' && person.email) {
+    const local = signins.profileOf(person.email);
+    if (local) { sent.profile = /^\s*admin/i.test(local.profile) ? 'Admin' : 'Developer'; sent.source = 'sheet'; }
+  }
   const login = session.guest ? { profile: 'Email', source: 'email', configured: sent.configured } : sent;
   if (!session.guest) session.profile = login.profile;
+  // An email sign-in stays a guest, but a row marked Admin in the sheet still opens the Admin Console.
+  else session.sheetProfile = (sent.source === 'sheet' || sent.source === 'remembered') ? sent.profile : '';
   session.profileSource = login.source; // 'sheet', 'remembered', 'email' or 'default'
   session.loginFlow = login.configured; // whether the login flow is set up at all
   // The login flow writes the shared sheet (one writer, no edit access needed by anyone else). The OneDrive copy is only
@@ -170,7 +177,7 @@ route('POST', '/api/auth/logout', async ({ req, res }) => {
 route('GET', '/api/health', async () => {
   const s = store.getSettings();
   const u = ctx.user();
-  return { ok: true, name: 'Stratos', version: pkg.version, node: process.version, hosted: HOSTED, adminConsole: !HOSTED && auth.canUseAdminConsole(u), adminGate: /^(1|true|yes|on)$/i.test(String(process.env.STRATOS_ADMIN_GATE || '').trim()), guest: !!u.guest, profile: u.profile || 'Developer', profileSource: u.profileSource || 'default', loginFlow: !!u.loginFlow, user: u.name, email: u.email, preferences: s.preferences, notifications: s.notifications, aiModel: s.aiModel || ai.DEFAULT_MODEL, tools: Object.keys(tools) };
+  return { ok: true, name: 'Stratos', version: pkg.version, node: process.version, hosted: HOSTED, adminConsole: !HOSTED && auth.canUseAdminConsole(u), guest: !!u.guest, profile: auth.isAdminProfile(u) ? 'Admin' : u.profile || 'Developer', profileSource: u.profileSource || 'default', loginFlow: !!u.loginFlow, user: u.name, email: u.email, preferences: s.preferences, notifications: s.notifications, aiModel: s.aiModel || ai.DEFAULT_MODEL, tools: Object.keys(tools) };
 });
 // ---------- ideas and feedback (everyone's go to data/system/ideas.jsonl so the owner can read them) ----------
 const IDEA_CATEGORIES = ['High Value', 'Good to Have', 'Nice to Have', 'Exploratory Idea'];

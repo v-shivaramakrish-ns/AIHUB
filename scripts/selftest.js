@@ -537,6 +537,9 @@ test('deployment gate converts source format and refuses what it cannot convert'
     assert.strictEqual(rows[1][6], 'Admin');
     assert.strictEqual(rows[2][2], 'shiva@pwc.com');
     assert.strictEqual(rows[2][3], 'Email');
+    // The profile comes straight from the sheet row (used when the login flow gives no answer).
+    assert.strictEqual(signins.profileIn(book, 'Shiva@PwC.com'), 'Admin');
+    assert.strictEqual(signins.profileIn(book, 'someone.else@pwc.com'), '');
     // The assistant says what to do instead of using whatever Cursor sign-in this computer has.
     const st = await ctx.run(g, () => ai.status());
     assert.strictEqual(st.connected, false);
@@ -675,19 +678,18 @@ test('deployment gate converts source format and refuses what it cannot convert'
     assert.strictEqual(auth.publicUser({ id: 'u', profile: 'Admin' }).profile, 'Admin');
     assert.strictEqual(auth.publicUser({ id: 'u' }).profile, 'Developer');
     const refused = (user) => assert.throws(() => ctx.run(user, () => cons.assertAdmin()), (e) => e.status === 403 && /marked Admin/.test(e.message));
-    // By default every signed-in person may open the console, but never someone who is not signed in.
+    // Only people whose row in the users sheet says Admin may open the console. Nobody else, not even without the old switch.
     delete process.env.STRATOS_ADMIN_GATE;
-    ctx.run({ id: 'x', profile: 'Developer' }, () => cons.assertAdmin());
-    ctx.run({ id: 'x', profile: 'Admin' }, () => cons.assertAdmin());
+    refused({ id: 'x', profile: 'Developer' });
+    refused({ id: 'x' });
+    refused({ id: 'x', admin: true }); // the password sign-in is not a profile
+    refused({ id: 'x', guest: true, profile: 'Email' }); // an email sign-in with no Admin row
+    refused({ id: 'x', guest: true, sheetProfile: 'Developer' });
     refused(null);
-    // With STRATOS_ADMIN_GATE=1 only people marked Admin in the users sheet may.
-    process.env.STRATOS_ADMIN_GATE = '1';
-    try {
-      refused({ id: 'x', profile: 'Developer' });
-      refused({ id: 'x', admin: true }); // the password sign-in is not a profile
-      refused(null);
-      ctx.run({ id: 'x', profile: 'Admin' }, () => cons.assertAdmin());
-    } finally { delete process.env.STRATOS_ADMIN_GATE; }
+    ctx.run({ id: 'x', profile: 'Admin' }, () => cons.assertAdmin());
+    ctx.run({ id: 'x', guest: true, profile: 'Email', sheetProfile: 'Admin' }, () => cons.assertAdmin()); // email sign-in, row says Admin
+    assert.strictEqual(auth.canUseAdminConsole({ id: 'x', profile: 'Developer' }), false);
+    assert.strictEqual(auth.canUseAdminConsole({ id: 'x', profile: 'Admin' }), true);
   });
   await atest('automatic updates: a Git copy sees a newer version, keeps hand edits as a patch, and pulls the update', async () => {
     const upd = require('../server/lib/update');

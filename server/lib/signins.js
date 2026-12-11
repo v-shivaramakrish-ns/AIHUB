@@ -177,6 +177,44 @@ function upsertWorkbook(buf, entry) {
   return writeZip(zip.names().map((name) => ({ name, data: name === part ? xml : zip.read(name) })));
 }
 
+/** The Profile cell of the first row with this email ('Admin', 'Developer', ...), or '' when there is none. */
+function profileIn(buf, emailText) {
+  const email = String(emailText || '').trim().toLowerCase();
+  if (!email) return '';
+  const zip = readZip(buf);
+  const xml = zip.text(sheetPart(zip)) || '';
+  const strings = sharedStrings(zip.text('xl/sharedStrings.xml'));
+  const rows = [...xml.matchAll(/<row\b[^>]*\br="(\d+)"[^>]*>[\s\S]*?<\/row>/g)];
+  const header = rows.find((m) => m[1] === '1');
+  if (!header) return '';
+  const cols = new Map();
+  for (const block of cellsIn(header[0])) {
+    const label = cellText(block, strings).trim().toLowerCase();
+    if (label) cols.set(label, block.letter);
+  }
+  const emailCol = cols.get(HEAD.email);
+  const profileCol = cols.get(HEAD.profile);
+  if (!emailCol || !profileCol) return '';
+  for (const row of rows) {
+    if (row[1] === '1') continue;
+    const cells = cellsIn(row[0]);
+    const at = (letter) => { const b = cells.find((c) => c.letter === letter); return b ? cellText(b, strings).trim() : ''; };
+    if (at(emailCol).toLowerCase() === email) return at(profileCol);
+  }
+  return '';
+}
+
+/** The profile the OneDrive copy of the sheet gives this email: { profile, file } or null when it cannot be read. */
+function profileOf(email) {
+  for (const file of workbookPaths()) {
+    try {
+      const profile = profileIn(fs.readFileSync(file), email);
+      if (profile) return { profile, file };
+    } catch { /* the next copy, or no answer */ }
+  }
+  return null;
+}
+
 function workbookPaths() {
   const override = String(process.env.STRATOS_USERS_SHEET || '').trim();
   if (override) return [path.resolve(override)];
@@ -238,4 +276,4 @@ function record(entry = {}) {
   return { saved: saved > 0, files };
 }
 
-module.exports = { record, upsertWorkbook, workbookPaths, relativePaths, stamp, writeFile };
+module.exports = { record, upsertWorkbook, profileIn, profileOf, workbookPaths, relativePaths, stamp, writeFile };

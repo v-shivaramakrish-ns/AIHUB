@@ -134,13 +134,14 @@ const clearCookie = (req) => `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Ag
 /** What the browser may know about a session. Never includes the key. */
 const publicUser = (s) => ({ id: s.id, name: s.name, email: s.email, admin: !!s.admin, guest: !!s.guest, profile: s.guest ? 'Email' : s.profile || 'Developer' });
 /** True only for people the users sheet marks Admin. The password sign-in (`admin`) is a separate thing and does not count. */
-const isAdminProfile = (s) => !!s && s.profile === 'Admin';
+// Someone who signed in with email stays a guest in the app (no AI), but the sheet still has a row for them. When that row
+// says Admin, they count as an Admin for the console (session.sheetProfile, set at sign-in).
+const isAdminProfile = (s) => !!s && (s.guest ? s.sheetProfile : s.profile) === 'Admin';
 /**
- * Whether this person may open the Admin Console. For now every signed-in person may, because the users sheet is not
- * connected yet and nobody can be marked Admin. Set STRATOS_ADMIN_GATE=1 to require the Admin profile again. The console
- * is never offered on a hosted server, whatever this says.
+ * Whether this person may open the Admin Console: only when their row in the users sheet says Admin. Nobody else sees it,
+ * and the password sign-in does not count. The console is never offered on a hosted server, whatever this says.
  */
-const canUseAdminConsole = (s) => !!s && !s.guest && (!truthy(process.env.STRATOS_ADMIN_GATE) || isAdminProfile(s));
+const canUseAdminConsole = (s) => isAdminProfile(s);
 
 // ---------- sign in as a guest (no Cursor) ----------
 /**

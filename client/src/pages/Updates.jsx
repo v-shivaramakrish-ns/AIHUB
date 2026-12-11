@@ -37,6 +37,8 @@ export default function Updates() {
   else if (info.available) hero = { tone: 'new', emoji: '✨', pal: 'codey', title: 'A new version is ready', text: `${n} improvement${n === 1 ? '' : 's'} waiting for you. Install it with one click.` };
   else hero = { tone: 'ok', emoji: '🎉', pal: 'astro', title: "You're on the latest version", text: 'Stratos is up to date. There is nothing to install right now.' };
   const checkedAt = info ? (checkedNow || mountedAt) : null;
+  // While GitHub is being asked, a spinner shows in place of the emoji so it is clear the check is running.
+  const busy = !info || checking;
 
   return (
     <>
@@ -50,7 +52,7 @@ export default function Updates() {
 
       <section className={`upd-status ${hero.tone}`} aria-live="polite">
         <div className="upd-status-main">
-          <div className="upd-emoji" aria-hidden="true">{hero.emoji}</div>
+          <div className="upd-emoji" aria-hidden="true">{busy ? <span className="upd-spin" /> : hero.emoji}</div>
           <h2>{hero.title}</h2>
           <p>{hero.text}</p>
           {info?.supported && info?.checked && (

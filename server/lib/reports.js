@@ -11,90 +11,69 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
 // ---------- effort saved ----------
 // "Without Stratos" is what a developer realistically spends doing the same work today with Cursor / AI chat and the
-// Salesforce Setup pages: open the item, ask the AI or look it up, read the answer, check it, write it down.
-// Each kind has a typical range in minutes per item plus a fixed overhead (set-up, reading the story, the write-up).
-// Nobody reviews item number 400 as carefully as item number 4: after the first `knee` items the rest go at `tail` of
-// the per-item time (batched prompts, same patterns). One piece of work is also capped at one working day, because a
-// bigger job is split between people and nobody sits through 80 hours of it.
+// Salesforce Setup pages. The minutes per item are not set here: effort.js asks Cursor how long each kind of work takes
+// (and falls back to built-in values until it has answered). Nobody reviews item number 400 as carefully as item
+// number 4, so after the first `knee` items the rest go at `tail` of the per-item time. One piece of work is also capped
+// at one working day, because a bigger job is split between people and nobody sits through 80 hours of it.
 // "With Stratos" = measured run time + the time a person still spends reading the result (review).
 // Only work Stratos automates is counted (manual readiness items are not).
 const WORKDAY_MIN = 480;
+const effort = require('./effort');
 const taper = (n, knee, tail) => Math.min(n, knee) + Math.max(0, n - knee) * tail;
+// Low and high minutes for `n` items: fixed time plus the per-item time, with the items after the knee going faster.
 const lin = (n, [a, b], [c, d] = [0, 0], knee = Infinity, tail = 1) => { const m = taper(n, knee, tail); return [c + m * a, d + m * b]; };
 const capped = (x, max) => Math.min(max, x);
+const sum = ([a, b], [c, d]) => [a + c, b + d];
+const rng = ([a, b]) => (a === b ? `${a}` : `${a}-${b}`);
+/** The time for `n` items of this kind, from the numbers Cursor gave (or the built-in ones), and the words that explain them. */
+function manual(kind, n, diffs = 0) {
+  const p = effort.params(kind);
+  const main = lin(n, p.per, p.fixed, p.knee, p.tail);
+  const extra = p.perDiff && diffs ? lin(diffs, p.perDiff, [0, 0], 40, p.tail) : [0, 0];
+  const basis = `${n} ${p.unit}${n === 1 ? '' : 's'}: ${rng(p.per)} min each (the first ${p.knee}, then about ${Math.round(p.tail * 100)}% of that) + ${rng(p.fixed)} min set-up and write-up${p.perDiff && diffs ? `, plus ${rng(p.perDiff)} min to read each of ${diffs} difference(s)` : ''}${p.fromCursor ? '. Times estimated by Cursor.' : ''}`;
+  return { range: sum(main, extra), basis };
+}
 const MANUAL = {
   readiness: (s) => {
     const n = s.evaluable ?? Math.max(0, (s.total || 0) - (s.manual || 0));
-    return { range: lin(n, [1.5, 4], [10, 20], 40, 0.3), review: 2 + capped(((s.notReady || 0) + (s.blocked || 0) + (s.review || 0)) * 0.3, 30), basis: `${n} automated check(s): 1.5-4 min each to look up in Setup (the first 40, then faster) + 10-20 min write-up` };
+    return { ...manual('readiness', n), review: 2 + capped(((s.notReady || 0) + (s.blocked || 0) + (s.review || 0)) * 0.3, 30) };
   },
   health: (s, r) => {
     const n = (r.items || []).length || s.total || 19;
-    return { range: lin(n, [2, 5], [10, 20], 25, 0.3), review: 2 + capped(((s.fail || 0) + (s.warn || 0)) * 1, 20), basis: `${n} health check(s): 2-5 min each to look up in Setup + 10-20 min write-up` };
+    return { ...manual('health', n), review: 2 + capped(((s.fail || 0) + (s.warn || 0)) * 1, 20) };
   },
-  pmd: (s) => {
-    const n = s.filesScanned || 0;
-    return { range: lin(n, [1, 2.5], [5, 10], 25, 0.25), review: 2 + capped((s.total || 0) * 0.1, 30), basis: `${n} file(s) reviewed with Cursor / AI chat: 1-2.5 min each (open, prompt, read, check) for the first 25, then batched at a quarter of that + 5-10 min set-up` };
-  },
+  pmd: (s) => ({ ...manual('pmd', s.filesScanned || 0), review: 2 + capped((s.total || 0) * 0.1, 30) }),
   sizing: (s) => {
     const n = s.count || s.total || 0;
-    return { range: lin(n, [2, 5], [0, 0], 10, 0.5), review: 1 + n * 0.5, basis: `${n} stor(ies): 2-5 min each with AI help to read, size and justify` };
+    return { ...manual('sizing', n), review: 1 + n * 0.5 };
   },
   'compare-orgs': (s) => {
-    const n = s.total || 0;
-    const d = s.same != null ? (s.same || 0) + (s.different || 0) : 0;
     const diffs = (s.onlySource || 0) + (s.onlyTarget || 0) + (s.different || 0) + (s.missingBoth || 0);
-    const [lo, hi] = lin(n, [0.05, 0.15], [15, 30], 300, 0.3);
-    const [dl, dh] = lin(d, [0.1, 0.3], [0, 0], 100, 0.3);
-    const [rl, rh] = lin(s.different || 0, [0.5, 1.5], [0, 0], 40, 0.3);
-    return { range: [lo + dl + rl, hi + dh + rh], review: 2 + capped(diffs * 0.3, 60), basis: `${n} component(s) listed in both orgs (15-30 min set-up + a few seconds each)${d ? `, ${d} compared by content with a diff tool, and 0.5-1.5 min to read each difference` : ''}` };
+    return { ...manual('compare-orgs', s.total || 0, s.different || 0), review: 2 + capped(diffs * 0.3, 60) };
   },
-  'compare-package': (s) => {
-    const n = s.total || 0;
-    return { range: lin(n, [0.3, 0.8], [10, 15], 100, 0.3), review: 1 + capped(((s.missing || 0) + (s.errors || 0)) * 0.3, 20), basis: `${n} package member(s) looked up in Setup: 20-50 s each (the first 100, then faster) + 10-15 min` };
-  },
-  'pd-steps': (s) => {
-    const n = s.total || 0;
-    return { range: lin(n, [2, 5], [10, 20], 20, 0.4), review: 2 + capped(((s.failed || 0) + (s.needsManual || 0)) * 0.6, 40), basis: `${n} post-deployment step(s) checked in Setup: 2-5 min each + 10-20 min write-up` };
-  },
+  'compare-package': (s) => ({ ...manual('compare-package', s.total || 0), review: 1 + capped(((s.missing || 0) + (s.errors || 0)) * 0.3, 20) }),
+  'pd-steps': (s) => ({ ...manual('pd-steps', s.total || 0), review: 2 + capped(((s.failed || 0) + (s.needsManual || 0)) * 0.6, 40) }),
   'compare-files': (s) => {
-    const n = s.total || 0;
     const ch = s.changed || 0;
-    const [lo, hi] = lin(n, [0.03, 0.1], [5, 10], 300, 0.3);
-    const [cl, chh] = lin(ch, [0.5, 1.5], [0, 0], 40, 0.3);
-    return { range: [lo + cl, hi + chh], review: 1 + capped((ch + (s.onlyA || 0) + (s.onlyB || 0)) * 0.1, 20), basis: `${n} entr(ies) compared with a diff tool: 2-6 s each + 5-10 min${ch ? `, plus 0.5-1.5 min to read each of ${ch} changed file(s)` : ''}` };
+    return { ...manual('compare-files', s.total || 0, ch), review: 1 + capped((ch + (s.onlyA || 0) + (s.onlyB || 0)) * 0.1, 20) };
   },
-  deploy: (s) => {
-    const n = s.deployed || 0;
-    return { range: lin(n, [2, 6], [5, 10], 20, 0.4), review: 2 + (s.total || 0) * 0.3, basis: `${n} change(s) applied in Setup: 2-6 min each + 5-10 min` };
-  },
-  gate: (s) => {
-    const n = s.components || 0;
-    return { range: lin(n, [0.2, 0.5], [25, 45], 200, 0.3), review: 3 + capped((s.testsFailed || 0) + (s.componentErrors || 0), 30), basis: `Validate, scan and run tests for ${n} component(s): 25-45 min of set-up and waiting + 12-30 s per component` };
-  },
+  deploy: (s) => ({ ...manual('deploy', s.deployed || 0), review: 2 + (s.total || 0) * 0.3 }),
+  gate: (s) => ({ ...manual('gate', s.components || 0), review: 3 + capped((s.testsFailed || 0) + (s.componentErrors || 0), 30) }),
   testcases: (s) => {
     const n = s.total || 0;
-    return { range: lin(n, [3, 6], [10, 15], 15, 0.5), review: 2 + n * 0.5, basis: `${n} test case(s) drafted with Cursor / AI chat and edited: 3-6 min each + 10-15 min reading the story` };
+    return { ...manual('testcases', n), review: 2 + n * 0.5 };
   },
-  uat: (s) => {
-    const n = s.total || 0;
-    return { range: lin(n, [4, 10], [10, 15], 20, 0.5), review: 3 + capped(((s.failed || 0) + (s.blocked || 0)) * 1, 40), basis: `${n} test case(s) checked in the org: 4-10 min each + 10-15 min write-up` };
-  },
+  uat: (s) => ({ ...manual('uat', s.total || 0), review: 3 + capped(((s.failed || 0) + (s.blocked || 0)) * 1, 40) }),
 };
 const UNTIMED_RUN_MIN = 1;
-const SAVINGS_BASIS = {
-  readiness: 'Without Stratos: 1.5-4 min per automated check looked up in Setup + 10-20 min write-up. Manual items are not counted.',
-  health: 'Without Stratos: 2-5 min per health check in Setup + 10-20 min write-up.',
-  pmd: 'Without Stratos, with Cursor / AI chat: 1-2.5 min per file (first 25, then batched) + 5-10 min set-up.',
-  sizing: 'Without Stratos, with AI help: 2-5 min per story to read, size and justify.',
-  'compare-orgs': 'Without Stratos: 15-30 min set-up + a few seconds per component, a diff tool for content, 0.5-1.5 min per difference read.',
-  'compare-package': 'Without Stratos: 20-50 s per package member in Setup + 10-15 min.',
-  'pd-steps': 'Without Stratos: 2-5 min per post-deployment step checked in Setup + 10-20 min write-up.',
-  'compare-files': 'Without Stratos: a diff tool, 2-6 s per entry + 5-10 min, 0.5-1.5 min per changed file read.',
-  deploy: 'Without Stratos: 2-6 min per change applied in Setup + 5-10 min.',
-  gate: 'Without Stratos: 25-45 min of set-up and waiting to validate, scan and run tests + 12-30 s per component.',
-  testcases: 'Without Stratos, with Cursor / AI chat: 3-6 min per test case + 10-15 min reading the story.',
-  uat: 'Without Stratos: 4-10 min per test case checked in the org + 10-15 min write-up.',
-};
+/** One line per kind for the Usage page, built from the same numbers. */
+const SAVINGS_BASIS = new Proxy({}, {
+  get: (_, kind) => {
+    const p = typeof kind === 'string' ? effort.params(kind) : null;
+    if (!p) return undefined;
+    return `Without Stratos: ${rng(p.per)} min per ${p.unit} + ${rng(p.fixed)} min set-up and write-up${p.perDiff ? `, ${rng(p.perDiff)} min per difference read` : ''}.${p.fromCursor ? ' Times estimated by Cursor.' : ''}`;
+  },
+});
 const SAVINGS_NOTE = 'Estimates for one piece of work, capped at one working day (8 h). After the first items the rest go faster, as they do for a person.';
 
 function savingsOf(run) {

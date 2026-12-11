@@ -507,6 +507,38 @@ test('deployment gate converts source format and refuses what it cannot convert'
 (async () => {
   const atest = async (name, fn) => { try { await fn(); console.log(`  ok   ${name}`); } catch (e) { failures++; console.log(`  FAIL ${name}\n       ${e.message}`); } };
 
+  await atest('effort times come from Cursor, with built-in values as the fallback', async () => {
+    const effort = require('../server/lib/effort');
+    const ai = require('../server/lib/ai');
+    const { savingsOf } = require('../server/lib/reports');
+    const run = { kind: 'readiness', summary: { total: 20, review: 2 }, durationMs: 60000 };
+    assert.strictEqual(effort.info().source, 'defaults');
+    assert.strictEqual(effort.params('readiness').fromCursor, false);
+    const before = savingsOf(run);
+    assert(before.manualMin[1] <= 480, 'one piece of work is capped at a working day');
+    // unusable values are dropped, valid ones kept
+    const clean = effort.sanitize({ readiness: { perItem: [3, 6], fixed: [10, 20], knee: 40, tail: 0.3, note: 'x' }, health: { perItem: [999, 1] }, nonsense: { perItem: [1, 2] } });
+    assert(clean.readiness && !clean.health && !clean.nonsense);
+    // a nonsense answer is refused and the defaults stay
+    const realAsk = ai.ask;
+    try {
+      ai.ask = async () => ({ text: 'I cannot help with that', model: 'm' });
+      await assert.rejects(() => effort.calibrate(), /usable numbers/);
+      assert.strictEqual(effort.info().source, 'defaults');
+      await effort.ensureCalibrated(); // tried a moment ago: stays quiet and never throws
+      // a good answer is saved and used
+      ai.ask = async () => ({ text: 'Here you go:\n```json\n' + JSON.stringify({ readiness: { perItem: [6, 12], fixed: [20, 30], knee: 40, tail: 0.3, note: 'slow checks' } }) + '\n```', model: 'test-model' });
+      const info = await effort.calibrate();
+      assert.strictEqual(info.source, 'cursor');
+      assert.strictEqual(info.model, 'test-model');
+      assert.strictEqual(effort.params('readiness').fromCursor, true);
+      assert.deepStrictEqual(effort.params('readiness').per, [6, 12]);
+      const after = savingsOf(run);
+      assert(after.manualMin[0] > before.manualMin[0], 'Cursor said it takes longer, so the saving grows');
+      assert(/Cursor/.test(after.basis || ''), 'basis says Cursor estimated it');
+    } finally { ai.ask = realAsk; }
+  });
+
   await atest('email sign-in: company address, own workspace, no AI, no admin console', async () => {
     const auth = require('../server/lib/auth');
     const ai = require('../server/lib/ai');

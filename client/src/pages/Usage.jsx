@@ -66,7 +66,15 @@ export default function Usage() {
   const [usage, setUsage] = useState(null);
   const [range, setRange] = useState(30);
   const [metric, setMetric] = useState('runs');
-  useEffect(() => { api.get('/api/usage').then(setUsage).catch((e) => toast(e.message, 'bad')); }, [toast]);
+  const [asking, setAsking] = useState(false);
+  const load = () => api.get('/api/usage').then(setUsage).catch((e) => toast(e.message, 'bad'));
+  useEffect(() => { load(); }, [toast]); // eslint-disable-line react-hooks/exhaustive-deps
+  const askCursor = async () => {
+    setAsking(true);
+    try { await api.post('/api/effort/calibrate', {}); await load(); toast('Cursor updated the time estimates', 'ok'); }
+    catch (e) { toast(e.message, 'bad'); }
+    setAsking(false);
+  };
 
   const series = useMemo(() => (usage ? days(range).map((d) => ({ d, runs: 0, apiCalls: 0, aiTokens: 0, aiChats: 0, ...(usage.daily[dayKey(d)] || {}) })) : []), [usage, range]);
   const inRange = useMemo(() => {
@@ -178,7 +186,13 @@ export default function Usage() {
       )}
 
       {usage.savings && usage.savings.byKind.length > 0 && (
-        <Card className="mt" title="Effort saved by activity" subtitle="Approximate: what a developer with Cursor and Setup would spend on the same work, compared with the time Stratos took plus a short review. One piece of work is capped at a working day.">
+        <Card className="mt" title="Effort saved by activity" subtitle="Approximate: what a developer with Cursor and Setup would spend on the same work, compared with the time Stratos took plus a short review. One piece of work is capped at a working day."
+          actions={<button className="btn sm" disabled={asking} onClick={askCursor}><Icon name="refresh" size={14} />{asking ? 'Asking Cursor...' : 'Ask Cursor again'}</button>}>
+          <p className="small muted" style={{ marginTop: 0 }}>
+            {usage.effort && usage.effort.source === 'cursor'
+              ? `The "without Stratos" times were estimated by Cursor${usage.effort.model ? ` (${usage.effort.model})` : ''} on ${fmtDate(usage.effort.at)}.`
+              : `These "without Stratos" times are built-in estimates. Cursor has not been asked yet${usage.effort && usage.effort.error ? ` (${usage.effort.error})` : ''}. Use "Ask Cursor again" while signed in with Cursor.`}
+          </p>
           <div className="grid g4">
             {usage.savings.byKind.map((k) => (
               <div key={k.kind} className={`stat hue-${ACTIVITY_HUE[k.kind] || 'blue'}`} style={{ alignItems: 'center', textAlign: 'center' }}>

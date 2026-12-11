@@ -20,6 +20,7 @@ const signins = require('./lib/signins');
 const precheck = require('./lib/precheck');
 const parsers = require('./lib/parsers');
 const reports = require('./lib/reports');
+const effort = require('./lib/effort');
 const { connections, warm } = require('./lib/connections');
 const { insights } = require('./lib/insights');
 const { parseFile } = parsers;
@@ -133,6 +134,8 @@ async function openSession(req, res, session) {
   // a fallback for when the flow is not set up or did not answer, so a sign-in is never written twice.
   if (!sent.sent) signins.record({ name: session.name, email: session.email, loginType, when, profile: session.guest ? 'Developer' : session.profile });
   ctx.run(session, () => store.log('signed-in', { via: how.toLowerCase(), email: session.email || null, profile: session.profile, profileFrom: login.source, terms: session.terms || null }));
+  // The "without Stratos" times behind Effort saved come from Cursor; asked once in the background after a Cursor sign-in.
+  if (!session.guest && !session.admin) ctx.run(session, () => effort.ensureCalibrated());
   // A website on another address cannot keep this server's cookie, so it is given the session to send as a bearer token.
   if (auth.corsOrigin(req)) return { ...publicInfo(), signedIn: true, user: auth.publicUser(session), token: session.sid };
   res.setHeader('Set-Cookie', auth.cookieFor(req, session.sid));
@@ -358,6 +361,7 @@ route('GET', '/api/usage', async () => {
   const savings = { manualMin: manualTotal, autoMin: autoTotal, savedMin: kinds.reduce((n, k) => n + k.savedMin, 0), pct: manualTotal ? Math.max(0, Math.min(99, Math.round((1 - autoTotal / manualTotal) * 100))) : 0, byKind: kinds.sort((a, b) => b.savedMin - a.savedMin) };
   return {
     savings,
+    effort: effort.info(),
     cursor: { ...cursorPlan(), override: s.cursorPlan || null, email: ctx.user() ? ctx.user().email : null },
     totals: { runs: runs.length, apiCalls: runs.reduce((n, r) => n + (r.apiCalls || 0), 0), aiTokens: aiLog.reduce((n, e) => n + tokens(e), 0), aiChats: aiLog.length },
     month: { runs: month.length, apiCalls: month.reduce((n, r) => n + (r.apiCalls || 0), 0), aiTokens: aiMonth.reduce((n, e) => n + tokens(e), 0), aiChats: aiMonth.length },
@@ -367,6 +371,12 @@ route('GET', '/api/usage', async () => {
       summary: r.summary && { score: r.summary.score, total: r.summary.total ?? r.summary.count, ready: r.summary.ready, notReady: r.summary.notReady, blocked: r.summary.blocked, review: r.summary.review, manual: r.summary.manual, gate: r.summary.gate, totalPoints: r.summary.totalPoints, fail: r.summary.fail, warn: r.summary.warn, deployed: r.summary.deployed, failed: r.summary.failed, onlySource: r.summary.onlySource, onlyTarget: r.summary.onlyTarget, missingBoth: r.summary.missingBoth, evaluable: r.summary.evaluable, different: r.summary.different, mismatches: r.summary.mismatches, errors: r.summary.errors },
       savings: reports.savingsOf(r) })),
   };
+});
+// Asks Cursor again how long each activity takes by hand. Needs a Cursor sign-in (it uses the person's own account).
+route('POST', '/api/effort/calibrate', async ({ body }) => {
+  const u = ctx.user();
+  if (!u || u.guest) { const e = new Error('Sign in with Cursor to ask Cursor for these times.'); e.status = 400; throw e; }
+  return { effort: await effort.calibrate({ model: body && body.model }) };
 });
 const PREF_VALUES = { theme: ['light', 'dark', 'dim', 'system'], accent: ['blue', 'violet', 'teal', 'green', 'amber', 'rose'], density: ['comfortable', 'compact'], fontSize: ['small', 'default', 'large'] };
 route('POST', '/api/settings', async ({ body }) => {

@@ -5,6 +5,7 @@ import { Icon, Logo } from '../ui.jsx';
 import { CursorMark } from './Brand.jsx';
 import Pal from './Pal.jsx';
 import TermsDialog from './TermsDialog.jsx';
+import EmailDialog from './EmailDialog.jsx';
 import './signin.css';
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -267,6 +268,7 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
   const [popupBlocked, setPopupBlocked] = useState(false);
   const [terms, setTerms] = useState(null); // 'cursor' or 'email' while the terms popup is open
   const [guestEmail, setGuestEmail] = useState('');
+  const [askEmail, setAskEmail] = useState(false); // the popup that asks for the company email
   const [mode, setMode] = useState('cursor'); // which way is being signed in
   const [acting, setActing] = useState('');
   const [actMsg, setActMsg] = useState({});
@@ -527,11 +529,7 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
                           {guestReady && (
                             <>
                               <div className="su-or"><span>or</span></div>
-                              <label className="su-guest-email">
-                                <span>Company email</span>
-                                <input type="email" autoComplete="email" placeholder={`you@${emailDomains[0]}`} value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} />
-                              </label>
-                              <motion.button type="button" className="su-btn alt" onClick={() => setTerms('email')} disabled={!guestEmailOk} title={guestEmailOk ? undefined : `Use an @${emailDomains[0]} address`} whileTap={{ scale: 0.985 }}>
+                              <motion.button type="button" className="su-btn alt" onClick={() => setAskEmail(true)} whileTap={{ scale: 0.985 }}>
                                 <Icon name="user" size={17} />
                                 <span>Sign in with email</span>
                               </motion.button>
@@ -608,7 +606,8 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
           </AnimatePresence>
         </motion.div>
         <AnimatePresence>
-          {terms && <TermsDialog key={terms} mode={terms} onCancel={() => setTerms(null)} onAccept={() => { const m = terms; setTerms(null); if (m === 'email') startGuest(); else start(); }} />}
+          {askEmail && <EmailDialog key="email" value={guestEmail} onChange={setGuestEmail} domains={emailDomains} ok={guestEmailOk} onCancel={() => setAskEmail(false)} onContinue={() => { setAskEmail(false); setTerms('email'); }} />}
+          {terms && <TermsDialog key={terms} mode={terms} onCancel={() => { if (terms === 'email') setAskEmail(true); setTerms(null); }} onAccept={() => { const m = terms; setTerms(null); if (m === 'email') startGuest(); else start(); }} />}
         </AnimatePresence>
       </motion.div>
     </MotionConfig>

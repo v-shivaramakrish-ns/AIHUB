@@ -460,9 +460,18 @@ export const IconTile = ({ icon, hue = 'blue', size = 40, iconSize }) => (
 );
 
 export function OrgSelect({ value, onChange, label = 'Target org', exclude }) {
-  const { connectedOrgs, orgsLoading, refreshOrgs } = useApp();
+  const { connectedOrgs, orgsLoading, orgsLoaded, refreshOrgs } = useApp();
   const ok = (o) => /^connected$/i.test(o.status);
   const list = connectedOrgs.filter((o) => o.username !== exclude).sort((a, b) => ok(b) - ok(a) || orgLabel(a).localeCompare(orgLabel(b)));
+  // Nothing connected at all: no empty dropdown, just a way to connect one.
+  if (orgsLoaded && !orgsLoading && !connectedOrgs.length) {
+    return (
+      <div className="field" style={{ minWidth: 260 }}>
+        {label && <label>{label}</label>}
+        <div className="need-inline"><span className="grow">No org connected yet.</span><a className="btn primary sm" href="#/orgs"><Icon name="link" size={14} />Connect an org</a></div>
+      </div>
+    );
+  }
   return (
     <div className="field" style={{ minWidth: 260 }}>
       {label && <label>{label}</label>}

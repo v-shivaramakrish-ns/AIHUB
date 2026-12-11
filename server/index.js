@@ -398,25 +398,59 @@ route('GET', '/api/orgs/:org/ping', async ({ params }) => {
 route('POST', '/api/orgs/login', async ({ body }) => {
   if (HOSTED) throw Object.assign(new Error('Orgs cannot be logged in from the browser on a hosted server. Ask the administrator to run sf org login web on the server, then connect the org here.'), { status: 400 });
   const who = ctx.user();
-  if (who && who.guest) {
-    // A guest is not asked for a name. Stratos remembers which orgs were already on this computer, and when the login
-    // finishes the org that is new is connected for this guest only. Other people's logins are never connected.
-    const before = (await sf.listOrgs(true)).map((o) => o.username);
-    const s = store.getSettings();
-    const now = Date.now();
-    const pendingLogins = (s.pendingLogins || []).filter((p) => now - p.at < GUEST_LOGIN_MS);
-    store.saveSettings({ pendingLogins: [...pendingLogins, { before, at: now }] });
-    sf.startLogin({ instanceUrl: body.instanceUrl });
-    store.log('login-started', { guest: true, instanceUrl: body.instanceUrl });
-    return { started: true };
+  const instanceUrl = loginUrlOf(body.instanceUrl);
+  // No alias is asked for. Stratos prepares the Salesforce authorization link, the person opens it in their browser,
+  // signs in and allows access, and the org that comes back is connected to their workspace straight away.
+  let state;
+  try {
+    state = await sf.beginWebLogin({
+      instanceUrl,
+      owner: who && who.id,
+      onSaved: (info) => ctx.run(who, () => {
+        const username = info.getUsername();
+        const s = store.getSettings();
+        store.saveSettings({ connectedOrgs: [...new Set([...s.connectedOrgs, username])] });
+        store.log('org-connected', { org: username, via: 'browser' });
+      }),
+    });
+  } catch (e) {
+    if (e.code) return { started: false, fallback: true, error: e.message };
+    throw e;
   }
-  sf.startLogin({ alias: body.alias, instanceUrl: body.instanceUrl });
-  if (body.alias) {
-    const s = store.getSettings();
-    store.saveSettings({ pendingAliases: [...new Set([...s.pendingAliases, body.alias])] });
+  store.log('login-started', { instanceUrl, via: 'browser' });
+  return { started: true, id: state.id, url: state.url };
+});
+/** Only Salesforce's own login addresses are accepted, so the link Stratos hands out always leads to Salesforce. */
+function loginUrlOf(raw) {
+  const text = String(raw || '').trim() || 'https://test.salesforce.com';
+  let u;
+  try { u = new URL(text); } catch { throw Object.assign(new Error('Enter the full address, for example https://yourcompany.my.salesforce.com'), { status: 400 }); }
+  if (u.protocol !== 'https:' || u.username || u.password || !/(^|\.)(salesforce\.com|force\.com|salesforce-setup\.com)$/i.test(u.hostname)) {
+    throw Object.assign(new Error('That is not a Salesforce login address. Use login.salesforce.com, test.salesforce.com or your My Domain (…my.salesforce.com).'), { status: 400 });
   }
-  store.log('login-started', { alias: body.alias, instanceUrl: body.instanceUrl });
-  return { started: true };
+  return u.origin;
+}
+route('GET', '/api/orgs/login/:id', async ({ params }) => sf.webLoginState(params.id, (ctx.user() || {}).id) || { status: 'unknown' });
+route('DELETE', '/api/orgs/login', async () => { sf.stopWebLogin(); return { stopped: true }; });
+// For a computer where the browser login cannot listen on port 1717 (or the CLI is too old): a small script that runs the
+// CLI's own login in a window the person can see, and Stratos connects the org that appears when it finishes.
+route('GET', '/api/orgs/login-script', async ({ query }) => {
+  if (HOSTED) throw Object.assign(new Error('Orgs cannot be logged in from the browser on a hosted server.'), { status: 400 });
+  const instanceUrl = loginUrlOf(query.get('url') || (query.get('env') === 'production' ? 'https://login.salesforce.com' : 'https://test.salesforce.com'));
+  const before = (await sf.listOrgs(true)).map((o) => o.username);
+  const s = store.getSettings();
+  const now = Date.now();
+  store.saveSettings({ pendingLogins: [...(s.pendingLogins || []).filter((p) => now - p.at < GUEST_LOGIN_MS), { before, at: now }] });
+  store.log('login-script-downloaded', { instanceUrl });
+  const lines = [
+    '@echo off', 'title Connect a Salesforce org to Stratos', 'echo.',
+    'echo   Connect a Salesforce org to Stratos', 'echo   ------------------------------------',
+    'echo   1. Your browser opens the Salesforce login page.', 'echo   2. Log in, then click Allow.',
+    'echo   3. When the page says Authentication Successful, come back to Stratos.', 'echo      The org is connected for you. If it is not there yet, press Refresh on Connected orgs.', 'echo.',
+    'where sf >nul 2>nul', 'if errorlevel 1 (', '  echo   The Salesforce CLI is not installed on this computer.', '  echo   Install it from https://developer.salesforce.com/tools/salesforcecli and run this file again.', '  pause', '  exit /b 1', ')',
+    `call sf org login web --instance-url ${instanceUrl}`, 'echo.', 'echo   Finished. You can close this window and go back to Stratos.', 'pause', '',
+  ];
+  return new FileResponse(Buffer.from(lines.join('\r\n'), 'utf8'), 'application/octet-stream', 'Connect-Salesforce-Org.cmd');
 });
 route('POST', '/api/validate', async ({ body }) => {
   if (!body.org || !body.cloud || !Array.isArray(body.items) || !body.items.length) throw Object.assign(new Error('org, cloud and items are required'), { status: 400 });

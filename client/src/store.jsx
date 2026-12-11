@@ -33,6 +33,7 @@ export function AppProvider({ auth, children }) {
   const [sidebarOpen, setSidebarOpen] = useStored('hub.sidebar', true);
   const [orgs, setOrgs] = useState([]);
   const [orgsLoading, setOrgsLoading] = useState(false);
+  const [orgsLoaded, setOrgsLoaded] = useState(false); // true once the org list has been read at least once
   const [orgsError, setOrgsError] = useState(null);
   const [toasts, setToasts] = useState([]);
   const [handoff, setHandoff] = useState(null);
@@ -111,6 +112,7 @@ export function AppProvider({ auth, children }) {
       setOrgsError(e.message);
     } finally {
       setOrgsLoading(false);
+      setOrgsLoaded(true);
     }
   }, []);
 
@@ -167,12 +169,12 @@ export function AppProvider({ auth, children }) {
   const unread = notes.filter((n) => !n.read).length;
 
   const value = useMemo(() => ({
-    registry, health, cloud, setCloud, cloudInfo, org, setOrg, orgInfo, orgs, setOrgs, connectedOrgs, orgsLoading, orgsError, refreshOrgs,
+    registry, health, cloud, setCloud, cloudInfo, org, setOrg, orgInfo, orgs, setOrgs, connectedOrgs, orgsLoading, orgsLoaded, orgsError, refreshOrgs,
     prefs, setPrefs, theme: prefs.theme, setTheme, notifyPrefs, updateNotifyPrefs, auth, signOut,
     notes, unread, markRead, clearNotes, refreshNotes, sidebarOpen, setSidebarOpen,
     toast, toasts, dismissToast, handoff, setHandoff, saveSettings,
     pickerOpen, setPickerOpen, aiOpen, setAiOpen, aiDraft, setAiDraft, aiContext, setAiContext, askAi, tourOpen, startTour, endTour,
-  }), [registry, health, cloud, setCloud, cloudInfo, org, setOrg, orgInfo, orgs, connectedOrgs, orgsLoading, orgsError, refreshOrgs,
+  }), [registry, health, cloud, setCloud, cloudInfo, org, setOrg, orgInfo, orgs, connectedOrgs, orgsLoading, orgsLoaded, orgsError, refreshOrgs,
     prefs, setPrefs, setTheme, notifyPrefs, updateNotifyPrefs, auth, signOut, notes, unread, markRead, clearNotes, refreshNotes,
     sidebarOpen, setSidebarOpen, toast, toasts, dismissToast, handoff, saveSettings, pickerOpen, aiOpen, aiDraft, setAiContext, askAi, tourOpen, startTour, endTour]);
 

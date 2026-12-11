@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { api, navigate, orgLabel } from '../lib.js';
+import { api, downloadUrl, navigate, orgLabel } from '../lib.js';
 import { Badge, Button, Card, Empty, Icon, Loading, Modal } from '../ui.jsx';
 import Pal from '../components/Pal.jsx';
 
@@ -13,31 +13,111 @@ const isLive = (o) => /^connected$/i.test(o.status);
 const envBadge = (o) => (o.isSandbox ? <Badge tone="gold">Sandbox</Badge> : o.isScratch ? <Badge tone="info">Scratch</Badge> : <Badge>Production</Badge>);
 
 export function LoginModal({ onClose, preset, defaultEnv }) {
-  const { toast, health } = useApp();
-  const guest = !!health?.guest;
-  const [alias, setAlias] = useState(preset?.alias || '');
+  const { toast, refreshOrgs } = useApp();
   const [env, setEnv] = useState(preset ? (preset.isSandbox ? 'sandbox' : 'prod') : defaultEnv || 'sandbox');
   const [customUrl, setCustomUrl] = useState('');
   const [busy, setBusy] = useState(false);
-  const connect = async () => {
-    setBusy(true);
-    try {
-      // A guest is not asked for a name: Stratos finds the org from the login itself.
-      await api.post('/api/orgs/login', { alias: guest ? undefined : (alias.trim() || undefined), instanceUrl: env === 'custom' ? customUrl.trim() : ENVS.find((e) => e.id === env).url });
-      toast('Salesforce login opened in your browser. Finish it, then click Refresh.', 'ok');
-      onClose();
-    } catch (e) { toast(e.message, 'bad'); } finally { setBusy(false); }
+  const [wait, setWait] = useState(null); // { id, url } while the person finishes the login in their browser
+  const [problem, setProblem] = useState(''); // why the browser login could not start, or how it ended
+  const [script, setScript] = useState(false); // offer the script when the browser login cannot run here
+  const live = useRef(false);
+  const url = env === 'custom' ? customUrl.trim() : ENVS.find((e) => e.id === env).url;
+
+  // While the login page is open, ask the server every two seconds whether it has finished.
+  useEffect(() => {
+    if (!wait) return undefined;
+    live.current = true;
+    let off = false;
+    const tick = async () => {
+      try {
+        const r = await api.get(`/api/orgs/login/${wait.id}`);
+        if (off) return;
+        if (r.status === 'done') {
+          live.current = false;
+          await refreshOrgs(true);
+          toast(`Connected ${r.username || 'the org'}`, 'ok');
+          onClose();
+          return;
+        }
+        if (r.status === 'failed' || r.status === 'cancelled' || r.status === 'unknown') {
+          live.current = false;
+          setWait(null);
+          setProblem(r.error || 'The login did not finish. Start it again.');
+          return;
+        }
+      } catch { /* try again on the next tick */ }
+      if (!off) setTimeout(tick, 2000);
+    };
+    const t = setTimeout(tick, 2000);
+    return () => { off = true; clearTimeout(t); };
+  }, [wait]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cancel = async () => {
+    if (live.current) { live.current = false; try { await api.del('/api/orgs/login'); } catch { /* it had already ended */ } }
+    onClose();
   };
+
+  const connect = async () => {
+    setBusy(true); setProblem(''); setScript(false);
+    // The tab is opened now, inside the click, so the browser allows it. It is pointed at Salesforce once the link is ready.
+    const tab = window.open('', '_blank');
+    try {
+      const r = await api.post('/api/orgs/login', { instanceUrl: url });
+      if (!r.started) {
+        if (tab) tab.close();
+        setProblem(r.error || 'The login could not be started from here.');
+        setScript(true);
+        return;
+      }
+      if (tab) { try { tab.opener = null; } catch { /* not allowed */ } tab.location.href = r.url; }
+      setWait({ id: r.id, url: r.url, blocked: !tab });
+    } catch (e) {
+      if (tab) tab.close();
+      toast(e.message, 'bad');
+    } finally { setBusy(false); }
+  };
+
+  const getScript = async () => {
+    try {
+      await downloadUrl(`/api/orgs/login-script?url=${encodeURIComponent(url)}`);
+      toast('Script downloaded. Open it from your Downloads folder.', 'ok');
+    } catch (e) { toast(e.message, 'bad'); }
+  };
+
+  const title = preset ? `Log in again: ${orgLabel(preset)}` : 'Connect a Salesforce org';
+  if (wait) {
+    return (
+      <Modal title={title} onClose={cancel} footer={<Button onClick={cancel}>Cancel</Button>}>
+        <div className="col" style={{ alignItems: 'center', textAlign: 'center', gap: 12, padding: '8px 0' }}>
+          <span className="spin" style={{ width: 28, height: 28 }} />
+          <b>Finish the login in your browser</b>
+          <p className="small muted" style={{ margin: 0 }}>A Salesforce page opened in a new tab. Log in and click <b>Allow</b>. Stratos connects the org as soon as you do, so you can stay on this page.</p>
+          <a className="small" href={wait.url} target="_blank" rel="noreferrer">{wait.blocked ? 'Your browser blocked the new tab. Open the Salesforce login page' : 'The page did not open? Open the Salesforce login page'}</a>
+        </div>
+      </Modal>
+    );
+  }
   return (
-    <Modal title={preset ? `Log in again: ${orgLabel(preset)}` : 'Connect a Salesforce org'} onClose={onClose}
+    <Modal title={title} onClose={onClose}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon="link" loading={busy} disabled={env === 'custom' && !customUrl.trim()} onClick={connect}>Log in with Salesforce</Button></>}>
       <div className="col">
-        {!guest && <div className="field"><label>Alias</label><input className="input" placeholder="e.g. lsc-dev" value={alias} onChange={(e) => setAlias(e.target.value)} /></div>}
         <div className="field"><label>Environment</label>
           <select className="select" value={env} onChange={(e) => setEnv(e.target.value)}>{ENVS.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}</select>
         </div>
         {env === 'custom' && <div className="field"><label>My Domain URL</label><input className="input" placeholder="https://yourcompany.my.salesforce.com" value={customUrl} onChange={(e) => setCustomUrl(e.target.value)} /></div>}
-        <p className="small muted">{guest ? 'Pick Production for login.salesforce.com or Sandbox for test.salesforce.com. Stratos reads the org from the login and connects it when you finish.' : 'The org is connected to Stratos automatically once the login finishes.'}</p>
+        <p className="small muted">Pick the environment, then log in with Salesforce. The login opens in your browser, and Stratos connects the org when you allow access. You do not need to name it.</p>
+        {problem && <p className="small" style={{ color: 'var(--bad)', margin: 0 }}>{problem}</p>}
+        {script && (
+          <div className="card" style={{ padding: 14 }}>
+            <b className="small">Use the script instead</b>
+            <ol className="small muted" style={{ margin: '6px 0 10px', paddingLeft: 18 }}>
+              <li>Download the file and open it from your Downloads folder. If Windows says it protected your PC, choose <b>More info</b>, then <b>Run anyway</b>.</li>
+              <li>Your browser opens the Salesforce login. Log in and click <b>Allow</b>.</li>
+              <li>Come back to Stratos. The org is connected for you. If it is not there yet, press Refresh.</li>
+            </ol>
+            <Button icon="download" onClick={getScript}>Download the login script</Button>
+          </div>
+        )}
       </div>
     </Modal>
   );

@@ -15,6 +15,7 @@ import UpdateNotice from './components/UpdateNotice.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
 import { PageTransition } from './components/Motion.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
+import { OrgRequired } from './components/NeedOrg.jsx';
 import { motion } from 'motion/react';
 import Dashboard from './pages/Dashboard.jsx';
 import Readiness from './pages/Readiness.jsx';
@@ -141,7 +142,7 @@ export default function App() {
 
   let view;
   switch (key) {
-    case 'readiness': view = <Readiness />; break;
+    case 'readiness': view = <OrgRequired what={title}><Readiness /></OrgRequired>; break;
     case 'compare': view = <Compare tab={route[1]} />; break;
     case 'orgs': view = <Orgs />; break;
     case 'history': view = <History id={route[1]} />; break;
@@ -155,15 +156,15 @@ export default function App() {
     case 'practices': view = <Practices />; break;
     case 'practices/pmd': view = <PmdScan />; break;
     case 'practices/sizing': view = <StorySizing />; break;
-    case 'practices/health': view = <OrgHealth />; break;
-    case 'practices/impact': view = <ImpactAnalysis />; break;
+    case 'practices/health': view = <OrgRequired what={title}><OrgHealth /></OrgRequired>; break;
+    case 'practices/impact': view = <OrgRequired what={title}><ImpactAnalysis /></OrgRequired>; break;
     case 'practices/xml': view = <XmlGenerator />; break;
-    case 'practices/org': view = <KnowYourOrg />; break;
+    case 'practices/org': view = <OrgRequired what={title}><KnowYourOrg /></OrgRequired>; break;
     case 'insights': view = <Pulse />; break;
-    case 'gate': view = <Gate />; break;
+    case 'gate': view = <OrgRequired what={title}><Gate /></OrgRequired>; break;
     case 'quality': view = <Quality />; break;
     case 'quality/testcases': view = <TestCases />; break;
-    case 'quality/validate': view = <ValidateFeature />; break;
+    case 'quality/validate': view = <OrgRequired what={title}><ValidateFeature /></OrgRequired>; break;
     case 'activity': view = <Activity />; break;
     case 'review': view = <ReviewFile runId={route[1]} file={route[2] ? decodeURIComponent(route[2]) : ''} line={Number(route[3]) || 0} />; break;
     case 'roadmap': view = <Roadmap />; break;

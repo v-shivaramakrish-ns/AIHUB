@@ -103,6 +103,69 @@ function startLogin({ alias, instanceUrl }) {
   orgCache.at = 0;
 }
 
+// ---------- Browser login without a console window ----------
+// Stratos runs Salesforce's own web login inside this process. It prepares the authorization link and listens on
+// localhost:1717 (the address the Salesforce CLI app is registered for) for the answer. The person opens the link in
+// their own browser, signs in and allows access, and the org is saved in the CLI's login store exactly as
+// `sf org login web` would save it. No terminal window is opened and no alias has to be typed.
+const LOGIN_MS = 10 * 60 * 1000;
+let webLogin = null; // { server, state }
+const finished = new Map(); // logins that ended, kept a while so the page can read the result
+const remember = (s) => { finished.set(s.id, s); setTimeout(() => finished.delete(s.id), 10 * 60 * 1000).unref(); };
+
+function stopWebLogin() {
+  if (!webLogin) return;
+  const w = webLogin;
+  webLogin = null;
+  if (w.state.status === 'waiting') { w.state.status = 'cancelled'; remember(w.state); }
+  try { w.server.webServer.close(); } catch { /* it had already closed */ }
+}
+
+/**
+ * Starts the login and returns { id, url, status }. `onSaved(info)` runs once the org has been saved. Throws an error with
+ * `code` 'NO_WEB_LOGIN' (this CLI cannot do it) or 'PORT_BUSY' (something else is using port 1717) so the page can
+ * offer the script instead.
+ */
+async function beginWebLogin({ instanceUrl, owner, onSaved }) {
+  const core = await loadCore();
+  if (!core || !core.WebOAuthServer) throw Object.assign(new Error('This Salesforce CLI cannot sign in from Stratos.'), { code: 'NO_WEB_LOGIN' });
+  stopWebLogin();
+  if (!process.env.SF_WEB_OAUTH_SERVER_TIMEOUT) process.env.SF_WEB_OAUTH_SERVER_TIMEOUT = String(LOGIN_MS);
+  const server = await core.WebOAuthServer.create({ oauthConfig: { loginUrl: instanceUrl || 'https://test.salesforce.com' } });
+  try {
+    await server.start();
+  } catch (e) {
+    throw Object.assign(new Error('Port 1717 is busy, so the Salesforce login cannot listen for your answer. Close any other Salesforce login or the CLI login window, then try again.'), { code: 'PORT_BUSY' });
+  }
+  const state = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, owner, status: 'waiting', url: server.getAuthorizationUrl(), username: '', error: '', startedAt: Date.now() };
+  webLogin = { server, state };
+  server.authorizeAndSave().then(async (info) => {
+    if (!webLogin || webLogin.state !== state) return;
+    state.username = info.getUsername();
+    orgCache.at = 0;
+    try { if (onSaved) await onSaved(info, state); } catch (e) { state.error = e.message; }
+    state.status = 'done';
+    webLogin = null;
+    remember(state);
+  }).catch((e) => {
+    if (!webLogin || webLogin.state !== state) return;
+    state.status = 'failed';
+    state.error = /timed out/i.test(e.message) ? 'The login was not finished in 10 minutes. Start it again.' : e.message;
+    try { webLogin.server.webServer.close(); } catch { /* closed */ }
+    webLogin = null;
+    remember(state);
+  });
+  return state;
+}
+
+/** The login a person started, while it is waiting and for a short time after it ends. */
+function webLoginState(id, owner) {
+  const live = webLogin && webLogin.state.id === id ? webLogin.state : null;
+  const s = live || finished.get(id) || null;
+  if (!s || (owner && s.owner !== owner)) return null;
+  return { id: s.id, status: s.status, username: s.username, error: s.error };
+}
+
 // ---------- Connections ----------
 // Sessions come from the CLI's own auth library (@salesforce/core), which decrypts the
 // stored credentials and refreshes expired access tokens.
@@ -401,6 +464,6 @@ function soqlEscape(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "
 const soqlList = (arr) => arr.map((v) => `'${soqlEscape(v)}'`).join(',');
 
 module.exports = {
-  runSf, loadCore, listOrgs, cachedOrgs, setGuard, checkStatus, startLogin, getConn, retrieve, deployZip, checkDeploy, orgInfo, request, query, count, describeGlobal, describe,
+  runSf, loadCore, listOrgs, cachedOrgs, setGuard, checkStatus, startLogin, beginWebLogin, stopWebLogin, webLoginState, getConn, retrieve, deployZip, checkDeploy, orgInfo, request, query, count, describeGlobal, describe,
   currentUserId, createRecord, readMetadata, listMetadata, updateMetadata, soqlEscape, soqlList, limits, forget, logout,
 };

@@ -135,7 +135,7 @@ export default function Usage() {
           <div className="kpi hue-blue"><div className="top"><span className="hue-tile"><Icon name="activity" size={17} /></span><span className="lbl">Activities</span></div><div className="val">{totalRuns}</div><div className="foot">last {range} days</div></div>
           <div className="kpi hue-teal"><div className="top"><span className="hue-tile"><Icon name="db" size={17} /></span><span className="lbl">API calls</span></div><div className="val">{totalCalls.toLocaleString()}</div><div className="foot">{totalRuns ? `${Math.round(totalCalls / totalRuns)} per activity` : 'no activity'}</div></div>
           <div className="kpi hue-rose"><div className="top"><span className="hue-tile"><Icon name="sparkles" size={17} /></span><span className="lbl">AI tokens</span></div><div className="val">{totalTokens.toLocaleString()}</div><div className="foot">{totalChats ? `${totalChats} AI replies · ~${Math.round(totalTokens / totalChats).toLocaleString()} each` : 'checks and scans use none'}</div></div>
-          <div className="kpi hue-green"><div className="top"><span className="hue-tile"><Icon name="clock" size={17} /></span><span className="lbl">Time saved</span></div><div className="val" style={{ fontSize: 24 }}>{savedMin ? fmtMin(savedMin) : '0'}</div><div className="foot">{savedMin ? 'against doing it by hand' : 'run a check to start saving'}</div></div>
+          <div className="kpi hue-green"><div className="top"><span className="hue-tile"><Icon name="clock" size={17} /></span><span className="lbl">Time saved</span></div><div className="val" style={{ fontSize: 24 }}>{savedMin ? fmtMin(savedMin) : '0'}</div><div className="foot">{savedMin ? 'against doing it with Cursor and Setup' : 'run a check to start saving'}</div></div>
         </div>
       </div>
 
@@ -178,13 +178,13 @@ export default function Usage() {
       )}
 
       {usage.savings && usage.savings.byKind.length > 0 && (
-        <Card className="mt" title="Effort saved by activity" subtitle="Approximate: typical manual effort ranges compared with the time Stratos took plus a short review">
+        <Card className="mt" title="Effort saved by activity" subtitle="Approximate: what a developer with Cursor and Setup would spend on the same work, compared with the time Stratos took plus a short review. One piece of work is capped at a working day.">
           <div className="grid g4">
             {usage.savings.byKind.map((k) => (
               <div key={k.kind} className={`stat hue-${ACTIVITY_HUE[k.kind] || 'blue'}`} style={{ alignItems: 'center', textAlign: 'center' }}>
                 <ScoreRing value={k.pct} size={92} stroke={7} label="saved" color="var(--hue)" />
                 <b>{ACTIVITY_LABEL[k.kind] || k.kind}</b>
-                <span className="small muted">{k.runs} run{k.runs === 1 ? '' : 's'} · {fmtMin(k.manualMin)} by hand → {fmtMin(k.autoMin)}</span>
+                <span className="small muted">{k.runs} run{k.runs === 1 ? '' : 's'} · {fmtMin(k.manualMin)} without Stratos → {fmtMin(k.autoMin)}</span>
                 {k.basis && <span className="small faint" style={{ maxWidth: 220 }}>{k.basis}</span>}
                 <span className="small" style={{ color: 'var(--ok)', fontWeight: 700 }}>{fmtMin(k.savedMin)} saved</span>
               </div>

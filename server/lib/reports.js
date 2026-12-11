@@ -10,94 +10,105 @@ const tone = (v) => (v >= 80 ? C.ok : v >= 50 ? C.warn : C.bad);
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
 // ---------- effort saved ----------
-// For each run kind: the typical time to do the same work by hand (low-high minutes, per item plus fixed overhead),
-// and the time a person still spends reading Stratos' result (review), which grows with what needs attention.
-// "With Stratos" = measured run time + review. Only work Stratos automates is counted (manual readiness items are not).
-const lin = (n, [a, b], [c, d] = [0, 0]) => [c + n * a, d + n * b];
+// "Without Stratos" is what a developer realistically spends doing the same work today with Cursor / AI chat and the
+// Salesforce Setup pages: open the item, ask the AI or look it up, read the answer, check it, write it down.
+// Each kind has a typical range in minutes per item plus a fixed overhead (set-up, reading the story, the write-up).
+// Nobody reviews item number 400 as carefully as item number 4: after the first `knee` items the rest go at `tail` of
+// the per-item time (batched prompts, same patterns). One piece of work is also capped at one working day, because a
+// bigger job is split between people and nobody sits through 80 hours of it.
+// "With Stratos" = measured run time + the time a person still spends reading the result (review).
+// Only work Stratos automates is counted (manual readiness items are not).
+const WORKDAY_MIN = 480;
+const taper = (n, knee, tail) => Math.min(n, knee) + Math.max(0, n - knee) * tail;
+const lin = (n, [a, b], [c, d] = [0, 0], knee = Infinity, tail = 1) => { const m = taper(n, knee, tail); return [c + m * a, d + m * b]; };
 const capped = (x, max) => Math.min(max, x);
 const MANUAL = {
   readiness: (s) => {
     const n = s.evaluable ?? Math.max(0, (s.total || 0) - (s.manual || 0));
-    return { range: lin(n, [2, 5], [10, 20]), review: 2 + capped(((s.notReady || 0) + (s.blocked || 0) + (s.review || 0)) * 0.3, 30), basis: `${n} automated check(s): 2-5 min each in Setup + 10-20 min write-up` };
+    return { range: lin(n, [1.5, 4], [10, 20], 40, 0.3), review: 2 + capped(((s.notReady || 0) + (s.blocked || 0) + (s.review || 0)) * 0.3, 30), basis: `${n} automated check(s): 1.5-4 min each to look up in Setup (the first 40, then faster) + 10-20 min write-up` };
   },
   health: (s, r) => {
     const n = (r.items || []).length || s.total || 19;
-    return { range: lin(n, [3, 8], [15, 30]), review: 2 + capped(((s.fail || 0) + (s.warn || 0)) * 1, 20), basis: `${n} health check(s): 3-8 min each + 15-30 min write-up` };
+    return { range: lin(n, [2, 5], [10, 20], 25, 0.3), review: 2 + capped(((s.fail || 0) + (s.warn || 0)) * 1, 20), basis: `${n} health check(s): 2-5 min each to look up in Setup + 10-20 min write-up` };
   },
   pmd: (s) => {
     const n = s.filesScanned || 0;
-    return { range: lin(n, [3, 8], [5, 10]), review: 2 + capped((s.total || 0) * 0.1, 30), basis: `${n} file(s) reviewed by hand: 3-8 min each + 5-10 min set-up` };
+    return { range: lin(n, [1, 2.5], [5, 10], 25, 0.25), review: 2 + capped((s.total || 0) * 0.1, 30), basis: `${n} file(s) reviewed with Cursor / AI chat: 1-2.5 min each (open, prompt, read, check) for the first 25, then batched at a quarter of that + 5-10 min set-up` };
   },
   sizing: (s) => {
     const n = s.count || s.total || 0;
-    return { range: lin(n, [4, 10]), review: 1 + n * 0.5, basis: `${n} stor(ies): 4-10 min each to read, size and justify` };
+    return { range: lin(n, [2, 5], [0, 0], 10, 0.5), review: 1 + n * 0.5, basis: `${n} stor(ies): 2-5 min each with AI help to read, size and justify` };
   },
   'compare-orgs': (s) => {
     const n = s.total || 0;
     const d = s.same != null ? (s.same || 0) + (s.different || 0) : 0;
     const diffs = (s.onlySource || 0) + (s.onlyTarget || 0) + (s.different || 0) + (s.missingBoth || 0);
-    const [lo, hi] = lin(n, [0.1, 0.25], [20, 40]);
-    return { range: [lo + d * 1, hi + d * 3], review: 2 + capped(diffs * 0.3, 60), basis: `${n} component(s) listed in both orgs (20-40 min + 6-15 s each)${d ? ` + ${d} content diff(s) at 1-3 min each` : ''}` };
+    const [lo, hi] = lin(n, [0.05, 0.15], [15, 30], 300, 0.3);
+    const [dl, dh] = lin(d, [0.1, 0.3], [0, 0], 100, 0.3);
+    const [rl, rh] = lin(s.different || 0, [0.5, 1.5], [0, 0], 40, 0.3);
+    return { range: [lo + dl + rl, hi + dh + rh], review: 2 + capped(diffs * 0.3, 60), basis: `${n} component(s) listed in both orgs (15-30 min set-up + a few seconds each)${d ? `, ${d} compared by content with a diff tool, and 0.5-1.5 min to read each difference` : ''}` };
   },
   'compare-package': (s) => {
     const n = s.total || 0;
-    return { range: lin(n, [0.5, 1], [10, 20]), review: 1 + capped(((s.missing || 0) + (s.errors || 0)) * 0.3, 20), basis: `${n} package member(s) looked up in Setup: 30-60 s each + 10-20 min` };
+    return { range: lin(n, [0.3, 0.8], [10, 15], 100, 0.3), review: 1 + capped(((s.missing || 0) + (s.errors || 0)) * 0.3, 20), basis: `${n} package member(s) looked up in Setup: 20-50 s each (the first 100, then faster) + 10-15 min` };
   },
   'pd-steps': (s) => {
     const n = s.total || 0;
-    return { range: lin(n, [3, 8], [10, 20]), review: 2 + capped(((s.failed || 0) + (s.needsManual || 0)) * 0.6, 40), basis: `${n} post-deployment step(s) checked in Setup: 3-8 min each + 10-20 min write-up` };
+    return { range: lin(n, [2, 5], [10, 20], 20, 0.4), review: 2 + capped(((s.failed || 0) + (s.needsManual || 0)) * 0.6, 40), basis: `${n} post-deployment step(s) checked in Setup: 2-5 min each + 10-20 min write-up` };
   },
   'compare-files': (s) => {
     const n = s.total || 0;
-    const [lo, hi] = lin(n, [0.05, 0.15], [5, 15]);
     const ch = s.changed || 0;
-    return { range: [lo + ch * 1, hi + ch * 3], review: 1 + capped((ch + (s.onlyA || 0) + (s.onlyB || 0)) * 0.1, 20), basis: `${n} entr(ies) compared by hand: 3-9 s each + 5-15 min${ch ? `, plus 1-3 min for each of ${ch} changed file(s)` : ''}` };
+    const [lo, hi] = lin(n, [0.03, 0.1], [5, 10], 300, 0.3);
+    const [cl, chh] = lin(ch, [0.5, 1.5], [0, 0], 40, 0.3);
+    return { range: [lo + cl, hi + chh], review: 1 + capped((ch + (s.onlyA || 0) + (s.onlyB || 0)) * 0.1, 20), basis: `${n} entr(ies) compared with a diff tool: 2-6 s each + 5-10 min${ch ? `, plus 0.5-1.5 min to read each of ${ch} changed file(s)` : ''}` };
   },
   deploy: (s) => {
     const n = s.deployed || 0;
-    return { range: lin(n, [4, 10], [5, 10]), review: 2 + (s.total || 0) * 0.3, basis: `${n} change(s) applied in Setup: 4-10 min each + 5-10 min` };
+    return { range: lin(n, [2, 6], [5, 10], 20, 0.4), review: 2 + (s.total || 0) * 0.3, basis: `${n} change(s) applied in Setup: 2-6 min each + 5-10 min` };
   },
   gate: (s) => {
     const n = s.components || 0;
-    return { range: lin(n, [0.3, 0.8], [30, 60]), review: 3 + capped((s.testsFailed || 0) + (s.componentErrors || 0), 30), basis: `Validate, scan and test ${n} component(s) by hand: 30-60 min + 20-50 s per component` };
+    return { range: lin(n, [0.2, 0.5], [25, 45], 200, 0.3), review: 3 + capped((s.testsFailed || 0) + (s.componentErrors || 0), 30), basis: `Validate, scan and run tests for ${n} component(s): 25-45 min of set-up and waiting + 12-30 s per component` };
   },
   testcases: (s) => {
     const n = s.total || 0;
-    return { range: lin(n, [8, 15], [10, 20]), review: 2 + n * 0.7, basis: `${n} test case(s) written by hand: 8-15 min each + 10-20 min reading the story` };
+    return { range: lin(n, [3, 6], [10, 15], 15, 0.5), review: 2 + n * 0.5, basis: `${n} test case(s) drafted with Cursor / AI chat and edited: 3-6 min each + 10-15 min reading the story` };
   },
   uat: (s) => {
     const n = s.total || 0;
-    return { range: lin(n, [6, 15], [10, 20]), review: 3 + capped(((s.failed || 0) + (s.blocked || 0)) * 1, 40), basis: `${n} test case(s) checked in the org by hand: 6-15 min each + 10-20 min write-up` };
+    return { range: lin(n, [4, 10], [10, 15], 20, 0.5), review: 3 + capped(((s.failed || 0) + (s.blocked || 0)) * 1, 40), basis: `${n} test case(s) checked in the org: 4-10 min each + 10-15 min write-up` };
   },
 };
 const UNTIMED_RUN_MIN = 1;
 const SAVINGS_BASIS = {
-  readiness: 'By hand: 2-5 min per automated check + 10-20 min write-up. Manual items are not counted.',
-  health: 'By hand: 3-8 min per health check + 15-30 min write-up.',
-  pmd: 'By hand: 3-8 min per file reviewed + 5-10 min set-up.',
-  sizing: 'By hand: 4-10 min per story to read, size and justify.',
-  'compare-orgs': 'By hand: 20-40 min + 6-15 s per component listed, + 1-3 min per content diff.',
-  'compare-package': 'By hand: 30-60 s per package member + 10-20 min.',
-  'pd-steps': 'By hand: 3-8 min per post-deployment step checked in Setup + 10-20 min write-up.',
-  'compare-files': 'By hand: 3-9 s per entry + 5-15 min, + 1-3 min per changed file.',
-  deploy: 'By hand: 4-10 min per change applied + 5-10 min.',
-  gate: 'By hand: 30-60 min to validate, scan and run tests + 20-50 s per component.',
-  testcases: 'By hand: 8-15 min per test case + 10-20 min reading the story.',
-  uat: 'By hand: 6-15 min per test case checked in the org + 10-20 min write-up.',
+  readiness: 'Without Stratos: 1.5-4 min per automated check looked up in Setup + 10-20 min write-up. Manual items are not counted.',
+  health: 'Without Stratos: 2-5 min per health check in Setup + 10-20 min write-up.',
+  pmd: 'Without Stratos, with Cursor / AI chat: 1-2.5 min per file (first 25, then batched) + 5-10 min set-up.',
+  sizing: 'Without Stratos, with AI help: 2-5 min per story to read, size and justify.',
+  'compare-orgs': 'Without Stratos: 15-30 min set-up + a few seconds per component, a diff tool for content, 0.5-1.5 min per difference read.',
+  'compare-package': 'Without Stratos: 20-50 s per package member in Setup + 10-15 min.',
+  'pd-steps': 'Without Stratos: 2-5 min per post-deployment step checked in Setup + 10-20 min write-up.',
+  'compare-files': 'Without Stratos: a diff tool, 2-6 s per entry + 5-10 min, 0.5-1.5 min per changed file read.',
+  deploy: 'Without Stratos: 2-6 min per change applied in Setup + 5-10 min.',
+  gate: 'Without Stratos: 25-45 min of set-up and waiting to validate, scan and run tests + 12-30 s per component.',
+  testcases: 'Without Stratos, with Cursor / AI chat: 3-6 min per test case + 10-15 min reading the story.',
+  uat: 'Without Stratos: 4-10 min per test case checked in the org + 10-15 min write-up.',
 };
+const SAVINGS_NOTE = 'Estimates for one piece of work, capped at one working day (8 h). After the first items the rest go faster, as they do for a person.';
 
 function savingsOf(run) {
   const f = MANUAL[run.kind];
   if (!f || !run.summary) return null;
   const est = f(run.summary, run);
-  const [lo, hi] = est.range.map((x) => Math.max(1, Math.round(x)));
+  const [lo, hi] = est.range.map((x) => Math.min(WORKDAY_MIN, Math.max(1, Math.round(x))));
   const ran = run.durationMs != null ? run.durationMs / 60000 : UNTIMED_RUN_MIN;
   const auto = ran + est.review;
   const mid = (lo + hi) / 2;
   return { manualMin: [lo, hi], autoMin: Math.round(auto * 10) / 10, runMin: Math.round(ran * 10) / 10, reviewMin: Math.round(est.review * 10) / 10, savedMin: Math.max(0, Math.round(mid - auto)), pct: Math.max(0, Math.min(99, Math.round((1 - auto / mid) * 100))), basis: est.basis };
 }
 const fmtMin = (m) => (m > 0 && m < 1 ? '<1 min' : m >= 90 ? `${(m / 60).toFixed(m >= 600 ? 0 : 1)} h` : `${Math.round(m)} min`);
-const savingsText = (s) => (s ? `About ${s.pct}% (by hand ~${fmtMin(s.manualMin[0])}–${fmtMin(s.manualMin[1])}; with Stratos ~${fmtMin(s.autoMin)} = ${fmtMin(s.runMin)} run + ${fmtMin(s.reviewMin)} review). Basis: ${s.basis}` : '');
+const savingsText = (s) => (s ? `About ${s.pct}% (without Stratos ~${fmtMin(s.manualMin[0])}–${fmtMin(s.manualMin[1])}; with Stratos ~${fmtMin(s.autoMin)} = ${fmtMin(s.runMin)} run + ${fmtMin(s.reviewMin)} review). Basis: ${s.basis}` : '');
 
 // ---------- summary card ----------
 const cards = {
@@ -335,4 +346,4 @@ function csvOf(run) {
   return [cols.join(','), ...rows.map((r) => cols.map((k) => esc(r[k])).join(','))].join('\r\n');
 }
 
-module.exports = { builders, csvOf, cardOf, savingsOf, savingsText, fmtMin, SAVINGS_BASIS };
+module.exports = { builders, csvOf, cardOf, savingsOf, savingsText, fmtMin, SAVINGS_BASIS, SAVINGS_NOTE };

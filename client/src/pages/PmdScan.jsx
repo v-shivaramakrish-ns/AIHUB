@@ -391,6 +391,7 @@ export default function PmdScan() {
           <p>Finds PMD issues and anything that breaks Salesforce best practice: SOQL and DML in loops and other governor limit risks, hardcoded ids, missing sharing, naming conventions and spacing. Add your project&apos;s standards and Stratos follows them too. It shows the issues first, then fixes them with AI if you say so, shows old against new, and lets you copy, export or deploy the fixed code.</p>
         </div>
         <div className="row">
+          {job && !j.live && <Button variant="primary" icon="arrowLeft" onClick={() => { setFresh(true); setRun(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>New review</Button>}
           {run && <ShowResult runId={run.id} label="Summary" />}
           {status && status.pmd && <span className="pill hue-green"><Icon name="checkCircle" size={14} />PMD {status.pmd.version} · Java {status.java ? status.java.version : '?'}</span>}
         </div>

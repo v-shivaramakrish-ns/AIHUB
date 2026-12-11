@@ -54,7 +54,7 @@ async function cardImage(id) {
   if (c.savings) {
     g.fillStyle = 'rgba(63,214,154,0.14)'; g.beginPath(); g.roundRect(60, 560, W - 120, 46, 12); g.fill();
     g.fillStyle = '#3fd69a'; g.font = font(700, 21);
-    g.fillText(`Effort saved ≈ ${c.savings.pct}%  ·  manual ${fmtMin(c.savings.manualMin[0])}–${fmtMin(c.savings.manualMin[1])}, with Stratos ${fmtMin(c.savings.autoMin)}`, 80, 590);
+    g.fillText(`Effort saved ≈ ${c.savings.pct}%  ·  without Stratos ${fmtMin(c.savings.manualMin[0])}–${fmtMin(c.savings.manualMin[1])}, with Stratos ${fmtMin(c.savings.autoMin)}`, 80, 590);
   }
   const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
   const url = URL.createObjectURL(blob);
@@ -190,7 +190,7 @@ export function ResultModal({ runId, onClose }) {
               {c.savings && (
                 <div className="rm-save">
                   <Donut segments={[{ label: 'saved', value: c.savings.pct, color: 'var(--ok)' }, { label: 'rest', value: 100 - c.savings.pct, color: 'var(--track)' }]} value={c.savings.pct} size={64} stroke={8} />
-                  <div className="grow small"><b>Effort saved ≈ {c.savings.pct}%</b><div className="muted">Manual ~{fmtMin(c.savings.manualMin[0])}–{fmtMin(c.savings.manualMin[1])}; with Stratos ~{fmtMin(c.savings.autoMin)} including review.</div></div>
+                  <div className="grow small"><b>Effort saved ≈ {c.savings.pct}%</b><div className="muted">Without Stratos ~{fmtMin(c.savings.manualMin[0])}–{fmtMin(c.savings.manualMin[1])}; with Stratos ~{fmtMin(c.savings.autoMin)} including review.</div></div>
                 </div>
               )}
             </div>

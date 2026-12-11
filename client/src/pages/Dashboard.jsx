@@ -101,7 +101,7 @@ function GettingStarted({ steps }) {
       <div className="db-gs-head">
         <ScoreRing value={Math.round((done / steps.length) * 100)} size={64} stroke={6} label="" color="var(--accent)" />
         <div>
-          <h2>Get started in four steps</h2>
+          <h2>Get started in {steps.length === 2 ? 'two' : steps.length === 3 ? 'three' : steps.length} steps</h2>
           <p>{done} of {steps.length} done. Each step takes about a minute.</p>
         </div>
       </div>
@@ -216,10 +216,9 @@ export default function Dashboard() {
 
   const starter = [
     { title: 'Connect a Salesforce org', text: 'Stratos uses your Salesforce CLI logins. Nothing is stored but the org name.', done: connectedOrgs.length > 0, href: '/orgs', cta: 'Connect an org' },
-    { title: 'Choose the cloud you work on', text: 'Tools such as Org readiness appear for the clouds that have them.', done: !!cloudInfo, onClick: () => setPickerOpen(true), cta: 'Choose a cloud' },
     { title: 'Take the guided tour', text: 'A two-minute walk through every part of Stratos.', done: !!prefs.tourSeen, onClick: startTour, cta: 'Start the tour' },
   ];
-  const showStarter = starter.some((s) => !s.done) && (empty || connectedOrgs.length === 0 || !cloudInfo);
+  const showStarter = starter.some((s) => !s.done) && (empty || connectedOrgs.length === 0);
   const tabs = [
     { id: 'recent', label: 'Recent activity', icon: 'clock' },
     { id: 'orgs', label: 'Orgs', icon: 'db' },
@@ -372,7 +371,7 @@ export default function Dashboard() {
               ) : <div className="db-none"><Icon name="trending" size={20} /><span>Run an org health scan, a validation or the deployment gate to start a trend.</span></div>)}
               {tab === 'saved' && (
                 <>
-                  <div className="db-saved-total"><span className="db-big">{usage.savings?.savedMin ? fmtMin(usage.savings.savedMin) : '0'}</span><span className="small muted">saved in total against doing the same work by hand</span></div>
+                  <div className="db-saved-total"><span className="db-big">{usage.savings?.savedMin ? fmtMin(usage.savings.savedMin) : '0'}</span><span className="small muted">saved in total against doing the same work with Cursor and Setup</span></div>
                   {savedRows.length ? <HBars rows={savedRows} /> : <div className="db-none"><Icon name="clock" size={20} /><span>Run a check, comparison or scan to see the time saved.</span></div>}
                   <div className="db-foot small muted"><Icon name="sparkles" size={13} />{(usage.month?.aiTokens || 0).toLocaleString()} AI tokens this month. Checks and scans use none.</div>
                 </>

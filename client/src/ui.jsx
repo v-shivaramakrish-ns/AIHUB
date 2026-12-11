@@ -243,7 +243,7 @@ export function Donut({ segments = [], value, size = 150, label, stroke = 16 }) 
           return el;
         })}
       </svg>
-      {value != null && <div className="ring-label"><div><b>{Math.round(n)}%</b>{label && <span>{label}</span>}</div></div>}
+      {value != null && <div className="ring-label"><div><b style={size < 130 ? { fontSize: Math.max(11, Math.round(size / 4.6)) } : undefined}>{Math.round(n)}%</b>{label && size >= 90 && <span>{label}</span>}</div></div>}
     </div>
   );
 }

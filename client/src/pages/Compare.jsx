@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, navigate, readFile, useStored } from '../lib.js';
-import { Button, Card, ConnectGate, Dropzone, Icon, OrgSelect } from '../ui.jsx';
+import { Button, Card, Dropzone, Icon, OrgSelect } from '../ui.jsx';
+import NeedOrg from '../components/NeedOrg.jsx';
 import CompareResults from '../components/CompareResults.jsx';
 import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
 import Pal from '../components/Pal.jsx';
@@ -220,7 +221,7 @@ function FilesCompare({ onResult }) {
 }
 
 export default function Compare({ tab = 'orgs' }) {
-  const { connectedOrgs, orgsLoading } = useApp();
+  const { connectedOrgs, orgsLoaded } = useApp();
   const [result, setResult] = useState(null);
   const [lastIds, setLastIds] = useStored('hub.lastCompare', {});
   const current = MODES.some((t) => t.id === tab) ? tab : 'orgs';
@@ -249,8 +250,10 @@ export default function Compare({ tab = 'orgs' }) {
           </button>
         ))}
       </div>
-      {current !== 'files' && !orgsLoading && !connectedOrgs.length && <div style={{ marginBottom: 'var(--gap)' }}><ConnectGate kind="orgs" /></div>}
-      {result ? <CompareResults run={result} /> : current === 'orgs' ? <OrgsCompare onResult={done} /> : current === 'package' ? <PostDeploy onResult={done} /> : <FilesCompare onResult={done} />}
+      {/* The first two modes work on orgs, so with no org connected the form is hidden. The file diff needs no org. */}
+      {result ? <CompareResults run={result} />
+        : current !== 'files' && !connectedOrgs.length ? (orgsLoaded ? <NeedOrg what={current === 'orgs' ? 'Comparing two orgs' : 'Checking a deployment'} /> : <div className="loading-block"><span className="spin" /> <span className="pulse">Loading…</span></div>)
+          : current === 'orgs' ? <OrgsCompare onResult={done} /> : current === 'package' ? <PostDeploy onResult={done} /> : <FilesCompare onResult={done} />}
     </>
   );
 }

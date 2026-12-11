@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { ACTIVITY_LABEL, api, initials, navigate, orgLabel, timeAgo, useDismiss } from '../lib.js';
+import { initials, navigate, orgLabel, useDismiss } from '../lib.js';
 import { Icon } from '../ui.jsx';
 import { useUpdateFlow } from './UpdateNotice.jsx';
 
@@ -14,7 +14,6 @@ export const THEMES = [
 export default function ProfileMenu() {
   const { health, auth, theme, setTheme, orgInfo, cloudInfo, signOut, startTour } = useApp();
   const [open, setOpen] = useState(false);
-  const [last, setLast] = useState(undefined);
   const [leaving, setLeaving] = useState(false);
   const ref = useRef(null);
   const close = useCallback(() => setOpen(false), []);
@@ -24,10 +23,6 @@ export default function ProfileMenu() {
   const user = health?.user || (auth && auth.user && auth.user.name) || 'Cursor user';
   const email = health?.email || (auth && auth.user && auth.user.email) || '';
   const guest = !!(auth && auth.user && auth.user.guest);
-
-  useEffect(() => {
-    if (open) api.get('/api/usage').then((u) => setLast(u.activities[0] || null)).catch(() => setLast(null));
-  }, [open]);
 
   const go = (p) => { close(); navigate(p); };
 
@@ -58,16 +53,6 @@ export default function ProfileMenu() {
             <span className="grow"><b>In-App Guidance</b><small>Take the guided tour of Stratos again</small></span>
             <Icon name="chevRight" size={14} />
           </button>
-          <div className="divider" />
-          <div className="menu-sec">
-            <div className="menu-title">Last activity</div>
-            {last === undefined ? <span className="small muted">Loading…</span> : !last ? <span className="small muted">No activity yet</span> : (
-              <div className="small">
-                <div style={{ fontWeight: 550 }}>{ACTIVITY_LABEL[last.kind] || last.kind} · {timeAgo(last.createdAt)}</div>
-                <div className="muted">{last.apiCalls ?? 0} Salesforce API calls · <b style={{ color: 'var(--ok)' }}>0 AI tokens</b></div>
-              </div>
-            )}
-          </div>
           <div className="divider" />
           <button className="menu-item" onClick={() => go('/appearance')}><Icon name="palette" size={16} />Appearance</button>
           <button className="menu-item" onClick={() => go('/notifications')}><Icon name="bell" size={16} />Notifications</button>

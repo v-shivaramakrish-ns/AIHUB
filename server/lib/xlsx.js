@@ -49,7 +49,7 @@ function workbook(sheets) {
 
 // ---------- a growing sheet: create it from the first entry, then only add rows ----------
 
-const WIDTHS = { Date: 19, Name: 22, Email: 30, Category: 16, Suggestion: 80, Page: 22 };
+const WIDTHS = { Date: 19, When: 22, Name: 22, Email: 32, How: 12, Profile: 14, Category: 16, Suggestion: 80, Page: 22 };
 const cleanKeys = (records) => {
   const keys = [];
   for (const r of records) for (const k of Object.keys(r)) if (r[k] !== undefined && !keys.includes(k)) keys.push(k);

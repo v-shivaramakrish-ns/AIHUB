@@ -164,7 +164,7 @@ const FEATURES = [
     ],
   },
   {
-    id: 'ai', group: 'Setup', icon: 'sparkles', hue: 'violet', title: 'AI assistant and Admin Console',
+    id: 'ai', group: 'Setup', icon: 'sparkles', hue: 'violet', title: 'AI assistant',
     what: 'The chat and everything the AI writes.',
     uses: [
       { kind: 'ai', name: 'Cursor', note: 'The model and your plan are Cursor\'s. Stratos sends it the question and only the parts of your work that it needs.', url: L.cursorDocs },

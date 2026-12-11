@@ -132,7 +132,7 @@ const cookieFor = (req, sid) => `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=La
 const clearCookie = (req) => `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureReq(req) ? '; Secure' : ''}`;
 
 /** What the browser may know about a session. Never includes the key. */
-const publicUser = (s) => ({ id: s.id, name: s.name, email: s.email, admin: !!s.admin, guest: !!s.guest, profile: s.guest ? 'Guest' : s.profile || 'Developer' });
+const publicUser = (s) => ({ id: s.id, name: s.name, email: s.email, admin: !!s.admin, guest: !!s.guest, profile: s.guest ? 'Email' : s.profile || 'Developer' });
 /** True only for people the users sheet marks Admin. The password sign-in (`admin`) is a separate thing and does not count. */
 const isAdminProfile = (s) => !!s && s.profile === 'Admin';
 /**
@@ -147,12 +147,24 @@ const canUseAdminConsole = (s) => !!s && !s.guest && (!truthy(process.env.STRATO
  * A guest has no Cursor account: no AI, and no Salesforce logins other than the ones they add themselves. They get a
  * workspace of their own on this computer. A shared (hosted) server never offers it, because it has an allow list.
  */
-function guestLogin(cfg = config) {
-  if (cfg.hosted) throw Object.assign(new Error('Guest sign-in is not available on a shared server. Sign in with Cursor.'), { status: 403 });
-  const s = create({ email: null, first: 'Guest', cursorUserId: 'guest' });
-  s.id = 'uguest';
+/** Domains accepted for email sign-in. A server with no list of its own accepts @pwc.com. */
+function emailDomains(cfg = config) {
+  return cfg.domains && cfg.domains.length ? cfg.domains : ['pwc.com'];
+}
+function companyEmail(email, cfg = config) {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) || clean.length > 200) return '';
+  if (cfg.emails.includes(clean)) return clean;
+  return emailDomains(cfg).some((d) => clean.endsWith(`@${d}`)) ? clean : '';
+}
+function guestLogin(email, cfg = config) {
+  const clean = companyEmail(email, cfg);
+  if (!clean) throw Object.assign(new Error('Use your company email address. Personal addresses cannot sign in this way.'), { status: 400 });
+  // The email is this person's identity, so two people on this computer do not share a workspace. There is no Cursor
+  // key, so the session stays on the no-AI path.
+  const s = create({ email: clean, cursorUserId: `email:${clean}` });
   s.guest = true;
-  s.profile = 'Guest';
+  s.profile = 'Email';
   return s;
 }
 
@@ -318,5 +330,5 @@ function hostOk(req) {
 
 module.exports = {
   config, buildConfig, isAllowed, orgVisible, nameFromEmail, displayName, userIdFor,
-  create, fromRequest, publicUser, isAdminProfile, canUseAdminConsole, cookieFor, clearCookie, startLogin, pollLogin, cancelLogin, logout, adminLogin, guestLogin, originOk, corsOrigin, hostOk, reachCursor,
+  create, fromRequest, publicUser, isAdminProfile, canUseAdminConsole, cookieFor, clearCookie, startLogin, pollLogin, cancelLogin, logout, adminLogin, guestLogin, emailDomains, companyEmail, originOk, corsOrigin, hostOk, reachCursor,
 };

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, fmtDate, navigate, orgFacts, orgLabel, readFile, useJob } from '../lib.js';
-import { Button, Card, Dropzone, Empty, Facts, Icon, IconTile, Num, OrgSelect, Tabs } from '../ui.jsx';
+import { Button, Card, Dropzone, Empty, Facts, Icon, IconTile, Num, OrgSelect, Tabs, ReportHero, Donut } from '../ui.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 
@@ -22,24 +22,22 @@ export function GateResults({ run }) {
   const fails = [...(run.validationFailures || []), ...(run.deployFailures || [])];
   return (
     <div className="col" style={{ gap: 'var(--gap)' }}>
-      <Card>
-        <div className="row wrap" style={{ gap: 18 }}>
-          <span className={`gate-verdict ${s.approved ? 'ok' : 'bad'}`}><Icon name={s.approved ? 'award' : 'xCircle'} size={20} />{s.approved ? 'Approved for deployment' : 'Not approved'}</span>
-          <div className="grow">
-            <h2>{run.title}</h2>
-            <Facts items={[
-              ...orgFacts(run.org, 'Target '),
-              { label: 'Package from', value: run.source },
-              { label: 'Package format', value: run.format },
-              { label: 'Tests run', value: run.testLevel },
-              { label: 'Run on', value: fmtDate(run.createdAt) },
-              { label: 'Took', value: `${(run.durationMs / 60000).toFixed(1)} min` },
-            ]} />
-          </div>
-          <ReportActions run={run} />
-        </div>
-        {run.reasons.length > 0 && <ul className="gate-reasons mt">{run.reasons.map((r) => <li key={r}><Icon name="alert" size={14} />{r}</li>)}</ul>}
-      </Card>
+      <ReportHero
+        title={run.title}
+        actions={<ReportActions run={run} />}
+        chart={s.coverage != null ? <Donut value={Math.round(s.coverage)} label="coverage" size={170} segments={[{ label: 'Covered', value: s.coverage, color: s.coverage >= s.threshold ? 'var(--ok)' : 'var(--bad)' }, { label: 'Not covered', value: Math.max(0, 100 - s.coverage), color: 'var(--track)' }]} /> : null}
+        verdict={{ tone: s.approved ? 'ok' : 'bad', icon: s.approved ? 'award' : 'xCircle', text: s.approved ? 'Approved for deployment' : 'Not approved' }}
+        facts={<Facts items={[
+          ...orgFacts(run.org, 'Target '),
+          { label: 'Package from', value: run.source },
+          { label: 'Package format', value: run.format },
+          { label: 'Tests run', value: run.testLevel },
+          { label: 'Run on', value: fmtDate(run.createdAt) },
+          { label: 'Took', value: `${(run.durationMs / 60000).toFixed(1)} min` },
+        ]} />}
+      >
+        {run.reasons.length > 0 && <ul className="gate-reasons" style={{ gridColumn: '1 / -1' }}>{run.reasons.map((r) => <li key={r}><Icon name="alert" size={14} />{r}</li>)}</ul>}
+      </ReportHero>
       <div className="grid g4">
         {[
           ['Components', s.components, 'layers', 'blue', run.format || ''],

@@ -17,7 +17,7 @@ const SECTIONS = {
       { icon: 'cloud', head: 'Salesforce CLI and your orgs', text: 'Stratos uses the Salesforce CLI on this computer. It lists the orgs you have logged in to, and it uses those saved logins (access tokens) to read org information, metadata, limits and records. It changes an org only when you confirm a deployment or a fix. You choose which orgs Stratos may use.' },
       { icon: 'code', head: 'PMD and Java', text: 'Code reviews run PMD with Java on this computer. Your code is scanned here and is not sent anywhere. It leaves this computer only if you ask the AI for a fix, and then only the code needed for that fix is sent to Cursor.' },
       { icon: 'db', head: 'What is saved, and where', text: 'Reports, run history, settings and notifications are saved in your own workspace folder on this computer. If you connect a OneDrive or SharePoint folder, Stratos reads the files in the folders you choose and may save reports into them.' },
-      { icon: 'users', head: 'Your company\'s sign-in record', text: 'If your company set up a login flow for Stratos, your name, email and the time you signed in are sent to it, so your profile can be looked up.' },
+      { icon: 'users', head: 'Your company\'s sign-in record', text: 'Your name, email and the time you signed in are written to the shared Users workbook in SharePoint (the AI Hub / Login Users folder). Signing in with Cursor and signing in with email are recorded as two rows. A later sign-in updates the last login time.' },
       { icon: 'shield', head: 'Your responsibility', text: 'Use only orgs you are allowed to use, and check what the AI writes before you rely on it or deploy it. Findings, scores and estimates are guidance and not a substitute for your own review.' },
     ],
     glance: [
@@ -29,14 +29,14 @@ const SECTIONS = {
     accept: 'I have read and I acknowledge that Stratos will connect to my Cursor account, the Salesforce CLI and PMD on this computer as described above.',
     go: 'Continue to Cursor',
   },
-  guest: {
-    title: 'Before you continue as a guest',
-    lead: 'A guest does not use a Cursor account. This is what Stratos will and will not do. Please read all of it.',
+  email: {
+    title: 'Before you sign in with email',
+    lead: 'You are signing in with your company email, without a Cursor account. This is what Stratos will and will not do. Please read all of it.',
     items: [
-      { icon: 'lock', head: 'No Cursor, no AI', text: 'You are not signed in to Cursor, so the AI assistant and every feature that needs it (writing test cases, AI fixes, AI estimates) stay switched off. Everything else works. You can sign out and sign in with Cursor at any time.' },
-      { icon: 'cloud', head: 'Salesforce CLI and your orgs', text: 'Stratos uses the Salesforce CLI on this computer. You log in to each org yourself, a Production or a Sandbox, from the Connections page. The login opens in your browser and is saved by the CLI on this computer. As a guest you do not see other Salesforce logins stored on this computer, and Stratos reads only the orgs you add. It changes an org only when you confirm a deployment.' },
+      { icon: 'lock', head: 'No Cursor, no AI', text: 'This sign-in does not use Cursor, so the AI assistant and every feature that needs it (writing test cases, AI fixes, AI estimates) stay switched off. Everything else works. You can sign out and sign in with Cursor at any time.' },
+      { icon: 'cloud', head: 'Salesforce CLI and your orgs', text: 'Stratos uses the Salesforce CLI on this computer. You log in to each org yourself, a Production or a Sandbox, from the Connections page. The login opens in your browser and is saved by the CLI on this computer. With an email sign-in you do not see other Salesforce logins stored on this computer, and Stratos reads only the orgs you add. It changes an org only when you confirm a deployment.' },
       { icon: 'code', head: 'PMD and Java', text: 'Code reviews run PMD with Java on this computer. Your code is scanned here and is not sent anywhere.' },
-      { icon: 'db', head: 'What is saved, and where', text: 'Reports, run history and settings are saved in a guest workspace folder on this computer. Anyone who continues as a guest on this computer uses the same guest workspace.' },
+      { icon: 'db', head: 'What is saved, and where', text: 'Only a company email address is accepted. Reports, run history and settings are saved in a workspace for that email on this computer. Your name, email and the time you signed in are written to the shared Users workbook in SharePoint, not only on this computer.' },
       { icon: 'shield', head: 'Your responsibility', text: 'Use only orgs you are allowed to use. Findings, scores and estimates are guidance and not a substitute for your own review.' },
     ],
     glance: [
@@ -45,8 +45,8 @@ const SECTIONS = {
       [true, 'PMD code review, impact analysis, deployments and reports'],
       [true, 'Salesforce orgs that you log in to yourself from the Connections page'],
     ],
-    accept: 'I have read and I acknowledge that, as a guest, Stratos will use the Salesforce CLI and PMD on this computer as described above, and that AI features are not available.',
-    go: 'Continue as guest',
+    accept: 'I have read and I acknowledge that Stratos will use the Salesforce CLI and PMD on this computer as described above, and that AI features are not available with an email sign-in.',
+    go: 'Sign in with email',
   },
 };
 
@@ -76,15 +76,15 @@ export default function TermsDialog({ mode, onAccept, onCancel }) {
       <motion.div className="tm-card" role="dialog" aria-modal="true" aria-labelledby="tm-title" initial={{ opacity: 0, y: 22, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12 }} transition={{ type: 'spring', stiffness: 380, damping: 30 }}>
         <header className="tm-head">
           <div className="tm-head-copy">
-            <div className="tm-kicker">{mode === 'guest' ? 'Guest access' : 'Cursor sign-in'}</div>
+            <div className="tm-kicker">{mode === 'email' ? 'Email sign-in' : 'Cursor sign-in'}</div>
             <h3 id="tm-title">{t.title}</h3>
             <p>{t.lead}</p>
           </div>
-          <Pal name={mode === 'guest' ? 'astro' : 'einstein'} size={108} className="tm-pal" />
+          <Pal name={mode === 'email' ? 'astro' : 'einstein'} size={108} className="tm-pal" />
         </header>
         <div className="tm-body" ref={body} onScroll={check} tabIndex={0}>
           <div className="tm-glance">
-            <div className="tm-glance-t">{mode === 'guest' ? 'What you get as a guest' : 'What you get with Cursor'}</div>
+            <div className="tm-glance-t">{mode === 'email' ? 'What you get with email' : 'What you get with Cursor'}</div>
             {t.glance.map(([yes, text]) => (
               <div key={text} className={`tm-gl ${yes ? 'on' : 'off'}`}>
                 <span className="tm-gi"><Icon name={yes ? 'check' : 'x'} size={12} stroke={2.6} /></span>

@@ -1,12 +1,14 @@
 import { useCallback, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
-import { ACTIVITY_HUE, ACTIVITY_ICON, navigate, timeAgo, useDismiss } from '../lib.js';
+import { ACTIVITY_HUE, ACTIVITY_ICON, JOB_LABEL, jobLink, navigate, timeAgo, useDismiss, useRunning } from '../lib.js';
 import { Button, Icon } from '../ui.jsx';
+import { jobNow } from './RunningTray.jsx';
 
 const TONE_HUE = { ok: 'green', bad: 'rose', warn: 'amber' };
 
 export default function NotificationBell() {
   const { notes, unread, markRead, clearNotes, notifyPrefs } = useApp();
+  const { running } = useRunning();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const close = useCallback(() => setOpen(false), []);
@@ -23,6 +25,7 @@ export default function NotificationBell() {
     <div className="menu-anchor" ref={ref}>
       <button className="icon-btn" title="Notifications" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Icon name="bell" size={18} />
+        {running.length > 0 && <span className="bell-run" title="Something is running" />}
         {unread > 0 && <span className="badge-n">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
@@ -33,6 +36,25 @@ export default function NotificationBell() {
             {notes.length > 0 && <Button size="sm" variant="ghost" icon="trash" title="Clear all" onClick={clearNotes} />}
           </div>
           <div className="divider" />
+          {running.length > 0 && (
+            <div className="note-live">
+              <div className="small faint" style={{ padding: '2px 12px 6px' }}>In progress</div>
+              {running.map((j) => {
+                const now = jobNow(j);
+                return (
+                  <div key={j.id} className="note" onClick={() => { navigate(jobLink(j)); setOpen(false); }}>
+                    <span className="hue-tile hue-blue"><span className="spin" /></span>
+                    <div className="grow">
+                      <div className="t">{j.title || JOB_LABEL[j.kind] || j.kind}</div>
+                      <div className="x">{now.label}{now.detail ? ` · ${now.detail}` : ''} · {now.pct}%</div>
+                      <div className="bar" style={{ height: 5, marginTop: 6 }}><i style={{ width: `${now.pct}%`, background: 'var(--accent)', transition: 'width .6s' }} /></div>
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="divider" />
+            </div>
+          )}
           {!notes.length ? (
             <div className="empty" style={{ padding: '28px 16px' }}>
               <div className="ic"><Icon name="bell" size={20} /></div>

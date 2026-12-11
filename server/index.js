@@ -16,6 +16,7 @@ const docx = require('./lib/docx');
 const htmldoc = require('./lib/htmldoc');
 const sharepoint = require('./lib/sharepoint');
 const flows = require('./lib/flows');
+const signins = require('./lib/signins');
 const precheck = require('./lib/precheck');
 const parsers = require('./lib/parsers');
 const reports = require('./lib/reports');
@@ -105,18 +106,26 @@ const withCard = (lib, run) => ({ create: (o) => lib.create({ ...o, card: o.card
 store.onRunSaved((run) => sharepoint.mirrorRun(run, (r) => { const build = reportFor(r.kind); return build ? build(r, withCard(docx, r)).toBuffer() : null; }));
 
 // ---------- sign-in with Cursor ----------
-const publicInfo = () => ({ name: 'Stratos', version: pkg.version, hosted: HOSTED, accessConfigured: auth.config.accessConfigured, adminLogin: auth.config.adminLogin, adminPassword: !!process.env.STRATOS_ADMIN_PASSWORD });
+const publicInfo = () => ({ name: 'Stratos', version: pkg.version, hosted: HOSTED, accessConfigured: auth.config.accessConfigured, adminLogin: auth.config.adminLogin, adminPassword: !!process.env.STRATOS_ADMIN_PASSWORD, emailDomains: auth.emailDomains() });
 /** Finishes a sign-in: starts the session cookie and, on a personal computer, adopts data saved before sign-in existed. */
 async function openSession(req, res, session) {
   if (!HOSTED && !session.admin && !session.guest) store.adoptLegacyData(session.id);
   // The users sheet gives the profile: Developer for everyone, Admin only where the owner changed the row by hand.
-  // recordLogin never throws and gives up after a few seconds, so a broken flow cannot block sign-in. A guest has no
-  // account to look up.
-  const login = session.guest ? { profile: 'Guest', source: 'guest', configured: false } : await flows.recordLogin(auth.publicUser(session));
-  session.profile = login.profile;
-  session.profileSource = login.source; // 'sheet', 'remembered' or 'default'
+  // recordLogin never throws and gives up after a few seconds, so a broken flow cannot block sign-in. A guest is
+  // recorded too, but stays a guest in the app whatever the sheet answers.
+  const person = auth.publicUser(session);
+  const how = session.admin ? 'Admin' : session.guest ? 'Email' : 'Cursor';
+  const loginType = how === 'Email' ? 'Email' : 'Cursor';
+  const when = signins.stamp();
+  const sent = await flows.recordLogin(person, 'Developer', { loginType, when });
+  const login = session.guest ? { profile: 'Email', source: 'email', configured: sent.configured } : sent;
+  if (!session.guest) session.profile = login.profile;
+  session.profileSource = login.source; // 'sheet', 'remembered', 'email' or 'default'
   session.loginFlow = login.configured; // whether the login flow is set up at all
-  ctx.run(session, () => store.log('signed-in', { via: session.admin ? 'admin' : session.guest ? 'guest' : 'cursor', profile: session.profile, profileFrom: login.source, terms: session.terms || null }));
+  // The login flow writes the shared sheet (one writer, no edit access needed by anyone else). The OneDrive copy is only
+  // a fallback for when the flow is not set up or did not answer, so a sign-in is never written twice.
+  if (!sent.sent) signins.record({ name: session.name, email: session.email, loginType, when, profile: session.guest ? 'Developer' : session.profile });
+  ctx.run(session, () => store.log('signed-in', { via: how.toLowerCase(), email: session.email || null, profile: session.profile, profileFrom: login.source, terms: session.terms || null }));
   // A website on another address cannot keep this server's cookie, so it is given the session to send as a bearer token.
   if (auth.corsOrigin(req)) return { ...publicInfo(), signedIn: true, user: auth.publicUser(session), token: session.sid };
   res.setHeader('Set-Cookie', auth.cookieFor(req, session.sid));
@@ -131,13 +140,13 @@ route('GET', '/api/auth/checks/:id', async ({ params }) => precheck.run(params.i
 // The one-click fix for a missing Cursor SDK. It only runs when the SDK is really missing (see precheck.installSdk).
 route('POST', '/api/auth/fix/install-sdk', async () => precheck.installSdk(), { public: true });
 // The version of the terms people acknowledge before signing in. Raise it when the terms change.
-const TERMS_VERSION = '2026-12';
+const TERMS_VERSION = '2026-12-email';
 // How long a guest's org login may take before it is forgotten (the browser sign-in window).
 const GUEST_LOGIN_MS = 20 * 60 * 1000;
-route('POST', '/api/auth/guest', async ({ req, res, body }) => {
+route('POST', '/api/auth/email', async ({ req, res, body }) => {
   if (!body || body.acknowledged !== true) throw Object.assign(new Error('Read the terms and tick the box to continue.'), { status: 400 });
-  const session = auth.guestLogin();
-  session.terms = { version: TERMS_VERSION, mode: 'guest', at: new Date().toISOString() };
+  const session = auth.guestLogin(body.email);
+  session.terms = { version: TERMS_VERSION, mode: 'email', at: new Date().toISOString() };
   return openSession(req, res, session);
 }, { public: true });
 route('POST', '/api/auth/login', async ({ req, res, body }) => {
@@ -161,7 +170,7 @@ route('POST', '/api/auth/logout', async ({ req, res }) => {
 route('GET', '/api/health', async () => {
   const s = store.getSettings();
   const u = ctx.user();
-  return { ok: true, name: 'Stratos', version: pkg.version, node: process.version, hosted: HOSTED, adminConsole: !HOSTED && auth.canUseAdminConsole(u), guest: !!u.guest, profile: u.profile || 'Developer', profileSource: u.profileSource || 'default', loginFlow: !!u.loginFlow, user: u.name, email: u.email, preferences: s.preferences, notifications: s.notifications, aiModel: s.aiModel || ai.DEFAULT_MODEL, tools: Object.keys(tools) };
+  return { ok: true, name: 'Stratos', version: pkg.version, node: process.version, hosted: HOSTED, adminConsole: !HOSTED && auth.canUseAdminConsole(u), adminGate: /^(1|true|yes|on)$/i.test(String(process.env.STRATOS_ADMIN_GATE || '').trim()), guest: !!u.guest, profile: u.profile || 'Developer', profileSource: u.profileSource || 'default', loginFlow: !!u.loginFlow, user: u.name, email: u.email, preferences: s.preferences, notifications: s.notifications, aiModel: s.aiModel || ai.DEFAULT_MODEL, tools: Object.keys(tools) };
 });
 // ---------- ideas and feedback (everyone's go to data/system/ideas.jsonl so the owner can read them) ----------
 const IDEA_CATEGORIES = ['High Value', 'Good to Have', 'Nice to Have', 'Exploratory Idea'];
@@ -510,79 +519,24 @@ route('POST', '/api/ai/chat', async ({ body, res }) => {
   res.end();
   return STREAMED;
 });
-// ---------- Admin Console (only on the computer where Stratos runs) ----------
-const consoleLib = require('./lib/console');
-/** Console routes: only people the users sheet marks Admin, on the computer that runs Stratos. */
-const consoleRoute = (method, pattern, handler) => route(method, pattern, async (a) => { consoleLib.assertAdmin(); return handler(a); });
-// Website and Git repository, changed from the Admin Console (the website applies at once, the repository is the origin remote).
+// ---------- Admin setup (only on the computer where Stratos runs, only for Admins) ----------
+const adminAccess = require('./lib/adminAccess');
+/** Setup routes: only people the users sheet marks Admin, on the computer that runs Stratos. */
+const consoleRoute = (method, pattern, handler) => route(method, pattern, async (a) => { adminAccess.assertAdmin(); return handler(a); });
+// Website, Git repository and sign-in sheet link, changed from the Admin Console (the website applies at once, the repository is the origin remote).
 const hosting = require('./lib/hosting');
 hosting.applyAtStartup();
 consoleRoute('GET', '/api/hosting', async () => hosting.status());
 consoleRoute('POST', '/api/hosting', async ({ body }) => hosting.save(body));
-const ndjson = (res) => {
-  res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
-  // The page may have gone (Stop, reload, closed tab): writing to a closed connection is simply skipped.
-  return (o) => { if (!res.destroyed && !res.writableEnded) res.write(`${JSON.stringify(o)}\n`); };
-};
-/**
- * Streams the event lines of one action, then the request as it is now, or an error line. When the page goes away
- * before the action ends (the admin pressed Stop, or closed the tab), the request is stopped, so nothing keeps
- * running for nobody. `id` is known up front, or learnt from the 'request' event of a new request.
- */
-async function streamConsole(res, id, action) {
-  const write = ndjson(res);
-  const who = ctx.user();
-  const target = { id, gone: false };
-  // The close event does not run inside this request's sign-in context, so the stop is run in it explicitly.
-  const stop = () => { if (target.id) ctx.run(who, () => consoleLib.stopRequest(target.id)).catch(() => {}); };
-  res.on('close', () => { if (!res.writableFinished) { target.gone = true; stop(); } });
-  try {
-    await action((e) => {
-      if (e.type === 'request') { target.id = e.id; if (target.gone) stop(); }
-      write(e);
-    });
-    if (!target.gone) write({ type: 'done', request: await consoleLib.detail(target.id) });
-  } catch (e) {
-    write({ type: 'error', error: e.message });
-  }
-  if (!res.writableEnded) res.end();
-  return STREAMED;
-}
-consoleRoute('GET', '/api/console', async () => consoleLib.status());
-consoleRoute('GET', '/api/console/requests/:id', async ({ params }) => consoleLib.detail(params.id));
-consoleRoute('POST', '/api/console/requests', async ({ body, res }) => {
-  consoleLib.assertLocal();
-  return streamConsole(res, null, (write) => consoleLib.createRequest({ message: body.message, title: body.title, mode: body.mode, model: body.model }, write));
-});
-consoleRoute('POST', '/api/console/requests/:id/message', async ({ params, body, res }) => {
-  consoleLib.assertLocal();
-  return streamConsole(res, params.id, (write) => consoleLib.sendMessage(params.id, body.message, write, { mode: body.mode, model: body.model }));
-});
-consoleRoute('POST', '/api/console/requests/:id/checks', async ({ params, res }) => {
-  consoleLib.assertLocal();
-  return streamConsole(res, params.id, (write) => consoleLib.checks(params.id, write));
-});
-consoleRoute('POST', '/api/console/requests/:id/stop', async ({ params }) => {
-  await consoleLib.stopRequest(params.id);
-  return consoleLib.detail(params.id);
-});
-consoleRoute('DELETE', '/api/console/requests/:id', async ({ params }) => consoleLib.deleteRequest(params.id));
-consoleRoute('POST', '/api/console/clear-finished', async () => consoleLib.clearFinished());
-consoleRoute('POST', '/api/console/requests/:id/keep', async ({ params, body }) => {
-  await consoleLib.keepRequest(params.id, body.message);
-  return consoleLib.detail(params.id);
-});
-consoleRoute('POST', '/api/console/requests/:id/publish', async ({ params }) => {
-  await consoleLib.publishRequest(params.id);
-  return consoleLib.detail(params.id);
-});
-consoleRoute('POST', '/api/console/requests/:id/discard', async ({ params }) => {
-  await consoleLib.discardRequest(params.id);
-  return consoleLib.detail(params.id);
-});
-consoleRoute('POST', '/api/console/requests/:id/revert', async ({ params }) => {
-  const r = await consoleLib.revertRequest(params.id);
-  return consoleLib.detail(r.id);
+// Sign-in tracking. The login flow (server/flows.json) writes the shared sheet. This reports whether the flow is set up
+// and sends the admin's own sign-in through it, so a moved sheet can be checked with one button.
+consoleRoute('GET', '/api/signin-sheet', async () => ({ flowConfigured: flows.loginConfigured(), ...hosting.signInStatus() }));
+consoleRoute('POST', '/api/signin-sheet/check', async () => {
+  const u = ctx.user();
+  if (!u.email) throw Object.assign(new Error('Your sign-in has no email, so there is no row to check with.'), { status: 400 });
+  const r = await flows.recordLogin({ name: u.name, email: u.email }, 'Developer', { loginType: u.guest ? 'Email' : 'Cursor', when: signins.stamp() });
+  const check = hosting.noteSignInCheck({ configured: r.configured, ok: r.sent, error: r.error || '', profile: r.profile, source: r.source });
+  return { flowConfigured: r.configured, ...hosting.signInStatus(), check };
 });
 // ---------- automatic updates (a Git clone of this project updates itself from GitHub; see lib/update.js) ----------
 const update = require('./lib/update');
@@ -666,8 +620,8 @@ const server = http.createServer(async (req, res) => {
     });
     return res.end();
   }
-  // `commit` is the code this Stratos started with, `busy` is true while a job or an Admin Console request is running.
-  if (url.pathname === '/healthz') return send(res, 200, { ok: true, commit: STARTED_COMMIT, busy: consoleLib.busyCount() + jobs.runningCount() > 0 });
+  // `commit` is the code this Stratos started with, `busy` is true while a job is running.
+  if (url.pathname === '/healthz') return send(res, 200, { ok: true, commit: STARTED_COMMIT, busy: jobs.runningCount() > 0 });
   if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
   const r = routes.find((x) => x.method === req.method && x.re.test(url.pathname));
   if (!r) return send(res, 404, { error: 'Not found' });

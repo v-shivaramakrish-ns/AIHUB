@@ -2,7 +2,7 @@
 
 Stratos writes two sheets in SharePoint through Power Automate flows:
 
-- **Logins**: one row per person (Name, Email, Last logged in, Profile).
+- **Logins**: one row per email and login type (S.No, Name, Email, LoginType (Cursor or Email), FirstLoginDateTime, LastLoginDateTime, Profile, Status). The same person signing in with Cursor and with email is two rows.
 - **Suggestions**: one row per idea shared in Stratos (Date, Name, Email, Category, Suggestion, Page).
 
 The flow URLs live in `server/flows.json`. Each URL is a secret: anyone who has it can add rows to the sheet.
@@ -18,12 +18,16 @@ The **Profile** column decides what a person can do. It is the only place that s
 
 ### What the login flow must do
 
-Stratos sends the flow `name`, `email` (always lower case), `profile` (always `Developer`) and `lastLoggedIn`, then waits up to 8 seconds for the answer. The flow must:
+Stratos sends the flow `name`, `email` (always lower case), `loginType` (`Cursor` or `Email`), `profile` (`Developer` for a new row), `status` (`Active`), `firstLoginDateTime`, `lastLoginDateTime`, then waits up to 8 seconds for the answer. The flow must:
 
-1. Look for a row whose Email equals the email (compare with `toLower()` on both sides, so a hand-typed capital letter does not hide the row).
-2. If there is **no row**, add one with the Name, Email, Last logged in and the Profile that was sent (Developer).
-3. If there **is a row**, update Name and Last logged in. **Do not touch Profile.**
+1. Look for a row whose Email equals the email **and** whose LoginType equals `loginType` (compare with `toLower()` on both sides).
+2. If there is **no row**, add one with S.No, Name, Email, LoginType, FirstLoginDateTime and LastLoginDateTime (both set to the sent time), Profile (`Developer`) and Status (`Active`).
+3. If there **is a row**, update only LastLoginDateTime. **Do not touch Name, Profile or Status.**
 4. Finish with a **Response** step (status 200, header `Content-Type: application/json`) whose body is `{ "profile": "<the Profile cell of that row>" }`.
+
+Set up the flow once, with the owner's account, and keep the Excel file on a SharePoint team site owned by at least two people. Paste the flow's HTTP URL in `server/flows.json`, then paste the sheet's address in **Admin Console > Website and Git repository > Sign-in sheet** so admins can open it. Only admins get edit access to the sheet; people who sign in need none.
+
+While the flow answers, Stratos does not write the OneDrive copy (`server/signin-sheet.json`). That copy is only used when the flow is not set up or does not answer.
 
 Without the Response step Stratos treats everyone as Developer and writes `login-profile-missing` to `data/logs/activity.log`.
 

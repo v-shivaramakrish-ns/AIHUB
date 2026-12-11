@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, fmtDate, orgFacts, orgLabel, useStored } from '../lib.js';
-import { Button, Card, ConnectGate, Donut, Facts, Icon, IconTile, OrgSelect, ScoreRing, StatusPill } from '../ui.jsx';
+import { Button, Card, ConnectGate, Donut, Facts, Icon, IconTile, OrgSelect, ScoreRing, StatusPill, ReportHero, DonutLegend } from '../ui.jsx';
 import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
 
 const CAT = { 'Code quality': ['code', 'violet'], Automation: ['zap', 'amber'], Security: ['lock', 'rose'], 'Users & licenses': ['users', 'blue'], 'Limits & storage': ['db', 'teal'], Operations: ['activity', 'green'] };
@@ -17,30 +17,23 @@ export function HealthResults({ run }) {
   }, [run, s, setAiContext]);
   const items = run.items.filter((i) => show === 'all' || i.status === 'fail' || i.status === 'warn' || i.status === 'error');
 
+  const segs = [{ label: 'Healthy', value: s.ok, color: 'var(--ok)' }, { label: 'Review', value: s.warn, color: 'var(--warn)' }, { label: 'Action needed', value: s.fail, color: 'var(--bad)' }, { label: 'Info / not checked', value: (s.info || 0) + (s.error || 0), color: 'var(--manual)' }];
   return (
     <div className="col" style={{ gap: 'var(--gap)' }}>
-      <Card>
-        <div className="row wrap" style={{ gap: 22 }}>
-          <Donut value={s.score} label="healthy" size={140} segments={[{ label: 'Healthy', value: s.ok, color: 'var(--ok)' }, { label: 'Review', value: s.warn, color: 'var(--warn)' }, { label: 'Action needed', value: s.fail, color: 'var(--bad)' }, { label: 'Info / not checked', value: (s.info || 0) + (s.error || 0), color: 'var(--manual)' }]} />
-          <div className="grow">
-            <h2>{run.title}</h2>
-            <Facts items={[
-              ...orgFacts(run.org),
-              { label: 'API version', value: run.apiVersion },
-              { label: 'Salesforce calls made', value: run.apiCalls },
-              { label: 'Run on', value: fmtDate(run.createdAt) },
-              { label: 'Took', value: `${(run.durationMs / 1000).toFixed(1)} s` },
-            ]} />
-            <div className="row wrap mt">
-              <span className="pill hue-green"><Icon name="checkCircle" size={13} />{s.ok} healthy</span>
-              <span className="pill hue-amber"><Icon name="alert" size={13} />{s.warn} to review</span>
-              <span className="pill hue-rose"><Icon name="xCircle" size={13} />{s.fail} need action</span>
-              {s.error > 0 && <span className="pill"><Icon name="info" size={13} />{s.error} not checked</span>}
-            </div>
-          </div>
-          <ReportActions run={run} />
-        </div>
-      </Card>
+      <ReportHero
+        title={run.title}
+        actions={<ReportActions run={run} />}
+        chart={<Donut value={s.score} label="healthy" size={170} segments={segs} />}
+        verdict={{ tone: s.fail ? 'bad' : s.warn ? 'warn' : 'ok', icon: s.fail ? 'xCircle' : s.warn ? 'alert' : 'checkCircle', text: s.fail ? `${s.fail} need action` : s.warn ? `${s.warn} to review` : 'All healthy' }}
+        legend={<DonutLegend segments={segs} />}
+        facts={<Facts items={[
+          ...orgFacts(run.org),
+          { label: 'API version', value: run.apiVersion },
+          { label: 'Salesforce calls made', value: run.apiCalls },
+          { label: 'Run on', value: fmtDate(run.createdAt) },
+          { label: 'Took', value: `${(run.durationMs / 1000).toFixed(1)} s` },
+        ]} />}
+      />
       <div className="grid g3">
         {run.categories.map((c) => {
           const [icon, hue] = CAT[c.name] || ['layers', 'blue'];

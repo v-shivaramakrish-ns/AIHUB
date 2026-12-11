@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, readFile, fmtDate } from '../lib.js';
-import { Button, Card, Dropzone, Empty, Icon, IconTile, Modal, SearchBox, matches } from '../ui.jsx';
+import { Button, Card, Dropzone, Empty, Icon, IconTile, Modal, SearchBox, matches, ReportHero } from '../ui.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 
 const FIB = [1, 2, 3, 5, 8, 13, 21];
@@ -87,18 +87,16 @@ export function SizingResults({ run: initial }) {
 
   return (
     <div className="col" style={{ gap: 'var(--gap)' }}>
-      <Card>
-        <div className="row wrap" style={{ gap: 14 }}>
-          <IconTile icon="ruler" hue="amber" size={44} />
-          <div className="grow">
-            <h2>{run.title}</h2>
-            <div className="small muted">{fmtDate(run.updatedAt || run.createdAt)} · {run.model}{run.aiModel ? ` · AI reviewed with ${run.aiModel}` : ''}</div>
-          </div>
+      <ReportHero
+        icon={<IconTile icon="ruler" hue="amber" size={44} />}
+        title={run.title}
+        subtitle={`${fmtDate(run.updatedAt || run.createdAt)} · ${run.model}${run.aiModel ? ` · AI reviewed with ${run.aiModel}` : ''}`}
+        actions={<>
           {dirty && <Button variant="primary" icon="check" loading={saving} onClick={save}>Save changes</Button>}
           <Button icon="sparkles" loading={refining} onClick={refine} title="Ask Cursor AI for a second opinion on up to 25 stories">AI second opinion</Button>
           <ReportActions run={run} />
-        </div>
-      </Card>
+        </>}
+      />
 
       <div className="grid g4">
         <div className="kpi hue-blue"><div className="top"><IconTile icon="rows" hue="blue" size={34} /><span className="lbl">Stories</span></div><div className="val">{stories.length}</div><div className="foot">avg {(total / Math.max(1, stories.length)).toFixed(1)} pts</div></div>

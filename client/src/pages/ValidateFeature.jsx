@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, downloadUrl, fmtDate, orgFacts, orgLabel, readFile, useJob } from '../lib.js';
-import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Facts, Icon, IconTile, Num, OrgSelect, SearchBox, Tabs, matches } from '../ui.jsx';
+import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Facts, Icon, IconTile, Num, OrgSelect, SearchBox, Tabs, matches, ReportHero } from '../ui.jsx';
 import { Attention } from '../ui.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
@@ -30,32 +30,26 @@ export function ValidationResults({ run }) {
   const excel = async () => { try { await downloadUrl(`/api/runs/${run.id}/export.xlsx`); toast('Excel workbook downloaded', 'ok'); } catch (e) { toast(e.message, 'bad'); } };
   return (
     <div className="col" style={{ gap: 'var(--gap)' }}>
-      <Card>
-        <div className="row wrap" style={{ gap: 18 }}>
-          <span className={`gate-verdict ${!s.failed && !s.blocked ? 'ok' : s.failed ? 'bad' : 'warn'}`}><Icon name={!s.failed && !s.blocked ? 'award' : 'alert'} size={20} />{!s.failed && !s.blocked ? 'Feature validated' : `${s.passed} of ${s.total} passed`}</span>
-          <div className="grow">
-            <h2>{run.title}</h2>
-            <Facts items={[
-              ...orgFacts(run.org),
-              { label: 'Checked as user', value: run.runAs ? `${run.runAs.Name} (${run.runAs.profile || 'no profile'})` : 'n/a' },
-              { label: 'Checks made in the org', value: s.checks },
-              { label: 'Run on', value: fmtDate(run.createdAt) },
-            ]} />
+      <ReportHero
+        title={run.title}
+        actions={<><Button variant="primary" icon="download" onClick={excel}>Excel</Button><ReportActions run={run} /></>}
+        chart={<Donut segments={segs} value={s.score} label="passed" size={170} />}
+        verdict={{ tone: !s.failed && !s.blocked ? 'ok' : s.failed ? 'bad' : 'warn', icon: !s.failed && !s.blocked ? 'award' : 'alert', text: !s.failed && !s.blocked ? 'Feature validated' : `${s.passed} of ${s.total} passed` }}
+        legend={<DonutLegend segments={segs} />}
+        facts={<Facts items={[
+          ...orgFacts(run.org),
+          { label: 'Checked as user', value: run.runAs ? `${run.runAs.Name} (${run.runAs.profile || 'no profile'})` : 'n/a' },
+          { label: 'Checks made in the org', value: s.checks },
+          { label: 'Run on', value: fmtDate(run.createdAt) },
+        ]} />}
+      >
+        {run.advice && run.advice.summary && (
+          <div className="col ai-summary" style={{ gap: 6 }}>
+            <div className="small row" style={{ gap: 6 }}><Icon name="sparkles" size={14} /><b>Cursor's summary</b></div>
+            <div className="small">{run.advice.summary}</div>
           </div>
-          <Button variant="primary" icon="download" onClick={excel}>Excel</Button>
-          <ReportActions run={run} />
-        </div>
-        <div className="donut-wrap mt">
-          <Donut segments={segs} value={s.score} label="passed" size={150} />
-          <DonutLegend segments={segs} />
-          {run.advice && run.advice.summary && (
-            <div className="col ai-summary" style={{ gap: 6, maxWidth: 520 }}>
-              <div className="small row" style={{ gap: 6 }}><Icon name="sparkles" size={14} /><b>Cursor's summary</b></div>
-              <div className="small">{run.advice.summary}</div>
-            </div>
-          )}
-        </div>
-      </Card>
+        )}
+      </ReportHero>
       <Attention okText="Every test case passed in the org."
         items={[
           s.failed > 0 && { tone: 'bad', text: `${s.failed} test case(s) failed. ${failed.slice(0, 2).map((r) => `${r.id}: ${r.missing || r.reason || r.title}`).join(' · ')}`, action: { label: 'Show failed', onClick: () => setFilter('failed') } },

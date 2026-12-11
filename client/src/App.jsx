@@ -7,6 +7,7 @@ import NotificationBell from './components/NotificationBell.jsx';
 import CloudPicker from './components/CloudPicker.jsx';
 import AiAssistant from './components/AiAssistant.jsx';
 import RunningTray from './components/RunningTray.jsx';
+import JobDock from './components/JobDock.jsx';
 import GuestAiChip from './components/GuestAiChip.jsx';
 import ReviewFile from './pages/ReviewFile.jsx';
 import Tour from './components/Tour.jsx';
@@ -170,29 +171,6 @@ export default function App() {
     default: view = <Dashboard />;
   }
 
-  // The Admin Console on a page of its own (opened from its "New tab" button): no menu, the whole window for the work.
-  if (page === 'admin-console' && route[1] === 'full') {
-    return (
-      <div className="ac-fullpage">
-        <header className="ac-fullbar">
-          <a href="#/" className="ac-fullbrand" title="Open Stratos"><Logo size={26} /><b>Stratos</b></a>
-          <span className="ac-fullbar-t">Admin Console</span>
-          <div className="spacer" />
-          <a className="ac-toggle" href="#/admin-console"><Icon name="chevRight" size={13} />Back to Stratos</a>
-        </header>
-        <AdminConsole full />
-        <div className="toasts">
-          {toasts.map((t) => (
-            <div key={t.id} className="toast" role="status">
-              <span className="grow">{t.text}</span>
-              <button className="toast-x" onClick={() => dismissToast(t.id)} title="Dismiss" aria-label="Dismiss"><Icon name="x" size={14} stroke={2.4} /></button>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className={`app ${sidebarOpen ? '' : 'collapsed'}`}>
       <aside className="sidebar" aria-hidden={!sidebarOpen} data-tour="sidebar">
@@ -261,6 +239,7 @@ export default function App() {
       <Tour />
       <UpdateNotice />
       <div className="toasts">
+        <JobDock />
         {toasts.map((t) => (
           <div key={t.id} className="toast" role="status">
             <span style={{ color: `var(--${t.tone === 'bad' ? 'bad' : t.tone === 'ok' ? 'ok' : t.tone === 'warn' ? 'warn' : 'info'})` }}><Icon name={t.tone === 'bad' ? 'xCircle' : t.tone === 'ok' ? 'checkCircle' : 'info'} /></span>

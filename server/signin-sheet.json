@@ -1,0 +1,8 @@
+{
+  "_about": "The shared sign-in workbook. This file is part of the repo, so every copy of Stratos writes the same sheet. OneDrive must be syncing the folder on that computer (Add shortcut to OneDrive). Stratos updates Users.xlsx and OneDrive uploads it to SharePoint. A row is one email plus one login type (Cursor or Email). A later sign-in updates LastLoginDateTime only.",
+  "sharePointUrl": "https://pwc-my.sharepoint.com/:x:/r/personal/shiva_rama_krishnan_ns_pwc_com/_layouts/15/Doc.aspx?sourcedoc=%7B2AC24DDA-F166-41CB-98EE-D1986A847BD9%7D&file=Users.xlsx&action=default",
+  "relativePaths": [
+    "AI Hub/Login Users/Users.xlsx",
+    "Login Users/Users.xlsx"
+  ]
+}

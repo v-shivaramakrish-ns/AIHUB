@@ -209,3 +209,48 @@ a.code-link.line:hover { background: color-mix(in srgb, var(--accent) 22%, var(-
 /* Menus stay solid, so a character behind them never shows through the text */
 .menu, .export-menu, .tray-pop, .gai-pop { background: var(--surface); }
 .gai-face { box-shadow: 0 6px 14px -8px rgba(20, 16, 50, 0.5); }
+
+/* Result header: title and exports on top, chart with its verdict on the left, numbers and facts on the right */
+.rh { padding: 20px 22px; }
+.rh-top { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; }
+.rh-title { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 320px; }
+.rh-title h2 { margin: 0; font-size: 20px; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.rh-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.rh-body { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 24px; align-items: stretch; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); }
+.rh-body.solo { grid-template-columns: minmax(0, 1fr); }
+.rh-chart { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 4px 0; }
+.rh-chart .gate-verdict { width: 100%; justify-content: center; text-align: center; font-size: 14px; padding: 9px 12px; }
+.rh-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; justify-content: center; }
+.rh-main .facts { margin: 0; }
+.rh-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px 28px; align-items: start; }
+.rh-stats > * { min-width: 0; }
+@media (max-width: 760px) { .rh-body { grid-template-columns: minmax(0, 1fr); } }
+.rh-body[hidden] { display: none; }
+
+/* Background job cards: a moving bar while a job runs, then "finished, ready for review" */
+.toasts { max-height: calc(100vh - 110px); overflow: visible; }
+.job-toast { width: 360px; max-width: calc(100vw - 40px); align-items: flex-start; }
+.job-toast .spin { width: 18px; height: 18px; flex: none; }
+.job-toast .jt-title { font-weight: 700; font-size: 13.5px; }
+.job-toast .jt-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.job-toast .jt-link:hover { color: var(--accent-text, var(--accent)); text-decoration: underline; }
+.job-toast .jt-step { margin: 2px 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-toast .bar { height: 6px; }
+.job-toast.ok { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+.job-toast.bad { border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
+
+/* Background job cards: a moving bar while a job runs, then "finished, ready for review" */
+.toasts { max-height: calc(100vh - 110px); overflow: visible; }
+.job-toast { width: 360px; max-width: calc(100vw - 40px); align-items: flex-start; }
+.job-toast .spin { width: 18px; height: 18px; flex: none; }
+.job-toast .jt-title { font-weight: 700; font-size: 13.5px; }
+.job-toast .jt-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.job-toast .jt-link:hover { color: var(--accent-text, var(--accent)); text-decoration: underline; }
+.job-toast .jt-step { margin: 2px 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-toast .bar { height: 6px; }
+.job-toast.ok { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+.job-toast.bad { border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
+.bell-run { position: absolute; left: 6px; bottom: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); animation: bell-run 1.4s ease-out infinite; }
+@keyframes bell-run { to { box-shadow: 0 0 0 8px transparent; } }
+.note-live .note { cursor: pointer; }
+.note-live .hue-tile .spin { width: 16px; height: 16px; }

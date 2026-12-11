@@ -265,7 +265,8 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
   const [url, setUrl] = useState('');
   const [rows, setRows] = useState({});
   const [popupBlocked, setPopupBlocked] = useState(false);
-  const [terms, setTerms] = useState(null); // 'cursor' or 'guest' while the terms popup is open
+  const [terms, setTerms] = useState(null); // 'cursor' or 'email' while the terms popup is open
+  const [guestEmail, setGuestEmail] = useState('');
   const [mode, setMode] = useState('cursor'); // which way is being signed in
   const [acting, setActing] = useState('');
   const [actMsg, setActMsg] = useState({});
@@ -313,8 +314,10 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
   const required = steps.filter((s) => !s.optional);
   const passed = steps.filter((s) => res[s.id].status === 'ok').length;
   const ready = started && required.every((s) => res[s.id].status === 'ok');
-  // A guest does not need Cursor, so only the Cursor checks may be missing. A shared server has no guest sign-in.
-  const guestReady = started && !(info && info.hosted) && required.filter((s) => !CURSOR_ONLY.includes(s.id)).every((s) => res[s.id].status === 'ok');
+  // An email sign-in does not need Cursor, so only the Cursor checks may be missing.
+  const guestReady = started && required.filter((s) => !CURSOR_ONLY.includes(s.id)).every((s) => res[s.id].status === 'ok');
+  const emailDomains = (info && info.emailDomains && info.emailDomains.length) ? info.emailDomains : ['pwc.com'];
+  const guestEmailOk = emailDomains.some((d) => guestEmail.trim().toLowerCase().endsWith(`@${d}`));
   const running = steps.some((s) => res[s.id].status === 'run');
   const failed = required.filter((s) => res[s.id].status === 'bad');
   const optionalMissing = steps.filter((s) => s.optional && res[s.id].status === 'warn');
@@ -403,15 +406,15 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
     }, 1500);
   }, [done, fail]);
 
-  /** Guest: no Cursor window. The terms were acknowledged, so the server opens a guest workspace straight away. */
+  /** Email: no Cursor window. The terms were acknowledged, so the server opens a workspace for that company email. */
   const startGuest = async () => {
     setError('');
-    setMode('guest');
+    setMode('email');
     setRows({});
     setPhase('loading');
     try {
-      const r = await api.post('/api/auth/guest', { acknowledged: true });
-      if (!r.signedIn) throw new Error('The guest sign-in did not start. Try again.');
+      const r = await api.post('/api/auth/email', { acknowledged: true, email: guestEmail.trim() });
+      if (!r.signedIn) throw new Error('The email sign-in did not start. Try again.');
       await done(r, GUEST_LOAD);
     } catch (e) {
       fail(e.message);
@@ -492,8 +495,8 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
                     <p>This takes a few seconds. You do not need to do anything else.</p>
                   </div>
                 </header>
-                <Stage phase={phase} rows={rows} url={url} popupBlocked={popupBlocked} onCancel={cancel} list={mode === 'guest' ? GUEST_LOAD : LOAD} />
-                <p className="su-foot"><Icon name="lock" size={13} />{mode === 'guest' ? 'As a guest you add your own Salesforce orgs. Nothing is sent to Cursor.' : 'Stratos never sees your Cursor password. Only your account can open your reports.'}</p>
+                <Stage phase={phase} rows={rows} url={url} popupBlocked={popupBlocked} onCancel={cancel} list={mode === 'email' ? GUEST_LOAD : LOAD} />
+                <p className="su-foot"><Icon name="lock" size={13} />{mode === 'email' ? 'You add your own Salesforce orgs. Nothing is sent to Cursor.' : 'Stratos never sees your Cursor password. Only your account can open your reports.'}</p>
               </motion.div>
             ) : (
               <motion.div key="checks" className="su-split" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
@@ -516,7 +519,7 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
                     <div className="su-actions">
                       {ready || guestReady ? (
                         <>
-                          <motion.button type="button" className="su-btn go" onClick={() => setTerms('cursor')} disabled={blocked || !ready} title={ready ? undefined : 'The Cursor checks have not passed yet. Fix them, or continue as a guest.'} whileTap={{ scale: 0.985 }}>
+                          <motion.button type="button" className="su-btn go" onClick={() => setTerms('cursor')} disabled={blocked || !ready} title={ready ? undefined : 'The Cursor checks have not passed yet. Fix them, or sign in with your company email.'} whileTap={{ scale: 0.985 }}>
                             <CursorMark />
                             <span>Sign in with Cursor</span>
                             <Icon name="arrowRight" size={17} />
@@ -524,11 +527,15 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
                           {guestReady && (
                             <>
                               <div className="su-or"><span>or</span></div>
-                              <motion.button type="button" className="su-btn alt" onClick={() => setTerms('guest')} whileTap={{ scale: 0.985 }}>
+                              <label className="su-guest-email">
+                                <span>Company email</span>
+                                <input type="email" autoComplete="email" placeholder={`you@${emailDomains[0]}`} value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} />
+                              </label>
+                              <motion.button type="button" className="su-btn alt" onClick={() => setTerms('email')} disabled={!guestEmailOk} title={guestEmailOk ? undefined : `Use an @${emailDomains[0]} address`} whileTap={{ scale: 0.985 }}>
                                 <Icon name="user" size={17} />
-                                <span>Continue as guest</span>
+                                <span>Sign in with email</span>
                               </motion.button>
-                              <p className="su-guest-note">Guests have no AI and add their own Salesforce orgs.</p>
+                              <p className="su-guest-note">Only an @{emailDomains[0]} address is accepted. AI stays off until you sign in with Cursor.</p>
                             </>
                           )}
                           <button type="button" className="su-link" onClick={() => run(0)} disabled={running || !!acting}><Icon name="refresh" size={13} />Validate again</button>
@@ -546,7 +553,7 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
                     <div className="su-note bad" role="alert">
                       <Icon name="alert" size={16} />
                       <span><b>The sign-in did not finish.</b> {error}</span>
-                      <button type="button" onClick={mode === 'guest' ? startGuest : start}>Try again</button>
+                      <button type="button" onClick={mode === 'email' ? startGuest : start}>Try again</button>
                     </div>
                   )}
 
@@ -601,7 +608,7 @@ export default function SignInModal({ info, onClose, onSignedIn, onReady }) {
           </AnimatePresence>
         </motion.div>
         <AnimatePresence>
-          {terms && <TermsDialog key={terms} mode={terms} onCancel={() => setTerms(null)} onAccept={() => { const m = terms; setTerms(null); if (m === 'guest') startGuest(); else start(); }} />}
+          {terms && <TermsDialog key={terms} mode={terms} onCancel={() => setTerms(null)} onAccept={() => { const m = terms; setTerms(null); if (m === 'email') startGuest(); else start(); }} />}
         </AnimatePresence>
       </motion.div>
     </MotionConfig>

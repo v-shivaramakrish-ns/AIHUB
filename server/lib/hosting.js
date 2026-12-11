@@ -67,6 +67,42 @@ async function setRepo(text, { root = ROOT, verify = true } = {}) {
   return url;
 }
 
+/**
+ * The sign-in sheet's address, shown in the Admin Console so the admin can open it. Https only, no username or password.
+ * Empty clears it. It is not a secret: the write goes through the login flow (server/flows.json), not this link.
+ */
+function sheetOf(text) {
+  const t = String(text || '').trim();
+  if (!t) return '';
+  let u;
+  try { u = new URL(t); } catch { throw bad('The sign-in sheet address must start with https://, for example https://pwc.sharepoint.com/...'); }
+  if (u.protocol !== 'https:' || !u.hostname || u.username || u.password) throw bad('The sign-in sheet address must start with https:// and must not contain a username or password.');
+  return t;
+}
+
+/** Saves the sign-in sheet link under data/ (never in Git). */
+function setSignInSheet(link) {
+  const data = read();
+  data.signInSheet = link;
+  data.changed = new Date().toISOString();
+  write(data);
+}
+
+/** Remembers the last "check the sign-in sheet" result so the Admin Console can show it later. */
+function noteSignInCheck({ configured, ok, error, profile, source }) {
+  const check = { at: new Date().toISOString(), configured: !!configured, ok: !!ok, error: String(error || '').slice(0, 200), profile: profile || '', source: source || '' };
+  const data = read();
+  data.signInCheck = check;
+  write(data);
+  return check;
+}
+
+/** The saved sheet link and the last check, for the Sign-in tracking step. */
+function signInStatus() {
+  const data = read();
+  return { signInSheet: data.signInSheet || '', signInCheck: data.signInCheck || null };
+}
+
 /** Saves the website: the page allowed to talk to this Stratos now, and for every later start. */
 function setWebsite(origin) {
   const data = read();
@@ -88,6 +124,8 @@ async function status(root = ROOT) {
   return {
     websites: auth.config.origins,
     websiteSaved: !!read().website,
+    signInSheet: read().signInSheet || '',
+    signInCheck: read().signInCheck || null,
     repo: await currentRepo(root),
     branch: 'main',
   };
@@ -101,9 +139,11 @@ async function save(body = {}, { root = ROOT, verify = true } = {}) {
   const b = body || {};
   const website = b.website !== undefined ? websiteOf(b.website) : null;
   const repo = b.repo !== undefined ? repoOf(b.repo) : null;
+  const sheet = b.signInSheet !== undefined ? sheetOf(b.signInSheet) : null;
   if (repo) await setRepo(repo, { root, verify });
   if (website) setWebsite(website);
+  if (sheet !== null) setSignInSheet(sheet);
   return status(root);
 }
 
-module.exports = { status, save, applyAtStartup, websiteOf, repoOf, setRepo, currentRepo };
+module.exports = { status, save, applyAtStartup, websiteOf, repoOf, sheetOf, setRepo, currentRepo, noteSignInCheck, signInStatus };

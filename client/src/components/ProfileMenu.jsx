@@ -41,7 +41,7 @@ export default function ProfileMenu() {
             <div className="grow" style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 650, fontSize: 14.5 }} className="ellipsis" title={user}>{user}</div>
               {email && <div className="small muted ellipsis" title={email}>{email}</div>}
-              {guest && <div className="small muted ellipsis">Guest · AI features are off</div>}
+              {guest && <div className="small muted ellipsis">Signed in with email · AI is off</div>}
               <div className="small faint ellipsis">{cloudInfo?.name || 'No cloud selected'} · {orgInfo ? orgLabel(orgInfo) : 'no org selected'}</div>
             </div>
           </div>

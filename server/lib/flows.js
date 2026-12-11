@@ -83,15 +83,20 @@ function remembered(email) {
  * cannot be reached the last answer from the past day is used, and otherwise the person is a Developer.
  * It never throws and never takes longer than a few seconds, so a broken flow cannot block sign-in.
  */
-async function recordLogin(user) {
+async function recordLogin(user, profileForNew = 'Developer', extra = {}) {
   const email = user && user.email ? String(user.email).trim().toLowerCase() : '';
   const out = { configured: loginConfigured(), sent: false, profile: 'Developer', source: 'default' };
   if (!email || !out.configured) return out;
+  const when = extra.when || new Date().toISOString();
   const r = await post(LOGIN_URL, 'loginFlowUrl', {
     name: user.name || '',
     email,
-    profile: 'Developer', // used only when the person has no row yet; the sheet keeps what it already has
-    lastLoggedIn: new Date().toISOString(),
+    loginType: extra.loginType || 'Cursor',
+    profile: profileForNew, // used only when the person has no row yet; the sheet keeps what it already has
+    status: 'Active',
+    firstLoginDateTime: when,
+    lastLoginDateTime: when,
+    lastLoggedIn: when,
   }, 'login-record-failed', 8000);
   out.sent = r.sent;
   if (r.error) out.error = r.error;

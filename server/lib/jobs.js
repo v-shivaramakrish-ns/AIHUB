@@ -34,12 +34,12 @@ function read(id) {
 const attachment = (id, name) => path.join(dir(), `${id}.${name}`);
 
 const summaryOf = (j) => ({ id: j.id, kind: j.kind, title: j.title, status: j.status, createdAt: j.createdAt, updatedAt: j.updatedAt, runId: j.runId || null, outcome: j.outcome || null, waiting: j.waiting || null,
-  steps: j.steps.map((s) => ({ id: s.id, label: s.label, status: s.status, progress: s.progress ?? null, detail: s.detail || '' })) });
+  steps: (Array.isArray(j.steps) ? j.steps : []).map((s) => ({ id: s.id, label: s.label, status: s.status, progress: s.progress ?? null, detail: s.detail || '' })) });
 
 function list(kind) {
   if (!fs.existsSync(dir())) return [];
   return fs.readdirSync(dir()).filter((f) => f.endsWith('.json')).map((f) => { try { return JSON.parse(fs.readFileSync(path.join(dir(), f), 'utf8')); } catch { return null; } })
-    .filter((j) => j && (!kind || j.kind === kind)).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).map(summaryOf);
+    .filter((j) => j && j.id && (!kind || j.kind === kind)).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).map(summaryOf);
 }
 
 /** `files` ({ name: Buffer }) are written next to the job before it starts, so the first step can read them. */
@@ -130,6 +130,7 @@ async function loop(id) {
   } catch (e) {
     job.status = 'failed';
     job.outcome = { label: 'Could not finish', text: e.message };
+    try { store.notify({ kind: job.kind === 'code-review' ? 'pmd' : job.kind, title: `${job.title || job.kind} did not finish`, text: String(e.message).slice(0, 200), tone: 'bad', link: '/activity' }); } catch { /* a notice must never hide the failure */ }
   }
   save(job);
   store.log('job-finished', { jobId: job.id, kind: job.kind, outcome: job.outcome && job.outcome.label, runId: job.runId });
@@ -138,7 +139,7 @@ async function loop(id) {
 function get(id) {
   const job = read(id);
   if (job.status === 'running') kick(id);
-  return { ...job, steps: job.steps.map((s) => ({ ...s, log: (s.log || []).slice(-20) })) };
+  return { ...job, steps: (Array.isArray(job.steps) ? job.steps : []).map((s) => ({ ...s, log: (s.log || []).slice(-20) })) };
 }
 function resumeAll() {
   for (const j of list()) if (j.status === 'running') kick(j.id);

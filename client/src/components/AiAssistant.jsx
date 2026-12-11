@@ -159,7 +159,7 @@ export default function AiAssistant() {
           <b>Stratos AI</b>
           <span title={connected ? `Cursor · ${model}${used ? ` · ${used.toLocaleString()} tokens used in this chat` : ''}` : undefined}>
             <i className={connected ? 'on' : ''} />
-            <em className="aip-sub">{connected ? `Cursor · ${model}` : status && status.guest ? 'Guest · AI is off' : 'Powered by Cursor'}</em>
+            <em className="aip-sub">{connected ? `Cursor · ${model}` : status && status.guest ? 'Email sign-in · AI is off' : 'Powered by Cursor'}</em>
             {used ? <em className="aip-tok">{used >= 10000 ? `${(used / 1000).toFixed(1)}k` : used.toLocaleString()} tokens</em> : null}
           </span>
         </div>
@@ -175,7 +175,7 @@ export default function AiAssistant() {
           <div className="aip-guest">
             <Pal name="einstein" size={92} fallback={<span className="aip-hero-ic"><Icon name="sparkles" size={34} /></span>} />
             <h3>Sign in with Cursor to use AI</h3>
-            <p>You are using Stratos as a guest, and the assistant runs on your Cursor account. Everything else works as a guest. Sign in with Cursor whenever you want the AI features.</p>
+            <p>You signed in with your company email, and the assistant runs on a Cursor account. Everything else keeps working. Sign in with Cursor whenever you want the AI features.</p>
             <button type="button" className="aip-guest-btn" onClick={() => { setAiOpen(false); signOut(); }}><Icon name="logout" size={15} />Sign out and sign in with Cursor</button>
           </div>
         )}

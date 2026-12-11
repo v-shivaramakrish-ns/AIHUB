@@ -116,7 +116,7 @@ export default function Orgs() {
           ))}
       </Card>
 
-      {guest && <p className="small muted mt">You are a guest, so only the orgs you log in to yourself appear here. Log in to a Production or Sandbox org on the <a href="#/connections">Connections</a> page.</p>}
+      {guest && <p className="small muted mt">You signed in with email, so only the orgs you log in to yourself appear here. Log in to a Production or Sandbox org on the <a href="#/connections">Connections</a> page.</p>}
       {!guest && <Card className="list-card mt" title={`Available from Salesforce CLI (${orgs.length - connectedOrgs.length})`} subtitle={hosted ? 'Orgs the administrator has logged in on the Stratos server.' : 'Orgs you have logged into with the CLI on this computer.'}
         actions={<div className="search" style={{ width: 240 }}><Icon name="search" size={15} /><input className="input" placeholder="Search orgs" value={q} onChange={(e) => setQ(e.target.value)} /></div>}>
         <div style={{ maxHeight: 420, overflow: 'auto' }}>

@@ -292,3 +292,9 @@
 .tm-check:has(input:checked) { border-color: #6d4aff; background: #f6f3ff; }
 .tm-check.off { background: #f7f6fb; }
 @media (max-width: 640px) { .tm-pal { display: none; } .tm-glance { grid-template-columns: 1fr; } .tm-head { padding-bottom: 14px; border-bottom: 1px solid #eeeaf8; } }
+
+/* Guest signs in with a work email */
+.su-guest-email { display: grid; gap: 4px; text-align: left; }
+.su-guest-email span { font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #7a7497; }
+.su-guest-email input { height: 42px; padding: 0 12px; border-radius: 12px; border: 1.5px solid #d9d4ee; background: #fff; color: #14102b; font: inherit; font-size: 14px; }
+.su-guest-email input:focus { outline: none; border-color: #6d4aff; }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, fmtDate, navigate, orgFacts, orgLabel, useJob } from '../lib.js';
-import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Facts, Icon, IconTile, Num, OrgSelect, SearchBox, matches, Attention } from '../ui.jsx';
+import { Button, Card, Donut, DonutLegend, Dropzone, Empty, Facts, Icon, IconTile, Num, OrgSelect, SearchBox, matches, Attention, ReportHero } from '../ui.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 import { IMPACT_HANDOFF } from './XmlGenerator.jsx';
@@ -42,35 +42,31 @@ export function ImpactResults({ run }) {
 
   return (
     <div className="col" style={{ gap: 'var(--gap)' }}>
-      <Card>
-        <div className="row wrap" style={{ gap: 18 }}>
-          <IconTile icon="target" hue="rose" size={46} />
-          <div className="grow">
-            <h2>{run.title}</h2>
-            <Facts items={[
-              ...orgFacts(run.org),
-              { label: 'Run on', value: fmtDate(run.createdAt) },
-              { label: 'Took', value: `${(run.durationMs / 60000).toFixed(1)} min` },
-              { label: 'Parts of the org searched', value: run.coverage.units.toLocaleString() },
-              { label: 'Salesforce dependency API', value: run.coverage.depsFailed ? 'Not available' : 'Used' },
-            ]} />
-          </div>
-          <ReportActions run={run} />
+      <ReportHero
+        icon={<IconTile icon="target" hue="rose" size={46} />}
+        title={run.title}
+        actions={<ReportActions run={run} />}
+        chart={<Donut value={s.score} label="high impact" size={170} segments={segs} />}
+        verdict={{ tone: s.high ? 'bad' : s.medium ? 'warn' : 'ok', icon: s.high ? 'alert' : 'checkCircle', text: s.high ? `${s.high} high-impact` : s.references ? 'No high impact' : 'Nothing uses these' }}
+        legend={<DonutLegend segments={segs} />}
+        facts={<Facts items={[
+          ...orgFacts(run.org),
+          { label: 'Run on', value: fmtDate(run.createdAt) },
+          { label: 'Took', value: `${(run.durationMs / 60000).toFixed(1)} min` },
+          { label: 'Parts of the org searched', value: run.coverage.units.toLocaleString() },
+          { label: 'Salesforce dependency API', value: run.coverage.depsFailed ? 'Not available' : 'Used' },
+        ]} />}
+      >
+        <div className="col" style={{ gap: 8 }}>
+          {[['High', s.high, 'var(--bad)'], ['Medium', s.medium, 'var(--warn)'], ['Low', s.low, 'var(--info, #4F6BED)']].map(([l, v, col]) => (
+            <div key={l}>
+              <div className="row small"><span className="grow">{l} impact</span><b>{v}</b></div>
+              <div className="bar"><i style={{ width: `${s.references ? (v / s.references) * 100 : 0}%`, background: col, transition: 'width 1s' }} /></div>
+            </div>
+          ))}
         </div>
-        <div className="donut-wrap mt">
-          <Donut value={s.score} label="high impact" size={160} segments={segs} />
-          <DonutLegend segments={segs} />
-          <div className="col" style={{ gap: 8, minWidth: 220 }}>
-            {[['High', s.high, 'var(--bad)'], ['Medium', s.medium, 'var(--warn)'], ['Low', s.low, 'var(--info, #4F6BED)']].map(([l, v, col]) => (
-              <div key={l}>
-                <div className="row small"><span className="grow">{l} impact</span><b>{v}</b></div>
-                <div className="bar"><i style={{ width: `${s.references ? (v / s.references) * 100 : 0}%`, background: col, transition: 'width 1s' }} /></div>
-              </div>
-            ))}
-          </div>
-        </div>
-        {run.ai && run.ai.summary && <div className="impact-summary mt"><Icon name="sparkles" size={16} /><p>{run.ai.summary}</p></div>}
-      </Card>
+        {run.ai && run.ai.summary && <div className="impact-summary" style={{ gridColumn: '1 / -1' }}><Icon name="sparkles" size={16} /><p>{run.ai.summary}</p></div>}
+      </ReportHero>
 
       {run.coverage.xmlStatus === 'fixed' && (
         <div className="gate-card hue-amber">

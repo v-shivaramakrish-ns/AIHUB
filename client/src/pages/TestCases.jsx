@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, downloadUrl, fmtDate, navigate, useJob } from '../lib.js';
-import { Button, Card, Donut, DonutLegend, Empty, IconTile, Loading, Num, OrgSelect, SearchBox, Tabs } from '../ui.jsx';
+import { Button, Card, Donut, DonutLegend, Empty, IconTile, Loading, Num, OrgSelect, SearchBox, Tabs, ReportHero, Icon } from '../ui.jsx';
 import ReportActions from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 
@@ -67,26 +67,20 @@ export function TestCaseResults({ run }) {
   const excel = async () => { try { await downloadUrl(`/api/runs/${run.id}/export.xlsx`); toast('Excel workbook downloaded', 'ok'); } catch (e) { toast(e.message, 'bad'); } };
   return (
     <div className="col" style={{ gap: 'var(--gap)' }}>
-      <Card>
-        <div className="row wrap" style={{ gap: 18 }}>
-          <IconTile icon="clipboard" hue="blue" size={48} />
-          <div className="grow">
-            <h2>{run.title}</h2>
-            <div className="small muted">{fmtDate(run.createdAt)}{run.story.url ? <> · <a href={run.story.url} target="_blank" rel="noreferrer">Open in Jira</a></> : ''}{run.story.status ? ` · ${run.story.status}` : ''}</div>
-          </div>
-          <Button variant="primary" icon="download" onClick={excel}>Excel</Button>
-          <ReportActions run={run} />
-          <Button icon="userCheck" onClick={() => navigate(`/quality/validate?from=${run.id}`)}>Validate in an org</Button>
+      <ReportHero
+        icon={<IconTile icon="clipboard" hue="blue" size={48} />}
+        title={run.title}
+        subtitle={<>{fmtDate(run.createdAt)}{run.story.url ? <> · <a href={run.story.url} target="_blank" rel="noreferrer">Open in Jira</a></> : ''}{run.story.status ? ` · ${run.story.status}` : ''}</>}
+        actions={<><Button variant="primary" icon="download" onClick={excel}>Excel</Button><ReportActions run={run} /><Button icon="userCheck" onClick={() => navigate(`/quality/validate?from=${run.id}`)}>Validate in an org</Button></>}
+        chart={<Donut segments={segs} value={100} label="written" size={170} />}
+        verdict={{ tone: 'ok', icon: 'clipboard', text: `${s.total} test cases` }}
+        legend={<DonutLegend segments={segs} />}
+      >
+        <div className="col" style={{ gap: 6 }}>
+          <div className="small muted">What is covered</div>
+          <div className="small">{run.coverage || 'No summary.'}</div>
         </div>
-        <div className="donut-wrap mt">
-          <Donut segments={segs} value={100} label="written" size={140} />
-          <DonutLegend segments={segs} />
-          <div className="col" style={{ gap: 6, minWidth: 200, maxWidth: 520 }}>
-            <div className="small muted">What is covered</div>
-            <div className="small">{run.coverage || 'No summary.'}</div>
-          </div>
-        </div>
-      </Card>
+      </ReportHero>
       <div className="grid g4">
         {[['Test cases', s.total, 'clipboard', 'blue'], ['High priority', s.high, 'flag', 'rose'], ['Negative and boundary', s.negative + s.boundary, 'alert', 'amber'], ['Security', s.security, 'lock', 'violet']].map(([l, v, ic, hue]) => (
           <div key={l} className={`kpi hue-${hue}`}><div className="top"><IconTile icon={ic} hue={hue} size={34} /><span className="lbl">{l}</span></div><div className="val"><Num value={v} /></div></div>

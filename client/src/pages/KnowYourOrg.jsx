@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, fmtDate, orgLabel, useJob } from '../lib.js';
-import { Attention, Button, Card, Donut, DonutLegend, Empty, Facts, Icon, IconTile, Loading, Num, OrgSelect, ScoreRing, SearchBox, matches } from '../ui.jsx';
+import { Attention, Button, Card, Donut, DonutLegend, Empty, Facts, Icon, IconTile, Loading, Num, OrgSelect, ScoreRing, SearchBox, matches, ReportHero } from '../ui.jsx';
 import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 import './tools.css';
@@ -62,34 +62,31 @@ export function OrgProfileResults({ run }) {
 
   return (
     <div className="col" style={{ gap: 'var(--gap)' }}>
-      <Card>
-        <div className="row wrap" style={{ gap: 22 }}>
-          <ScoreRing value={s.score} size={132} label="headroom" color={COLOR[s.color]} />
-          <div className="grow">
-            <div className={`pill kyo-rate ${s.color}`}>{WORD[s.color]} · {s.score}%</div>
-            <h2 style={{ margin: '6px 0 2px' }}>{p.name || run.org.username}</h2>
-            <Facts items={[
-              { label: 'Org ID', value: run.org.orgId, mono: true, copy: true, title: 'The 18-character Salesforce org id. Click to copy.' },
-              { label: 'Login username', value: run.org.username },
-              { label: 'Edition', value: p.edition },
-              { label: 'Org type', value: p.sandbox ? 'Sandbox' : 'Production' },
-              { label: 'Salesforce server', value: p.instance, mono: true, title: 'The Salesforce server (instance) this org runs on' },
-              { label: 'Created on', value: String(p.created || '').slice(0, 10) },
-              { label: 'API version', value: p.apiVersion },
-              { label: 'Language', value: p.locale },
-              { label: 'Time zone', value: p.timezone },
-              { label: 'Namespace', value: p.namespace },
-              { label: 'Read on', value: fmtDate(run.createdAt) },
-            ]} />
-            <div className="row wrap mt" style={{ gap: 6 }}>
-              <span className="pill hue-rose"><Icon name="alert" size={13} />{s.red} red</span>
-              <span className="pill hue-amber"><Icon name="alert" size={13} />{s.orange} orange</span>
-              <span className="pill hue-green"><Icon name="checkCircle" size={13} />{counts.green} with plenty of room</span>
-            </div>
-          </div>
-          <ReportActions run={run} />
+      <ReportHero
+        title={p.name || run.org.username}
+        actions={<ReportActions run={run} />}
+        chart={<ScoreRing value={s.score} size={150} label="headroom" color={COLOR[s.color]} />}
+        verdict={{ tone: s.color === 'red' ? 'bad' : s.color === 'orange' ? 'warn' : 'ok', icon: s.color === 'green' ? 'checkCircle' : 'alert', text: `${WORD[s.color]} · ${s.score}%` }}
+        facts={<Facts items={[
+          { label: 'Org ID', value: run.org.orgId, mono: true, copy: true, title: 'The 18-character Salesforce org id. Click to copy.' },
+          { label: 'Login username', value: run.org.username },
+          { label: 'Edition', value: p.edition },
+          { label: 'Org type', value: p.sandbox ? 'Sandbox' : 'Production' },
+          { label: 'Salesforce server', value: p.instance, mono: true, title: 'The Salesforce server (instance) this org runs on' },
+          { label: 'Created on', value: String(p.created || '').slice(0, 10) },
+          { label: 'API version', value: p.apiVersion },
+          { label: 'Language', value: p.locale },
+          { label: 'Time zone', value: p.timezone },
+          { label: 'Namespace', value: p.namespace },
+          { label: 'Read on', value: fmtDate(run.createdAt) },
+        ]} />}
+      >
+        <div className="row wrap" style={{ gap: 6, gridColumn: '1 / -1' }}>
+          <span className="pill hue-rose"><Icon name="alert" size={13} />{s.red} red</span>
+          <span className="pill hue-amber"><Icon name="alert" size={13} />{s.orange} orange</span>
+          <span className="pill hue-green"><Icon name="checkCircle" size={13} />{counts.green} with plenty of room</span>
         </div>
-      </Card>
+      </ReportHero>
 
       <Attention okText="No cautions. Every measured limit and allowance has room to spare."
         items={[

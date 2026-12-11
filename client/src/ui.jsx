@@ -295,6 +295,37 @@ export const Card = ({ title, subtitle, actions, children, className = '', style
   </div>
 );
 
+/**
+ * The top card of every result: title and export buttons on one line, then the chart on the left with its verdict
+ * under it, and the numbers and facts on the right. `verdict` is { tone: 'ok' | 'bad' | 'warn', icon, text }.
+ */
+export function ReportHero({ title, subtitle, icon, actions, facts, verdict, chart, legend, children }) {
+  const solo = !chart && !verdict;
+  return (
+    <Card className="rh">
+      <div className="rh-top">
+        <div className="rh-title">
+          {icon}
+          <div style={{ minWidth: 0 }}><h2>{title}</h2>{subtitle && <div className="small muted">{subtitle}</div>}</div>
+        </div>
+        {actions && <div className="rh-actions">{actions}</div>}
+      </div>
+      <div className={`rh-body ${solo ? 'solo' : ''}`} hidden={solo && !legend && !children && !facts}>
+        {!solo && (
+          <div className="rh-chart">
+            {chart}
+            {verdict && <span className={`gate-verdict ${verdict.tone}`}><Icon name={verdict.icon || 'info'} size={18} />{verdict.text}</span>}
+          </div>
+        )}
+        <div className="rh-main">
+          {(legend || children) && <div className="rh-stats">{legend}{children}</div>}
+          {facts}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 export const Empty = ({ icon = 'info', title, text, action, pal }) => (
   <div className="empty">{pal ? <Pal name={pal} size={110} className="empty-pal" fallback={<div className="ic"><Icon name={icon} size={24} /></div>} /> : <div className="ic"><Icon name={icon} size={24} /></div>}<h3>{title}</h3>{text && <p style={{ maxWidth: 460 }}>{text}</p>}{action}</div>
 );

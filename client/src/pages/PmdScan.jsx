@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api, download, readFile, fmtDate, navigate, orgFacts, orgLabel, useDismiss, useJob } from '../lib.js';
-import { Attention, Button, Card, Donut, DonutLegend, Dropzone, Empty, Facts, Icon, IconTile, Loading, Num, OrgSelect, SearchBox, SharePointMark, Tabs, matches } from '../ui.jsx';
+import { Attention, Button, Card, Donut, DonutLegend, Dropzone, Empty, Facts, Icon, IconTile, Loading, Num, OrgSelect, SearchBox, SharePointMark, Tabs, matches, ReportHero } from '../ui.jsx';
 import ReportActions, { ShowResult } from '../components/ReportActions.jsx';
 import JobPath from '../components/JobPath.jsx';
 import Pal from '../components/Pal.jsx';
@@ -191,34 +191,30 @@ export function PmdResults({ run: initial }) {
   const rulesShown = ruleList.filter((r) => matches(rq, r.rule, r.ruleset));
   const maxRule = Math.max(1, ...ruleList.map((r) => r.count));
 
+  const segs = [1, 2, 3, 4, 5].map((p) => ({ label: `P${p} ${PRIORITY[p]}`, value: s.byPriority[p], color: P_HEX[p] }));
   return (
     <div className="col" style={{ gap: 'var(--gap)' }}>
-      <Card>
-        <div className="row wrap" style={{ gap: 18 }}>
-          <span className={`gate ${s.gate}`}><Icon name={s.gate === 'passed' ? 'checkCircle' : 'xCircle'} size={18} />Quality gate {s.gate}</span>
-          <div className="grow">
-            <h2>{run.title}</h2>
-            <Facts items={[
-              { label: 'Rules used', value: run.ruleset },
-              { label: 'PMD version', value: run.pmdVersion },
-              { label: 'Project standards', value: run.standards ? run.standards.name : '' },
-              ...orgFacts(run.org),
-              { label: 'Run on', value: fmtDate(run.createdAt) },
-              { label: 'Took', value: `${(run.durationMs / 1000).toFixed(1)} s` },
-            ]} />
-          </div>
-          <ReportActions run={run} />
+      <ReportHero
+        title={run.title}
+        actions={<ReportActions run={run} />}
+        chart={<Donut value={s.score} label="code health" size={170} segments={segs} />}
+        verdict={{ tone: s.gate === 'passed' ? 'ok' : 'bad', icon: s.gate === 'passed' ? 'checkCircle' : 'xCircle', text: `Quality gate ${s.gate}` }}
+        legend={<DonutLegend segments={segs} />}
+        facts={<Facts items={[
+          { label: 'Rules used', value: run.ruleset },
+          { label: 'PMD version', value: run.pmdVersion },
+          { label: 'Project standards', value: run.standards ? run.standards.name : '' },
+          ...orgFacts(run.org),
+          { label: 'Run on', value: fmtDate(run.createdAt) },
+          { label: 'Took', value: `${(run.durationMs / 1000).toFixed(1)} s` },
+        ]} />}
+      >
+        <div className="col" style={{ gap: 6 }}>
+          <div className="small muted">Clean files</div>
+          <div style={{ fontSize: 26, fontWeight: 800 }}><Num value={Math.max(0, s.filesScanned - s.filesWithIssues)} /> <span className="small muted">of {s.filesScanned}</span></div>
+          <div className="bar"><i style={{ width: `${s.filesScanned ? ((s.filesScanned - s.filesWithIssues) / s.filesScanned) * 100 : 0}%`, background: 'var(--ok)', transition: 'width 1s' }} /></div>
         </div>
-        <div className="donut-wrap mt">
-          <Donut value={s.score} label="code health" size={150} segments={[1, 2, 3, 4, 5].map((p) => ({ label: `P${p} ${PRIORITY[p]}`, value: s.byPriority[p], color: P_HEX[p] }))} />
-          <DonutLegend segments={[1, 2, 3, 4, 5].map((p) => ({ label: `P${p} ${PRIORITY[p]}`, value: s.byPriority[p], color: P_HEX[p] }))} />
-          <div className="col" style={{ gap: 6, minWidth: 180 }}>
-            <div className="small muted">Clean files</div>
-            <div style={{ fontSize: 26, fontWeight: 800 }}><Num value={Math.max(0, s.filesScanned - s.filesWithIssues)} /> <span className="small muted">of {s.filesScanned}</span></div>
-            <div className="bar"><i style={{ width: `${s.filesScanned ? ((s.filesScanned - s.filesWithIssues) / s.filesScanned) * 100 : 0}%`, background: 'var(--ok)', transition: 'width 1s' }} /></div>
-          </div>
-        </div>
-      </Card>
+      </ReportHero>
       <Attention okText={s.total ? `Quality gate passed. ${s.total} lower-priority finding(s) remain, none of them high.` : 'Quality gate passed. No findings.'}
         items={[
           s.gate !== 'passed' && { tone: 'bad', text: `Quality gate failed: ${high} high or medium-high issue(s) in ${fileList.filter((f) => f.high).length} file(s). Fix these before release.`, action: { label: 'Show them', onClick: () => show(s.byPriority[1] ? 1 : 2) } },

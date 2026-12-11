@@ -34,9 +34,9 @@ export default function GuestAiChip() {
         <div className="gai-pop" role="dialog" aria-label="Sign in with Cursor">
           <div className="gai-head">
             <Pal name="einstein" face size={42} className="gai-face" fallback={<span className="gai-ic"><Icon name="sparkles" size={18} /></span>} />
-            <div><h4>Sign in with Cursor</h4><p>You are using Stratos as a guest.</p></div>
+            <div><h4>Sign in with Cursor</h4><p>You signed in with email.</p></div>
           </div>
-          <p className="gai-why">The AI features run on your own Cursor account. Cursor provides the models and your plan covers the usage, so Stratos needs you to sign in before it can use them. As a guest there is nothing to sign in with, so these features stay off.</p>
+          <p className="gai-why">The AI features run on your own Cursor account. Cursor provides the models and your plan covers the usage, so Stratos needs you to sign in before it can use them. An email sign-in has no Cursor account, so these features stay off.</p>
           <div className="gai-list-t">Needs a Cursor sign-in</div>
           <ul className="gai-list">
             {NEEDS.map((t) => <li key={t}><Icon name="lock" size={12} />{t}</li>)}
@@ -45,7 +45,7 @@ export default function GuestAiChip() {
           <button type="button" className="gai-go" disabled={busy} onClick={async () => { setBusy(true); await signOut(); }}>
             <Icon name="sparkles" size={15} />{busy ? 'Opening sign-in…' : 'Sign in with Cursor'}
           </button>
-          <p className="gai-fine">You will return to the sign-in screen. Your guest workspace stays on this computer.</p>
+          <p className="gai-fine">You will return to the sign-in screen. Your workspace stays on this computer.</p>
         </div>
       )}
     </div>
